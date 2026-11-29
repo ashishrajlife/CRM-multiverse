@@ -75,6 +75,10 @@
 <!-- ═══ ROW 1: Tasks + Due Today + Donut ═══ -->
 <div class="row g-3 g-lg-4 mb-4">
 
+    <div class="col-lg-6">
+        <partial name="_LeadSourcesWidget" model="ViewBag.LeadSources as List<MultiverseCRM.ViewModels.Ads.SourceCard>" />
+    </div>
+
     <!-- Today's Tasks -->
     <div class="col-lg-4">
         <div class="card border-0 shadow-sm h-100 dash-widget">

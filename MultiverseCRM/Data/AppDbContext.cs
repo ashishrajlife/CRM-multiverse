@@ -20,6 +20,10 @@ public class AppDbContext : DbContext
     public DbSet<ProjectDocument> ProjectDocuments { get; set; } = null!;
     public DbSet<Property> Properties { get; set; } = null!;
     public DbSet<PropertyImage> PropertyImages { get; set; } = null!;
+    public DbSet<LeadSourceLog> LeadSourceLogs { get; set; }
+    public DbSet<SheetRowHash> SheetRowHashes { get; set; }
+    public DbSet<LeadSourceSyncState> LeadSourceSyncStates { get; set; }
+
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -145,6 +149,15 @@ public class AppDbContext : DbContext
 
             b.HasIndex(l => l.ProjectId).HasFilter("[ProjectId] IS NOT NULL");
         });    
+        modelBuilder.Entity<LeadSourceLog>(e =>
+        {
+            e.HasOne(x => x.Lead).WithMany()
+            .HasForeignKey(x => x.LeadId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.Source, x.ExternalId });
+        });
+
+        modelBuilder.Entity<SheetRowHash>(e => e.HasIndex(x => x.Hash).IsUnique());
+        modelBuilder.Entity<LeadSourceSyncState>(e => e.HasIndex(x => x.Source).IsUnique());
 
 
     }

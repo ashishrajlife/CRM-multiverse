@@ -35,8 +35,20 @@ build_property.EnableCodeStyleSeverity =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxMb2dpbi5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
+[E:/CRM-multiverse/MultiverseCRM/Views/Ads/GoogleSheet.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRzXEdvb2dsZVNoZWV0LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/CRM-multiverse/MultiverseCRM/Views/Ads/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWRzXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
 [E:/CRM-multiverse/MultiverseCRM/Views/Dashboard/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGFzaGJvYXJkXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/CRM-multiverse/MultiverseCRM/Views/Dashboard/_LeadSourcesWidget.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGFzaGJvYXJkXF9MZWFkU291cmNlc1dpZGdldC5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
 [E:/CRM-multiverse/MultiverseCRM/Views/Deals/Index.cshtml]

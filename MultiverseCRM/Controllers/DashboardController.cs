@@ -104,6 +104,42 @@ public class DashboardController : Controller
                 MapColorClass(e.Action)))
             .ToListAsync(ct);
 
+        // Google sheet ki query
+        var weekAgoForSources = today.AddDays(-7);
+        var sourceStates = await _context.LeadSourceSyncStates
+            .AsNoTracking().ToDictionaryAsync(s => s.Source, s => s, ct);
+        var sourceWeekly = await _context.Leads
+            .AsNoTracking()
+            .Where(l => l.CreatedAt >= weekAgoForSources && l.Source != null)
+            .GroupBy(l => l.Source!)
+            .Select(g => new { Source = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Source, x => x.Count, ct);
+
+        var sourceCards = new List<MultiverseCRM.ViewModels.Ads.SourceCard>
+        {
+            new()
+            {
+                Source = "Google Form",
+                Icon = "bi-google",
+                Color = "#0F9D58",
+                ReportUrl = Url.Action("GoogleSheet", "Ads")
+            }
+        };
+        foreach (var c in sourceCards)
+        {
+            var g = sourceGroups.FirstOrDefault(s => s.Source == c.Source);
+            c.TotalLeads = g?.Count ?? 0;
+            c.ThisWeekLeads = sourceWeekly.GetValueOrDefault(c.Source);
+            if (sourceStates.TryGetValue(c.Source, out var st))
+            {
+                c.LastSyncAt = st.LastSyncAt;
+                c.Status = st.LastError != null ? "Error"
+                        : st.LastSyncAt.HasValue ? "Active" : "Never";
+            }
+        }
+
+        ViewBag.LeadSources = sourceCards;    
+
         // ═══════════════════════════════════════════════════════
         // QUERY 6 — Recent leads
         // ═══════════════════════════════════════════════════════

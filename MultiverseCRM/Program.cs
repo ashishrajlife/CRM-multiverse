@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
 using MultiverseCRM.Services;
+using MultiverseCRM.Services.Options;
 using MultiverseCRM.ViewModels;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,10 +29,21 @@ builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.Configure<PropertyMatchWeights>(
-    builder.Configuration.GetSection("PropertyMatchWeights"));
-
+builder.Configuration.GetSection("PropertyMatchWeights"));
 builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
-    
+builder.Services.AddScoped<ILeadIngestionService, LeadIngestionService>();
+builder.Services.AddScoped<ISheetRowTracker, SheetRowTracker>();
+builder.Services.AddScoped<ILeadSourceAdapter, GoogleSheetLeadSourceAdapter>();
+builder.Services.AddSingleton<LeadSyncJob>();
+
+builder.Services.AddSingleton<ILeadSyncJob>(
+    sp => sp.GetRequiredService<LeadSyncJob>());
+builder.Services.AddHostedService(
+    sp => sp.GetRequiredService<LeadSyncJob>());
+
+// Config binding
+builder.Services.Configure<LeadSourceOptions>(
+    builder.Configuration.GetSection(LeadSourceOptions.SectionName));
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
