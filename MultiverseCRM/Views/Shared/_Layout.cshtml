@@ -7,9 +7,7 @@
         ("FollowUps", "bi-alarm",        "Follow-ups"), 
             ("Ads",       "bi-megaphone",    "Marketing & Ads"),
         ("Projects", "bi-folder2-open", "Projects"),
-       ("Properties", "bi-house",         "Properties"),
-        (null,        "bi-journal-text", "Contact Book"),
-        (null,        "bi-bar-chart-line","Reports")
+       ("Properties", "bi-house",         "Properties")
     };
     var overdueBadge = ViewBag.OverdueBadge as int?;
 }
@@ -570,6 +568,53 @@
             }, 20000);
         });
     })();
+
+(function () {
+    // Ek baar me kitni rows dikhni chahiye (baaki scroll hongi)
+   const VISIBLE_ROWS = window.matchMedia('(max-width: 767.98px)').matches ? 3 : 5;
+
+    function fit(wrap) {
+        const scroller = wrap.querySelector('.table-scroll-area, .fu-table-scroll');
+        const table = scroller && scroller.querySelector('table');
+        if (!table || !table.tBodies[0]) return;
+
+        // Leads ka mobile card view: yahan max-height mat lagao
+        if (window.matchMedia('(max-width: 767.98px)').matches && wrap.closest('.leads-page')) {
+            scroller.style.maxHeight = '';
+            return;
+        }
+
+        const rows = Array.from(table.tBodies[0].rows).filter(r => r.offsetHeight > 0);
+
+        // 5 ya kam rows: table apni height khud le, scroll nahi
+        if (rows.length <= VISIBLE_ROWS) {
+            scroller.style.maxHeight = '';
+            return;
+        }
+
+        // header + pehli 5 rows ki height
+        let h = table.tHead ? table.tHead.offsetHeight : 0;
+        for (let i = 0; i < VISIBLE_ROWS; i++) h += rows[i].offsetHeight;
+
+        // neeche ke horizontal scrollbar ki jagah bhi jodo
+        const bar = scroller.offsetHeight - scroller.clientHeight;
+        scroller.style.maxHeight = (h + bar + 1) + 'px';
+    }
+
+    function init() {
+        document.querySelectorAll('.table-container, .fu-table-wrap').forEach(function (wrap) {
+            fit(wrap);
+            const table = wrap.querySelector('table');
+            if (table && 'ResizeObserver' in window) {
+                new ResizeObserver(function () { fit(wrap); }).observe(table);
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+    window.addEventListener('load', init);
+    window.addEventListener('resize', init);
+})();
 </script>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

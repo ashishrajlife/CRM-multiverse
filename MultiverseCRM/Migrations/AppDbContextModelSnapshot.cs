@@ -377,86 +377,6 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("Leads");
                 });
 
-            modelBuilder.Entity("MultiverseCRM.Models.LeadSourceLog", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("ExternalId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int>("LeadId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("RawPayload")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("ReceivedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LeadId");
-
-                    b.HasIndex("Source", "ExternalId");
-
-                    b.ToTable("LeadSourceLogs");
-                });
-
-            modelBuilder.Entity("MultiverseCRM.Models.LeadSourceSyncState", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<bool>("IsEnabled")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("LastError")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("LastErrorAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<DateTime?>("LastSyncAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<int>("TotalCreated")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TotalErrors")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TotalFetched")
-                        .HasColumnType("int");
-
-                    b.Property<int>("TotalSkipped")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Source")
-                        .IsUnique();
-
-                    b.ToTable("LeadSourceSyncStates");
-                });
-
             modelBuilder.Entity("MultiverseCRM.Models.LookupOption", b =>
                 {
                     b.Property<int>("Id")
@@ -967,39 +887,6 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("PropertyImages");
                 });
 
-            modelBuilder.Entity("MultiverseCRM.Models.SheetRowHash", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Hash")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Phone")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("RowNumber")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("SeenAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("SpreadsheetId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Hash")
-                        .IsUnique();
-
-                    b.ToTable("SheetRowHashes");
-                });
-
             modelBuilder.Entity("MultiverseCRM.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -1079,17 +966,6 @@ namespace MultiverseCRM.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("ProjectEntity");
-                });
-
-            modelBuilder.Entity("MultiverseCRM.Models.LeadSourceLog", b =>
-                {
-                    b.HasOne("MultiverseCRM.Models.Lead", "Lead")
-                        .WithMany()
-                        .HasForeignKey("LeadId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Lead");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.ProjectAmenity", b =>

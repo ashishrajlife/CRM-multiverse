@@ -73,6 +73,45 @@
         } catch (e) { }
     })();
 </script>
+<style>
+    .crm-overlay {
+        position: fixed; inset: 0; z-index: 2100;
+        display: none; align-items: center; justify-content: center; flex-direction: column; gap: .9rem;
+        background: rgba(15, 23, 42, .55); backdrop-filter: blur(3px);
+        color: #fff; text-align: center; padding: 1rem;
+    }
+    .crm-overlay.show { display: flex; }
+    .crm-overlay .spinner-border { width: 3.2rem; height: 3.2rem; border-width: .32rem; }
+    .premium-table th.sticky-col-left:nth-child(2),
+.premium-table td.sticky-col-left:nth-child(2) {
+    min-width: 260px;
+}
+.lead-contact {
+    font-size: 0.76rem;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    min-width: 0;
+}
+.lead-contact a {
+    color: var(--ink-soft);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color var(--dur) var(--ease);
+}
+.lead-contact a:hover { color: var(--aqua-deep); }
+.lead-contact a.wa { color: #15803d; }
+.lead-contact .copy-phone { flex-shrink: 0; }
+</style>
+
+<div id="exportOverlay" class="crm-overlay" role="status" aria-live="polite">
+    <div class="spinner-border text-light" aria-hidden="true"></div>
+    <div class="fw-semibold">Exporting leads…</div>
+    <div class="small opacity-75">Please wait, download will start automatically</div>
+</div>
+
 <div class="leads-page">
 <!-- Toolbar -->
 <div class="leads-toolbar d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
@@ -105,7 +144,7 @@
         <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
         <input type="hidden" name="pageSize" value="@Model.PageSize" />
         <div class="input-group input-group-sm">
-            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search "></i></span>
             <input type="text" name="search" value="@Model.SearchTerm" class="form-control border-start-0" placeholder="Search leads..." />
         </div>
         <button type="submit" class="btn btn-outline-secondary btn-sm">Filter</button>
@@ -233,12 +272,18 @@
                             </div>
                         </td>
 
-                   <td class="text-muted" data-label="Date/Time" title="@Format.Ago(lead.CreatedAt)">
-                            @Format.Stamp(lead.CreatedAt, app.TimeZone, "dd MMM yyyy, hh:mm tt")
-                        </td>
-                        <td class="text-muted" data-label="Updated" title="@Format.Ago(lead.UpdatedAt)">
-                            @Format.Stamp(lead.UpdatedAt, app.TimeZone, "dd MMM yyyy, hh:mm tt")
-                        </td>
+                   <td data-label="Date/Time" title="@Format.Ago(lead.CreatedAt)">
+                        <div class="cell-datetime">
+                            <span class="dt-date">@Format.Stamp(lead.CreatedAt, app.TimeZone, "dd MMM yyyy")</span>
+                            <span class="dt-time">@Format.Stamp(lead.CreatedAt, app.TimeZone, "hh:mm tt")</span>
+                        </div>
+                    </td>
+                    <td data-label="Updated" title="@Format.Ago(lead.UpdatedAt)">
+                        <div class="cell-datetime">
+                            <span class="dt-date">@Format.Stamp(lead.UpdatedAt, app.TimeZone, "dd MMM yyyy")</span>
+                            <span class="dt-time">@Format.Stamp(lead.UpdatedAt, app.TimeZone, "hh:mm tt")</span>
+                        </div>
+                    </td>
                         <td data-label="Priority"><span class="pill" style="--pill:@priorityColor.GetValueOrDefault(lead.Priority, "#64748b")">@lead.Priority</span></td>
                       <td data-label="Email">@(lead.Email ?? "-")</td>
                        <td data-label="Source">@(lead.Source ?? "-")</td>
@@ -246,7 +291,7 @@
                        <td data-label="Staff">@(lead.Staff ?? "-")</td>
                        <td class="text-truncate" data-label="Latest Remark" style="max-width: 200px;" title="@lead.LatestRemark">@(lead.LatestRemark ?? "-")</td>
                         <td data-label="Remark Assigned">@(lead.RemarkAssignedTo ?? "-")</td>
-                        <td class="text-muted" data-label="Remark Date">@(lead.RemarkDate?.ToString("dd MMM yy, hh:mm tt") ?? "-")</td>
+                        <td class="" data-label="Remark Date">@(lead.RemarkDate?.ToString("dd MMM yy, hh:mm tt") ?? "-")</td>
 
                         <td data-label="Tags" style="min-width:200px;">
                             <select class="tag-selector" data-lead-id="@lead.Id" multiple placeholder="Add tags...">
@@ -264,12 +309,12 @@
                         <td data-label="Project">@(lead.Project ?? "-")</td>
                         <td data-label="BHK">@(lead.BHK ?? "-")</td>
                         <td data-label="Location">@(lead.Location ?? "-")</td>
-                        <td class="fw-medium" data-label="Price / Budget">
+                        <td class="fw-medium cell-range" data-label="Price / Budget">
                             @if (lead.MinPrice != null || lead.MaxPrice != null)
                             {
                                 var minTxt = lead.MinPrice != null ? Format.Money(lead.MinPrice, app.CurrencySymbol) : "-";
                                 var maxTxt = lead.MaxPrice != null ? Format.Money(lead.MaxPrice, app.CurrencySymbol) : "-";
-                                <div>@minTxt &ndash; @maxTxt</div>
+                                <span>@minTxt<span class="sep">–</span>@maxTxt</span>
                             }
                             else if (lead.Price != null)
                             {
@@ -280,7 +325,7 @@
                                 <span>-</span>
                             }
                         </td>
-                        <td data-label="Area">@AreaText(lead)</td>
+                     <td class="cell-range" data-label="Area">@AreaText(lead)</td>
                        <td data-label="Status"><span class="pill" style="--pill:@statusColor.GetValueOrDefault(lead.Status, "#64748b")">@lead.Status</span></td>
 
                         <td class="text-center">
@@ -323,7 +368,7 @@
                 }
                 @if (!Model.Leads.Any())
                 {
-                    <tr><td colspan="20" class="text-center py-5 text-muted">
+                    <tr><td colspan="20" class="text-center py-5 ">
                         <i class="bi bi-inbox fs-2 d-block mb-2"></i>No leads found.
                     </td></tr>
                 }
@@ -332,7 +377,7 @@
     </div>
 <!-- Pagination —-->
 <div class="table-footer">
-    <div class="small text-muted">
+    <div class="small ">
         Showing <strong>@firstRow</strong>–<strong>@lastRow</strong>
         of <strong>@Model.FilteredCount</strong>
         @if (totalPages > 1)
@@ -407,86 +452,75 @@
 </div>
 
 <!-- Import Modal -->
+<style>
+    #importLeadModal .modal-dialog { max-width: 24rem; }
+    #importLeadModal .modal-content { border-radius: 0; border: 0; }
+
+    .impm-head { background: #1e293b; color: #fff; padding: .6rem .9rem; display: flex; align-items: center; gap: .6rem; }
+    .impm-head h6 { font-size: .9rem; }
+    .impm-head .btn-close { margin-left: auto; padding: .35rem; filter: invert(1) grayscale(1) brightness(2); }
+    .impm-ico { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; background: #AEF5BB; color: #14532d; font-size: .9rem; flex: none; }
+
+    .impm-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
+    .impm-top .btn { font-size: .72rem; padding: .15rem .55rem; line-height: 1.4; }
+
+    .impm-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; gap: .1rem; padding: .8rem .75rem; border: 1.5px dashed rgba(128,128,128,.55); transition: .15s; }
+    .impm-drop:hover, .impm-drop.drag { border-color: #2FA35A; background: rgba(174,245,187,.18); }
+    .impm-drop.has-file { border-style: solid; border-color: #2FA35A; background: rgba(174,245,187,.18); }
+    .impm-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .impm-drop .t { font-size: .82rem; font-weight: 600; }
+    .impm-drop .s { font-size: .72rem; opacity: .65; }
+    .impm-file { font-weight: 700; font-size: .78rem; word-break: break-all; }
+    .impm-file:empty { display: none; }
+
+    .impm-note { font-size: .72rem; margin-top: .45rem; opacity: .8; }
+    .impm-chip { display: inline-block; padding: 0 .35rem; font-size: .7rem; font-weight: 700;
+        background: rgba(128,128,128,.14); border: 1px solid rgba(128,128,128,.3); }
+</style>
+
 <div class="modal fade" id="importLeadModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
-            <div class="modal-header border-bottom bg-light">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="text-primary rounded p-2" style="background:#eef2ff;">
-                        <i class="bi bi-upload"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-0 fw-bold">Import Leads</h6>
-                        <small class="text-muted" style="font-size:.75rem;">Upload .xlsx or .csv (max 20 MB).</small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        <div class="modal-content shadow-lg">
+            <div class="impm-head">
+                <div class="impm-ico"><i class="bi bi-upload"></i></div>
+                <h6 class="mb-0 fw-bold" style="color: white;">Import Leads</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
             <form id="importForm">
                 @Html.AntiForgeryToken()
-                <div class="modal-body p-4">
-                    <label class="form-label small fw-medium">Choose file</label>
-                    <input type="file" id="importFile" name="file" accept=".xlsx,.csv" class="form-control" required />
-                    <div class="form-text">Required columns: <code>FullName</code>, <code>Phone</code>. Duplicates by phone are skipped.</div>
-                    <div id="importError" class="alert alert-danger d-none mt-3 mb-0 small"></div>
+                <div class="modal-body px-3 py-3">
+
+                    <div class="impm-top">
+                        <label class="form-label small fw-medium mb-0">Choose file</label>
+                        <a class="btn btn-outline-success rounded-0" href="@Url.Action("DownloadSample", "Leads")">
+                            <i class="bi bi-download me-1"></i>Download Sample
+                        </a>
+                    </div>
+
+                    <div class="impm-drop" id="impDrop">
+                        <div class="t"><i class="bi bi-cloud-arrow-up me-1"></i>Click to browse or drag &amp; drop here</div>
+                        <div class="s">.xlsx or .csv</div>
+                        <div class="impm-file" id="impFileName"></div>
+                        <input type="file" id="importFile" name="file" accept=".xlsx,.csv" />
+                    </div>
+
+                    <div class="impm-note">
+                        Required columns: <span class="impm-chip">FullName</span> <span class="impm-chip">Phone</span>.
+                        Duplicates by phone are skipped.
+                    </div>
+                    <div id="importError" class="alert alert-danger rounded-0 d-none mt-2 mb-0 py-2 small"></div>
                 </div>
-                <div class="modal-footer border-top bg-light d-flex justify-content-between">
-                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary px-4" id="importBtn">
+
+                <div class="modal-footer border-top bg-light py-2 px-3 d-flex justify-content-between">
+                    <button type="button" class="btn btn-light btn-sm border rounded-0" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-0 px-3" id="importBtn">
                         <span class="label">Upload &amp; Import</span>
                         <span class="spinner-border spinner-border-sm d-none"></span>
                     </button>
                 </div>
             </form>
-        </div>
-    </div>
-</div>
-
-<!-- Result Modal -->
-<div class="modal fade" id="importResultModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg" style="border-radius:14px;">
-            <div class="modal-header border-bottom">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded p-2 imp-icon ok" id="impIcon"><i class="bi bi-check-circle-fill"></i></div>
-                    <div>
-                        <h6 class="mb-0 fw-bold" id="impTitle">Import complete</h6>
-                        <small class="text-muted" id="impSub" style="font-size:.75rem;"></small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body p-4">
-                <div class="imp-stats">
-                    <div class="imp-stat"><div class="n" id="impTotal">0</div><div class="l">Rows in file</div></div>
-                    <div class="imp-stat ok"><div class="n" id="impOk">0</div><div class="l">Imported</div></div>
-                    <div class="imp-stat skip"><div class="n" id="impSkip">0</div><div class="l">Duplicates skipped</div></div>
-                    <div class="imp-stat err"><div class="n" id="impErr">0</div><div class="l">Failed</div></div>
-                </div>
-
-                <div id="impIssues" class="d-none">
-                    <h6 class="fw-bold mb-2">Rows that were not imported</h6>
-                    <div class="table-responsive" style="max-height:320px;">
-                        <table class="table table-sm align-middle imp-table mb-0">
-                            <thead>
-                                <tr><th style="width:4rem;">Row</th><th>Name</th><th>Phone</th><th>Result</th><th>Reason</th></tr>
-                            </thead>
-                            <tbody id="impRows"></tbody>
-                        </table>
-                    </div>
-                    <div class="form-text" id="impMore"></div>
-                </div>
-
-                <div id="impAllGood" class="d-none text-center text-muted py-2">
-                    <i class="bi bi-stars me-1"></i> Every row was imported. Nothing needs your attention.
-                </div>
-            </div>
-
-            <div class="modal-footer border-top">
-                <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Done</button>
-            </div>
         </div>
     </div>
 </div>
@@ -509,7 +543,7 @@
                     </div>
                     <div>
                         <h6 class="mb-0 fw-bold" id="viewLeadName">Lead Details</h6>
-                        <small class="text-muted" id="viewLeadMeta" style="font-size:.75rem;"></small>
+                        <small class="" id="viewLeadMeta" style="font-size:.75rem;"></small>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -518,7 +552,7 @@
             <div class="modal-body p-4" style="overflow-y:auto;">
                 <!-- Populated via JS -->
                 <div id="viewLeadContent">
-                    <div class="text-center py-4 text-muted">
+                    <div class="text-center py-4 ">
                         <span class="spinner-border spinner-border-sm me-2"></span>Loading…
                     </div>
                 </div>
@@ -546,7 +580,7 @@
                     </div>
                     <div>
                         <h6 class="mb-0 fw-bold">Matching Properties</h6>
-                        <small class="text-muted" id="matchLeadMeta" style="font-size:.75rem;"></small>
+                        <small class="" id="matchLeadMeta" style="font-size:.75rem;"></small>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
@@ -554,7 +588,7 @@
 
             <div class="modal-body p-3" style="overflow-y:auto;">
                 <div id="matchLeadContent">
-                    <div class="text-center py-4 text-muted">
+                    <div class="text-center py-4 ">
                         <span class="spinner-border spinner-border-sm me-2"></span>Finding matches…
                     </div>
                 </div>
@@ -608,6 +642,52 @@
         const esc = s => String(s ?? '').replace(/[&<>"']/g,
             c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+        
+        // ═══════════════════════════════════════════════════════
+        // Toast notifications (Create / Update / Delete / Bulk / Import / Export / Tags)
+        // ═══════════════════════════════════════════════════════
+        const crmToast = (msg, type = 'success', ms = 4000) => {
+            let stack = document.getElementById('crmToastStack');
+            if (!stack) {
+                stack = document.createElement('div');
+                stack.id = 'crmToastStack';
+                stack.className = 'crm-toast-stack';
+                stack.setAttribute('aria-live', 'polite');
+                document.body.appendChild(stack);
+            }
+            const isErr = type === 'error';
+            const el = document.createElement('div');
+            el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+            el.setAttribute('role', isErr ? 'alert' : 'status');
+            el.style.setProperty('--t-ms', ms + 'ms');
+            el.innerHTML =
+                '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+                (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+                '<div class="crm-toast__body"></div>' +
+                '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+                '<span class="crm-toast__bar"></span>';
+            el.querySelector('.crm-toast__body').textContent = msg;
+
+            const close = () => {
+                if (el.classList.contains('is-leaving')) return;
+                el.classList.add('is-leaving');
+                el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+            };
+            el.querySelector('.crm-toast__close').addEventListener('click', close);
+            el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+            stack.appendChild(el);
+        };
+
+        // Server messages (TempData) after Create / Edit / Delete / Bulk delete
+        @if (TempData["Success"] is string okMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+        }
+        @if (TempData["Error"] is string errMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+        }    
+
         const tagCfg = () => ({
             plugins: ['remove_button'],
             create: true,
@@ -628,7 +708,7 @@
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrf },
                         body: JSON.stringify({ id: +el.dataset.leadId, tags: Array.isArray(v) ? v.join(',') : v })
-                    }).then(r => { if (!r.ok) throw 0; }).catch(() => alert('Could not save tags.'));
+                                    }).then(r => { if (!r.ok) throw 0; crmToast('Tags updated successfully!'); }).catch(() => crmToast('Could not save tags.', 'error'));
                 }
             });
         });
@@ -725,62 +805,52 @@
         const importForm = document.getElementById('importForm');
         const importBtn = document.getElementById('importBtn');
         const importErr = document.getElementById('importError');
-        let importedSomething = false;
-
-        function setImportBusy(on) {
+                function setImportBusy(on) {
             importBtn.disabled = on;
             importBtn.querySelector('.label').classList.toggle('d-none', on);
             importBtn.querySelector('.spinner-border').classList.toggle('d-none', !on);
         }
 
-        function renderImportResult(d) {
-            const total = d.totalRows ?? 0, ok = d.insertedCount ?? 0,
-                skip = d.skippedCount ?? 0, err = d.errorCount ?? 0;
-            importedSomething = ok > 0;
+        // Import ke baad page reload hota hai, to toast reload ke baad dikhao
+        (function () {
+            try {
+                const raw = sessionStorage.getItem('crmFlash');
+                if (!raw) return;
+                sessionStorage.removeItem('crmFlash');
+                const f = JSON.parse(raw);
+                crmToast(f.msg, f.type || 'success');
+            } catch (e) { }
+        })();
 
-            const set = (id, v) => document.getElementById(id).textContent = v;
-            set('impTotal', total); set('impOk', ok); set('impSkip', skip); set('impErr', err);
+        // File picker: file ka naam dikhao + drag & drop
+        const impFile = document.getElementById('importFile');
+        const impDrop = document.getElementById('impDrop');
+        const impName = document.getElementById('impFileName');
 
-            let state, title, sub;
-            if (total > 0 && ok === total) { state = 'ok'; title = 'Import successful'; sub = `All ${total} leads were imported.`; }
-            else if (ok > 0) { state = 'warn'; title = 'Import completed with issues'; sub = `${ok} of ${total} leads imported. ${total - ok} need attention.`; }
-            else { state = 'fail'; title = 'No leads were imported'; sub = total ? 'Fix the issues below and upload again.' : 'The file had no data rows.'; }
-
-            const icon = document.getElementById('impIcon');
-            icon.className = `rounded p-2 imp-icon ${state}`;
-            icon.innerHTML = `<i class="bi ${state === 'ok' ? 'bi-check-circle-fill' : state === 'warn' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill'}"></i>`;
-            set('impTitle', title); set('impSub', sub);
-
-            const problems = (d.rows || []).filter(r => r.status !== 'Inserted');
-            const LIMIT = 200;
-            document.getElementById('impIssues').classList.toggle('d-none', problems.length === 0);
-            document.getElementById('impAllGood').classList.toggle('d-none', problems.length !== 0 || total === 0);
-
-            document.getElementById('impRows').innerHTML = problems.slice(0, LIMIT).map(r => {
-                const dup = String(r.status).startsWith('Skipped');
-                const reasons = String(r.message ?? '').split(';').map(s => s.trim()).filter(Boolean)
-                    .map(s => `<div>${esc(s)}</div>`).join('') || '<div>—</div>';
-                return `<tr>
-                    <td class="text-muted">${esc(r.rowNumber)}</td>
-                    <td class="fw-medium">${esc(r.fullName) || '—'}</td>
-                    <td>${esc(r.phone) || '—'}</td>
-                    <td><span class="badge text-bg-${dup ? 'warning' : 'danger'}">${dup ? 'Duplicate' : 'Error'}</span></td>
-                    <td class="small">${reasons}</td>
-                </tr>`;
-            }).join('');
-            document.getElementById('impMore').textContent =
-                problems.length > LIMIT ? `Showing the first ${LIMIT} of ${problems.length} rows.` : '';
+        function showPicked() {
+            const f = impFile.files[0];
+            impName.textContent = f
+                ? f.name + ' · ' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB')
+                : '';
+            impDrop.classList.toggle('has-file', !!f);
         }
-
-        document.getElementById('importResultModal')?.addEventListener('hidden.bs.modal', () => {
-            if (importedSomething) location.reload();
+        impFile?.addEventListener('change', showPicked);
+        ['dragenter', 'dragover'].forEach(ev =>
+            impDrop?.addEventListener(ev, e => { e.preventDefault(); impDrop.classList.add('drag'); }));
+        ['dragleave', 'drop'].forEach(ev =>
+            impDrop?.addEventListener(ev, e => { e.preventDefault(); impDrop.classList.remove('drag'); }));
+        impDrop?.addEventListener('drop', e => {
+            if (e.dataTransfer.files.length) { impFile.files = e.dataTransfer.files; showPicked(); }
+        });
+        document.getElementById('importLeadModal')?.addEventListener('hidden.bs.modal', () => {
+            importForm.reset(); showPicked(); importErr.classList.add('d-none');
         });
 
         importForm?.addEventListener('submit', async e => {
             e.preventDefault();
             importErr.classList.add('d-none');
 
-            const file = document.getElementById('importFile').files[0];
+            const file = impFile.files[0];
             if (!file) {
                 importErr.textContent = 'Please choose a file.';
                 importErr.classList.remove('d-none');
@@ -800,9 +870,24 @@
                     importErr.classList.remove('d-none');
                     return;
                 }
-                renderImportResult(JSON.parse(text));
+
+                const d = JSON.parse(text);
+                const ok = d.insertedCount ?? 0, skip = d.skippedCount ?? 0, err = d.errorCount ?? 0;
                 bootstrap.Modal.getInstance(document.getElementById('importLeadModal'))?.hide();
-                new bootstrap.Modal(document.getElementById('importResultModal')).show();
+
+                const extra = [];
+                if (skip) extra.push(`${skip} duplicate(s) skipped`);
+                if (err) extra.push(`${err} failed`);
+                const note = extra.length ? ` (${extra.join(', ')})` : '';
+
+                if (ok > 0) {
+                    sessionStorage.setItem('crmFlash', JSON.stringify({
+                        msg: `${ok} lead(s) imported successfully!${note}`, type: 'success'
+                    }));
+                    location.reload();           // nayi leads table me dikhane ke liye
+                } else {
+                    crmToast('No leads were imported' + note + '.', 'error');
+                }
             } catch (ex) {
                 importErr.textContent = 'Upload failed: ' + ex.message;
                 importErr.classList.remove('d-none');
@@ -810,6 +895,7 @@
                 setImportBusy(false);
             }
         });
+
 
         // ═══════════════════════════════════════════════════════
         // Copy phone
@@ -872,7 +958,9 @@
         // Export
         // ═══════════════════════════════════════════════════════
         const exportBtn = document.getElementById('exportBtn');
+               const exportOverlay = document.getElementById('exportOverlay');
         function setExportBusy(on) {
+            exportOverlay?.classList.toggle('show', on);
             exportBtn.classList.toggle('disabled', on);
             exportBtn.setAttribute('aria-busy', on);
             exportBtn.querySelector('.label').classList.toggle('d-none', on);
@@ -899,8 +987,9 @@
                 a.href = url; a.download = name;
                 document.body.appendChild(a); a.click(); a.remove();
                 setTimeout(() => URL.revokeObjectURL(url), 10000);
+                   crmToast('Export downloaded successfully!');
             } catch (err) {
-                alert('Export failed: ' + err.message);
+              crmToast('Export failed: ' + err.message, 'error');
             } finally {
                 setExportBusy(false);
             }
@@ -928,7 +1017,7 @@
                                             <i class="bi bi-stars text-warning me-1"></i>
                                             ${matchPopup.count} matching properties found
                                         </h6>
-                                        <div class="small text-muted">
+                                        <div class="small ">
                                             ${matchPopup.strong} strong matches · Lead: ${esc(matchPopup.name)}
                                         </div>
                                     </div>
@@ -976,7 +1065,7 @@
 
             return `
                 <div class="d-flex justify-content-between py-2 border-bottom">
-                    <div class="text-muted small">${esc(label)}</div>
+                    <div class=" small">${esc(label)}</div>
                     <div class="fw-medium text-end ms-3" style="max-width:60%;">${content}</div>
                 </div>`;
         };
@@ -1069,7 +1158,7 @@
             content.innerHTML = `
                 <div class="text-center py-5">
                     <div class="spinner-border text-warning" role="status"></div>
-                    <div class="text-muted mt-3 small">Finding matching properties…</div>
+                    <div class=" mt-3 small">Finding matching properties…</div>
                 </div>`;
 
             fetch(urls.matchesPanel + '?leadId=' + leadId, {

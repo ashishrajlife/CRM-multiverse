@@ -144,7 +144,7 @@
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-list-check"></i></div>
                     <div class="min-w-0">
-                        <div class="text-muted small fw-medium text-truncate">All</div>
+                        <div class=" small fw-medium text-truncate">All</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.AllCount</div>
                     </div>
                 </div>
@@ -159,7 +159,7 @@
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-alarm-fill"></i></div>
                     <div class="min-w-0">
-                        <div class="text-muted small fw-medium text-truncate">Due today</div>
+                        <div class=" small fw-medium text-truncate">Due today</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.TodayCount</div>
                     </div>
                 </div>
@@ -174,7 +174,7 @@
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
                     <div class="min-w-0">
-                        <div class="text-muted small fw-medium text-truncate">Overdue</div>
+                        <div class=" small fw-medium text-truncate">Overdue</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.OverdueCount</div>
                     </div>
                 </div>
@@ -189,7 +189,7 @@
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-calendar-week-fill"></i></div>
                     <div class="min-w-0">
-                        <div class="text-muted small fw-medium text-truncate">Upcoming</div>
+                        <div class=" small fw-medium text-truncate">Upcoming</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.UpcomingCount</div>
                     </div>
                 </div>
@@ -204,7 +204,7 @@
             <div class="card-body d-flex align-items-center gap-3 p-3">
                 <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
                 <div class="min-w-0">
-                    <div class="text-muted small fw-medium text-truncate">Closed</div>
+                    <div class=" small fw-medium text-truncate">Closed</div>
                     <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.ClosedCount</div>
                 </div>
             </div>
@@ -312,7 +312,7 @@
 <!-- ═══ BULK BAR ═══ -->
 <div id="bulkBar" class="card border-0 shadow-sm mb-2 d-none">
     <div class="card-body p-2 d-flex align-items-center gap-2 flex-wrap">
-        <span class="small text-muted">
+        <span class="small ">
             <strong id="bulkCount">0</strong> selected
         </span>
         <button class="btn btn-sm btn-outline-secondary" id="bulkClear">
@@ -336,7 +336,7 @@
         {
             <div class="text-center py-5">
                 <i class="bi bi-check2-circle fs-1 text-success"></i>
-                <p class="text-muted mt-3 mb-0">
+                <p class=" mt-3 mb-0">
                     @(Model.ActiveTab == "overdue" ? "No Record Found."
                     : Model.ActiveTab == "today" ? "No Record Found."
                     : Model.ActiveTab == "closed" ? "No Record Found."
@@ -361,7 +361,7 @@
                                 <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span>
                                 <div class="min-w-0">
                                     <div class="fw-semibold text-truncate">@row.FullName</div>
-                                    <div class="small text-muted text-truncate">
+                                    <div class="small  text-truncate">
                                         @row.City@(row.Project != null ? " · " + row.Project : "")
                                     </div>
                                 </div>
@@ -371,20 +371,20 @@
 
                         <div class="fu-mobile-card-body">
                             <div class="fu-mobile-info">
-                                <span class="text-muted">Follow-up date</span>
+                                <span class="">Follow-up date</span>
                                 <strong>@row.RemarkDate.ToString("dd MMM yyyy")</strong>
-                                <small class="text-muted">@row.RemarkDate.DayOfWeek</small>
+                                <small class="">@row.RemarkDate.DayOfWeek</small>
                             </div>
                             <div class="fu-mobile-info">
-                                <span class="text-muted">Days</span>
+                                <span class="">Days</span>
                                 <strong><span class="fu-badge @mobileBadgeClass">@mobileBadgeText</span></strong>
                             </div>
                             <div class="fu-mobile-info">
-                                <span class="text-muted">Staff</span>
+                                <span class="">Staff</span>
                                 <strong>@(string.IsNullOrEmpty(row.Staff) ? "—" : row.Staff)</strong>
                             </div>
                             <div class="fu-mobile-info">
-                                <span class="text-muted">Contact</span>
+                                <span class="">Contact</span>
                                 <div class="d-flex flex-column gap-1">
                                     @if (!string.IsNullOrEmpty(row.Phone))
                                     {
@@ -394,7 +394,7 @@
                                     }
                                     @if (!string.IsNullOrEmpty(row.Email))
                                     {
-                                        <span class="small text-muted text-break">
+                                        <span class="small  text-break">
                                             <i class="bi bi-envelope me-1"></i>@row.Email
                                         </span>
                                     }
@@ -407,7 +407,7 @@
                         </div>
 
                         <div class="fu-mobile-remark">
-                            <span class="text-muted small">Latest remark</span>
+                            <span class=" small">Latest remark</span>
                             <div class="small mt-1 text-break">@(row.LatestRemark ?? "—")</div>
                         </div>
 
@@ -470,7 +470,7 @@
                                                     @row.FullName
                                                 </div>
 
-                                                <div class="small text-muted text-truncate">
+                                                <div class="small  text-truncate">
                                                     @row.City@(row.Project != null ? " · " + row.Project : "")
                                                 </div>
 
@@ -512,7 +512,7 @@
                                         }
                                         @if (!string.IsNullOrEmpty(row.Email))
                                         {
-                                            <span class="text-muted d-block text-truncate" style="max-width:14rem;">
+                                            <span class=" d-block text-truncate" style="max-width:14rem;">
                                                 <i class="bi bi-envelope me-1"></i>@row.Email
                                             </span>
                                         }
@@ -527,12 +527,12 @@
                                         }
                                         else
                                         {
-                                            <span class="text-muted">—</span>
+                                            <span class="">—</span>
                                         }
                                     </td>
                                     <td class="small">
                                         <div class="fw-semibold">@row.RemarkDate.ToString("dd MMM yyyy")</div>
-                                        <div class="text-muted" style="font-size:.72rem;">@row.RemarkDate.DayOfWeek</div>
+                                        <div class="" style="font-size:.72rem;">@row.RemarkDate.DayOfWeek</div>
                                     </td>
                                     <td class="text-center">
                                         <span class="fu-badge @badgeClass">@badgeText</span>
@@ -569,7 +569,7 @@
 
                 <!-- ═══ PAGINATION ═══ -->
                 <div class="table-footer">
-                    <div class="small text-muted">
+                    <div class="small ">
                         Showing <strong>@(((Model.Page - 1) * Model.PageSize) + 1)</strong>
                         –<strong>@(Math.Min(Model.Page * Model.PageSize, Model.TotalFiltered))</strong>
                         of <strong>@Model.TotalFiltered</strong>
@@ -666,7 +666,7 @@
             <div class="modal-body">
                 <label class="form-label">New follow-up date</label>
                 <input type="date" class="form-control" id="rescheduleDate" />
-                <div class="small text-muted mt-2">
+                <div class="small  mt-2">
                     <i class="bi bi-info-circle me-1"></i>
                     <span id="rescheduleCount">1 lead</span> will be rescheduled.
                 </div>
@@ -771,7 +771,7 @@ function showEmptyState() {
             cardBody.innerHTML = `
                 <div class="text-center py-5">
                     <i class="bi bi-check2-circle fs-1 text-success"></i>
-                    <p class="text-muted mt-3 mb-0">Sab follow-ups clear ho gaye! 🎉</p>
+                    <p class=" mt-3 mb-0">Sab follow-ups clear ho gaye! 🎉</p>
                 </div>`;
         }
         return;
@@ -779,7 +779,7 @@ function showEmptyState() {
     const emptyHtml = `
         <div class="text-center py-5">
             <i class="bi bi-check2-circle fs-1 text-success"></i>
-            <p class="text-muted mt-3 mb-0">Sab follow-ups clear ho gaye! 🎉</p>
+            <p class=" mt-3 mb-0">Sab follow-ups clear ho gaye! 🎉</p>
         </div>`;
 
     tableWrap.innerHTML = emptyHtml;

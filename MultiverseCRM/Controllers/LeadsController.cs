@@ -413,6 +413,11 @@ public class LeadsController : Controller
             catch { /* never block the main flow */ }
 
             TempData["Success"] = "Lead deleted successfully!";
+            
+            }
+        else
+        {
+            TempData["Error"] = "Lead not found.";
         }
         return RedirectToAction(nameof(Index));
     }
@@ -480,15 +485,21 @@ public class LeadsController : Controller
     public async Task<IActionResult> DeleteMany(string ids)
     {
         if (string.IsNullOrWhiteSpace(ids))
+           {
+            TempData["Error"] = "No leads selected.";
             return RedirectToAction(nameof(Index));
+        }
 
         var idList = ids
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
             .Where(n => n.HasValue).Select(n => n!.Value).Distinct().ToList();
 
-        if (idList.Count == 0) return RedirectToAction(nameof(Index));
-
+        if (idList.Count == 0)
+        {
+            TempData["Error"] = "No leads selected.";
+            return RedirectToAction(nameof(Index));
+        }
         var leads = await _context.Leads.Where(l => idList.Contains(l.Id)).ToListAsync();
         _context.Leads.RemoveRange(leads);
         await _context.SaveChangesAsync();          // ← moved up
@@ -626,5 +637,14 @@ public class LeadsController : Controller
     {
         var vm = await _matchService.GetLeadMatchesPanelAsync(leadId, ct);
         return PartialView("_MatchingPropertiesPanel", vm);
+    }
+
+        [HttpGet]
+    public IActionResult DownloadSample()
+    {
+        var bytes = _importExport.Export(new List<Lead>());
+        return File(bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "leads_import_sample.xlsx");
     }
 }

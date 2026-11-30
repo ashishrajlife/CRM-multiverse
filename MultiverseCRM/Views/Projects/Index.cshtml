@@ -35,7 +35,7 @@
             <div class="card-body d-flex align-items-center gap-3 p-3">
                 <div class="kpi-icon"><i class="bi bi-building"></i></div>
                 <div class="min-w-0">
-                    <div class="text-muted small fw-medium text-truncate">Total</div>
+                    <div class=" small fw-medium text-truncate">Total</div>
                     <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.TotalCount</div>
                 </div>
             </div>
@@ -46,7 +46,7 @@
             <div class="card-body d-flex align-items-center gap-3 p-3">
                 <div class="kpi-icon"><i class="bi bi-check-circle"></i></div>
                 <div class="min-w-0">
-                    <div class="text-muted small fw-medium text-truncate">Active</div>
+                    <div class=" small fw-medium text-truncate">Active</div>
                     <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.ActiveCount</div>
                 </div>
             </div>
@@ -57,7 +57,7 @@
             <div class="card-body d-flex align-items-center gap-3 p-3">
                 <div class="kpi-icon"><i class="bi bi-star"></i></div>
                 <div class="min-w-0">
-                    <div class="text-muted small fw-medium text-truncate">Featured</div>
+                    <div class=" small fw-medium text-truncate">Featured</div>
                     <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.FeaturedCount</div>
                 </div>
             </div>
@@ -68,7 +68,7 @@
             <div class="card-body d-flex align-items-center gap-3 p-3">
                 <div class="kpi-icon"><i class="bi bi-funnel"></i></div>
                 <div class="min-w-0">
-                    <div class="text-muted small fw-medium text-truncate">Matching filters</div>
+                    <div class=" small fw-medium text-truncate">Matching filters</div>
                     <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.TotalFiltered</div>
                 </div>
             </div>
@@ -163,17 +163,17 @@
 {
     <div class="card border-0 shadow-sm">
         <div class="card-body text-center py-5">
-            <i class="bi bi-building fs-1 text-muted"></i>
+            <i class="bi bi-building fs-1 "></i>
             @if (hasFilters)
             {
                 <p class="fw-semibold mt-3 mb-1">No projects match these filters</p>
-                <p class="text-muted small mb-3">Try a different city or status, or clear the filters.</p>
+                <p class=" small mb-3">Try a different city or status, or clear the filters.</p>
                 <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Clear filters</a>
             }
             else
             {
                 <p class="fw-semibold mt-3 mb-1">No projects yet</p>
-                <p class="text-muted small mb-3">Add your first project with photos, pricing and amenities.</p>
+                <p class=" small mb-3">Add your first project with photos, pricing and amenities.</p>
                 <a asp-action="Create" class="btn btn-sm btn-primary">
                     <i class="bi bi-plus-lg me-1"></i>Create your first project
                 </a>
@@ -249,7 +249,7 @@ else
     <!-- Pagination -->
     <div class="card border-0 shadow-sm">
         <div class="card-body p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div class="small text-muted">
+            <div class="small ">
                 Showing <strong>@(((Model.Page - 1) * Model.PageSize) + 1)</strong>
                 –<strong>@(Math.Min(Model.Page * Model.PageSize, Model.TotalFiltered))</strong>
                 of <strong>@Model.TotalFiltered</strong> projects

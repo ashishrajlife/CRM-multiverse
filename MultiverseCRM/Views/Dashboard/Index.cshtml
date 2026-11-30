@@ -35,9 +35,9 @@
 <div class="mb-4 d-flex justify-content-between align-items-end flex-wrap gap-2">
     <div>
         <h3 class="fw-bold mb-1">Welcome back, @fullName</h3>
-        <p class="text-muted mb-0">Here is what's happening in your pipeline.</p>
+        <p class=" mb-0">Here is what's happening in your pipeline.</p>
     </div>
-    <div class="text-muted small">Updated @Format.Stamp(DateTime.UtcNow, app.TimeZone, "hh:mm tt")</div>
+    <div class=" small">Updated @Format.Stamp(DateTime.UtcNow, app.TimeZone, "hh:mm tt")</div>
 </div>
 
 @if (Model.Unassigned > 0)
@@ -46,7 +46,7 @@
         <i class="bi bi-exclamation-triangle-fill fs-4 text-warning"></i>
         <div>
             <div class="fw-semibold" style="color:var(--ink);">Action required</div>
-            <div class="small text-muted">@Model.Unassigned lead(s) have no staff assigned.</div>
+            <div class="small ">@Model.Unassigned lead(s) have no staff assigned.</div>
         </div>
         <a href="@href" class="btn btn-sm btn-primary ms-auto">Review</a>
     </div>
@@ -62,7 +62,7 @@
                     <div class="card-body d-flex align-items-center gap-3">
                         <div class="kpi-icon flex-shrink-0"><i class="bi @c.Icon"></i></div>
                         <div class="min-w-0">
-                            <div class="text-muted small fw-medium text-truncate">@c.Label</div>
+                            <div class=" small fw-medium text-truncate">@c.Label</div>
                             <div class="fs-2 fw-bold" style="color:var(--ink);">@c.Value</div>
                         </div>
                     </div>
@@ -74,11 +74,6 @@
 
 <!-- ═══ ROW 1: Tasks + Due Today + Donut ═══ -->
 <div class="row g-3 g-lg-4 mb-4">
-
-    <div class="col-lg-6">
-        <partial name="_LeadSourcesWidget" model="ViewBag.LeadSources as List<MultiverseCRM.ViewModels.Ads.SourceCard>" />
-    </div>
-
     <!-- Today's Tasks -->
     <div class="col-lg-4">
         <div class="card border-0 shadow-sm h-100 dash-widget">
@@ -92,7 +87,7 @@
                     <i class="bi bi-alarm-fill"></i>
                     <div class="flex-grow-1">
                         <div class="fw-semibold small">Follow-ups due today</div>
-                        <div class="text-muted" style="font-size:.74rem;">From your pipeline</div>
+                        <div class="" style="font-size:.74rem;">From your pipeline</div>
                     </div>
                     <span class="task-num">@Model.FollowUpsTodayCount</span>
                 </div>
@@ -101,7 +96,7 @@
                     <i class="bi bi-exclamation-triangle-fill"></i>
                     <div class="flex-grow-1">
                         <div class="fw-semibold small">Overdue follow-ups</div>
-                        <div class="text-muted" style="font-size:.74rem;">Needs attention</div>
+                        <div class="" style="font-size:.74rem;">Needs attention</div>
                     </div>
                     <span class="task-num text-danger">@Model.FollowUpsOverdueCount</span>
                 </div>
@@ -110,7 +105,7 @@
                     <i class="bi bi-person-dash-fill"></i>
                     <div class="flex-grow-1">
                         <div class="fw-semibold small">Unassigned leads</div>
-                        <div class="text-muted" style="font-size:.74rem;">Assign a staff member</div>
+                        <div class="" style="font-size:.74rem;">Assign a staff member</div>
                     </div>
                     <span class="task-num">@Model.Unassigned</span>
                 </div>
@@ -119,7 +114,7 @@
                     <i class="bi bi-stars"></i>
                     <div class="flex-grow-1">
                         <div class="fw-semibold small">New this week</div>
-                        <div class="text-muted" style="font-size:.74rem;">Fresh leads</div>
+                        <div class="" style="font-size:.74rem;">Fresh leads</div>
                     </div>
                     <span class="task-num">@Model.NewThisWeek</span>
                 </div>
@@ -152,7 +147,7 @@
                                 <span class="lead-avatar">@Format.Initials(f.FullName)</span>
                                 <div class="flex-grow-1 min-w-0">
                                     <div class="fw-semibold text-truncate small">@f.FullName</div>
-                                    <div class="text-muted text-truncate" style="font-size:.72rem;">
+                                    <div class=" text-truncate" style="font-size:.72rem;">
                                         @(f.LatestRemark ?? f.Phone ?? "No details")
                                     </div>
                                 </div>
@@ -218,7 +213,7 @@
                         <div class="mb-3" style="--c:@color[s.Value]">
                             <div class="d-flex justify-content-between small mb-1">
                                 <span class="fw-medium">@(s.Label ?? s.Value)</span>
-                                <span class="text-muted">@n</span>
+                                <span class="">@n</span>
                             </div>
                             <div class="funnel-track"><div class="funnel-fill" style="width:@pct%"></div></div>
                         </div>
@@ -243,7 +238,7 @@
                             <span class="lead-avatar flex-shrink-0">@Format.Initials(l.FullName)</span>
                             <div class="flex-grow-1 min-w-0">
                                 <div class="fw-semibold text-truncate small">@l.FullName</div>
-                                <div class="text-muted text-truncate" style="font-size:.72rem;">
+                                <div class=" text-truncate" style="font-size:.72rem;">
                                     @(l.Phone) · @Format.Ago(l.CreatedAt)
                                 </div>
                             </div>
@@ -261,7 +256,7 @@
             <div class="card-body p-4 d-flex flex-column">
                 <div class="d-flex align-items-center justify-content-between mb-3">
                     <h6 class="fw-bold mb-0"><i class="bi bi-activity me-1 text-primary"></i> Recent Activity</h6>
-                    <span class="small text-muted">@Model.RecentActivity.Count event@(Model.RecentActivity.Count == 1 ? "" : "s")</span>
+                    <span class="small ">@Model.RecentActivity.Count event@(Model.RecentActivity.Count == 1 ? "" : "s")</span>
                 </div>
                 @if (Model.RecentActivity.Count == 0)
                 {
@@ -281,10 +276,10 @@
                                 </span>
                                 <div class="flex-grow-1 min-w-0">
                                     <div class="fw-semibold text-truncate small">@a.Title</div>
-                                    <div class="text-muted text-truncate" style="font-size:.72rem;">
+                                    <div class=" text-truncate" style="font-size:.72rem;">
                                         @a.Action @(a.Detail != null ? "· " + a.Detail : "")
                                     </div>
-                                    <div class="text-muted" style="font-size:.68rem;">
+                                    <div class="" style="font-size:.68rem;">
                                         <strong>@a.Actor</strong> · @Format.Ago(a.CreatedUtc)
                                     </div>
                                 </div>
