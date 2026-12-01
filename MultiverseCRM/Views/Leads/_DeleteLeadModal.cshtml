@@ -195,7 +195,11 @@
             </div>
 
             <!-- Form -->
-            <form asp-action="Delete" method="post">
+            <form id="singleDeleteForm"
+                asp-controller="Leads"
+                asp-action="Delete"
+                method="post">
+
                 @Html.AntiForgeryToken()
 
                 <input type="hidden" id="delete-Id" name="id" />

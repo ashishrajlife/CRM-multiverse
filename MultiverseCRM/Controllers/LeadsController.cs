@@ -495,52 +495,54 @@ var selectedProjectIds = Request.Form["SelectedProjectIds"]
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(int id)
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> Delete(int id)
+{
+    try
     {
         var lead = await _context.Leads.FindAsync(id);
-        if (lead != null)
+
+        if (lead == null)
         {
-            var deletedName  = lead.FullName;
-            var deletedPhone = lead.Phone;
-            var deletedId    = lead.Id;
+            if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+                return NotFound(new { success = false, message = "Lead not found." });
 
-            _context.Leads.Remove(lead);
-            await _context.SaveChangesAsync();
-
-            await _activity.LogAsync(
-                entity: "Lead",
-                action: "Deleted",
-                title: deletedName,
-                detail: $"Phone: {deletedPhone}",
-                entityId: deletedId);
-
-            try
-            {
-                await _notifications.PushAsync(new Notification
-                {
-                    UserName = null,
-                    Category = NotificationCategory.Lead,
-                    Type = NotificationType.Deleted,
-                    Title = $"Lead deleted: {deletedName}",
-                    Message = $"Phone: {deletedPhone}",
-                    Url = Url.Action("Index", "Leads"),
-                    EntityId = deletedId,
-                    EntityType = "Lead",
-                    ActorName = CurrentUserDisplay
-                });
-            }
-            catch { /* never block the main flow */ }
-
-            TempData["Success"] = "Lead deleted successfully!";
-            
-            }
-        else
-        {
             TempData["Error"] = "Lead not found.";
+            return RedirectToAction(nameof(Index));
         }
+
+        _context.Leads.Remove(lead);
+        await _context.SaveChangesAsync();
+
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+        {
+            return Json(new
+            {
+                success = true,
+                message = "Lead deleted successfully!"
+            });
+        }
+
+        TempData["Success"] = "Lead deleted successfully!";
         return RedirectToAction(nameof(Index));
     }
+    catch (Exception ex)
+    {
+        // Log the exception using your existing logger.
+
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+        {
+            return StatusCode(500, new
+            {
+                success = false,
+                message = "Something went wrong."
+            });
+        }
+
+        TempData["Error"] = "Unable to delete lead.";
+        return RedirectToAction(nameof(Index));
+    }
+}
 
     // AJAX endpoint to create a new tag globally
     [HttpPost]
@@ -604,54 +606,126 @@ var selectedProjectIds = Request.Form["SelectedProjectIds"]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteMany(string ids)
     {
-        if (string.IsNullOrWhiteSpace(ids))
-           {
-            TempData["Error"] = "No leads selected.";
-            return RedirectToAction(nameof(Index));
-        }
-
-        var idList = ids
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
-            .Where(n => n.HasValue).Select(n => n!.Value).Distinct().ToList();
-
-        if (idList.Count == 0)
-        {
-            TempData["Error"] = "No leads selected.";
-            return RedirectToAction(nameof(Index));
-        }
-        var leads = await _context.Leads.Where(l => idList.Contains(l.Id)).ToListAsync();
-        _context.Leads.RemoveRange(leads);
-        await _context.SaveChangesAsync();          // ← moved up
-
-        await _activity.LogAsync(
-            entity: "Lead",
-            action: "BulkDeleted",
-            title: $"{leads.Count} lead(s) deleted",
-            detail: leads.Count <= 3
-                ? string.Join(", ", leads.Select(l => l.FullName))
-                : $"{leads[0].FullName} and {leads.Count - 1} more");
+        bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
 
         try
         {
-            await _notifications.PushAsync(new Notification
+            if (string.IsNullOrWhiteSpace(ids))
             {
-                UserName = null,
-                Category = NotificationCategory.Lead,
-                Type = NotificationType.Deleted,
-                Title = $"{leads.Count} lead(s) deleted",
-                Message = leads.Count <= 3
-                    ? string.Join(", ", leads.Select(l => l.FullName))
-                    : $"{leads[0].FullName} and {leads.Count - 1} more",
-                Url = Url.Action("Index", "Leads"),
-                EntityType = "Lead",
-                ActorName = CurrentUserDisplay
-            });
-        }
-        catch { }
+                if (isAjax)
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "No leads selected."
+                    });
 
-        TempData["Success"] = $"{leads.Count} lead(s) deleted.";
-        return RedirectToAction(nameof(Index));
+                TempData["Error"] = "No leads selected.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var idList = ids
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
+                .Where(n => n.HasValue)
+                .Select(n => n!.Value)
+                .Distinct()
+                .ToList();
+
+            if (idList.Count == 0)
+            {
+                if (isAjax)
+                    return BadRequest(new
+                    {
+                        success = false,
+                        message = "Invalid lead selection."
+                    });
+
+                TempData["Error"] = "No valid leads selected.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var leads = await _context.Leads
+                .Where(l => idList.Contains(l.Id))
+                .ToListAsync();
+
+            if (leads.Count == 0)
+            {
+                if (isAjax)
+                    return NotFound(new
+                    {
+                        success = false,
+                        message = "Selected leads were not found."
+                    });
+
+                TempData["Error"] = "Selected leads not found.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            _context.Leads.RemoveRange(leads);
+            await _context.SaveChangesAsync();
+
+            // Activity log
+            await _activity.LogAsync(
+                entity: "Lead",
+                action: "BulkDeleted",
+                title: $"{leads.Count} lead(s) deleted",
+                detail: leads.Count <= 3
+                    ? string.Join(", ", leads.Select(l => l.FullName))
+                    : $"{leads[0].FullName} and {leads.Count - 1} more"
+            );
+
+            // Notification
+            try
+            {
+                await _notifications.PushAsync(new Notification
+                {
+                    UserName = null,
+                    Category = NotificationCategory.Lead,
+                    Type = NotificationType.Deleted,
+                    Title = $"{leads.Count} lead(s) deleted",
+                    Message = leads.Count <= 3
+                        ? string.Join(", ", leads.Select(l => l.FullName))
+                        : $"{leads[0].FullName} and {leads.Count - 1} more",
+                    Url = Url.Action("Index", "Leads"),
+                    EntityType = "Lead",
+                    ActorName = CurrentUserDisplay
+                });
+            }
+            catch
+            {
+                // Notification failure should not affect deletion.
+            }
+
+            string successMessage = $"{leads.Count} lead(s) deleted successfully.";
+
+            if (isAjax)
+            {
+                return Json(new
+                {
+                    success = true,
+                    message = successMessage
+                });
+            }
+
+            TempData["Success"] = successMessage;
+            return RedirectToAction(nameof(Index));
+        }
+        catch (Exception ex)
+        {
+            // Add ILogger logging here if available.
+
+            if (isAjax)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = "Something went wrong."
+                });
+            }
+
+            TempData["Error"] = "Unable to delete selected leads.";
+            return RedirectToAction(nameof(Index));
+        }
     }
 
     [HttpGet]

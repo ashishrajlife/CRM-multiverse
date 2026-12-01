@@ -1155,22 +1155,167 @@
             refreshBulkUI();
         });
 
-        document.getElementById('bulkDeleteBtn')?.addEventListener('click', () => {
-            const ids = rowChecks().filter(c => c.checked).map(c => c.value);
-            if (!ids.length) return;
-            if (!confirm(`Delete ${ids.length} lead(s)? This cannot be undone.`)) return;
-            document.getElementById('bulkDeleteIds').value = ids.join(',');
-            document.getElementById('bulkDeleteForm').submit();
+        // =====================================
+        // BULK DELETE - AJAX + TOAST HANDLING
+        // =====================================
+
+        document.getElementById('bulkDeleteBtn')?.addEventListener('click', async function () {
+
+            const btn = this;
+
+            const ids = rowChecks()
+                .filter(c => c.checked)
+                .map(c => c.value);
+
+            if (!ids.length) {
+                crmToast('Please select at least one lead.', 'error');
+                return;
+            }
+
+            if (!confirm(`Delete ${ids.length} lead(s)? This cannot be undone.`)) {
+                return;
+            }
+
+            const form = document.getElementById('bulkDeleteForm');
+            const oldHtml = btn.innerHTML;
+
+            if (!form) {
+                crmToast('Something went wrong. Please refresh the page.', 'error');
+                return;
+            }
+
+            try {
+                btn.disabled = true;
+                btn.innerHTML =
+                    '<span class="spinner-border spinner-border-sm me-1"></span> Deleting...';
+
+                document.getElementById('bulkDeleteIds').value = ids.join(',');
+
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin'
+                });
+
+                if (!response.ok) {
+                    throw new Error('Bulk delete request failed.');
+                }
+
+                const contentType = response.headers.get('content-type') || '';
+
+                if (!contentType.includes('application/json')) {
+                    throw new Error('Unexpected server response.');
+                }
+
+                const result = await response.json();
+
+                if (!result.success) {
+                    throw new Error(result.message || 'Unable to delete selected leads.');
+                }
+
+                crmToast(result.message || 'Selected leads deleted successfully!', 'success');
+
+                setTimeout(() => window.location.reload(), 900);
+            }
+            catch (error) {
+                console.error('Bulk delete error:', error);
+
+                crmToast(
+                    'Something went wrong. Please try again.',
+                    'error'
+                );
+            }
+            finally {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
         });
 
-        // ═══════════════════════════════════════════════════════
-        // Delete single
-        // ═══════════════════════════════════════════════════════
+        // =====================================
+        // SINGLE DELETE - AJAX + TOAST HANDLING
+        // =====================================
+
         document.addEventListener('click', e => {
             const del = e.target.closest('.btn-delete-lead');
-            if (del) {
-                document.getElementById('delete-Id').value = del.dataset.id;
-                document.getElementById('delete-lead-name').textContent = del.dataset.fullname || 'this lead';
+            if (!del) return;
+
+            document.getElementById('delete-Id').value = del.dataset.id;
+            document.getElementById('delete-lead-name').textContent =
+                del.dataset.fullname || 'this lead';
+        });
+
+        document.getElementById('singleDeleteForm')?.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const form = this;
+            const submitBtn = form.querySelector('button[type="submit"]');
+
+            if (form.dataset.submitting === 'true') return;
+
+            const oldHtml = submitBtn?.innerHTML;
+
+            try {
+                form.dataset.submitting = 'true';
+
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML =
+                        '<span class="spinner-border spinner-border-sm me-1"></span> Deleting...';
+                }
+
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    credentials: 'same-origin'
+                });
+
+                if (!response.ok) {
+                    throw new Error('Delete request failed');
+                }
+
+                const contentType = response.headers.get('content-type') || '';
+
+                if (!contentType.includes('application/json')) {
+                    throw new Error('Unexpected server response');
+                }
+
+                const result = await response.json();
+
+                if (!result.success) {
+                    throw new Error(result.message || 'Unable to delete lead.');
+                }
+
+                crmToast(result.message || 'Lead deleted successfully!', 'success');
+
+                const modal = bootstrap.Modal.getInstance(
+                    document.getElementById('deleteLeadModal')
+                );
+
+                modal?.hide();
+
+                setTimeout(() => window.location.reload(), 900);
+            }
+            catch (error) {
+                console.error('Delete lead error:', error);
+
+                crmToast(
+                    'Something went wrong. Please try again.',
+                    'error'
+                );
+            }
+            finally {
+                form.dataset.submitting = 'false';
+
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = oldHtml;
+                }
             }
         });
 
