@@ -119,6 +119,12 @@
         <button class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#addLeadModal">
             <i class="bi bi-plus-lg me-1"></i> Add Lead
         </button>
+        
+        <!-- Import -->
+        <button class="btn btn-outline-secondary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#importLeadModal">
+            <i class="bi bi-upload me-1"></i> Import
+        </button>  
+
         <!-- Export -->
             <a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3 btn-export"
             asp-action="Export"
@@ -131,11 +137,7 @@
                     <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting…
                 </span>
             </a>
-
-        <!-- Import -->
-        <button class="btn btn-outline-secondary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#importLeadModal">
-            <i class="bi bi-upload me-1"></i> Import
-        </button>  
+    
     </div>
 
     <form method="get" class="leads-search d-flex gap-2" style="max-width: 350px; width: 100%;">

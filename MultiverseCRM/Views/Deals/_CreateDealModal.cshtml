@@ -123,6 +123,32 @@
                                     </button>
                                 </div>
                             </div>
+                           <div class="col-12" data-prop-lock>
+                                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap mt-1">
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <span class="small fw-semibold">Property Details</span>
+                                        <span class="small text-muted">Auto-filled from property, you can edit or type manually</span>
+                                        <span class="deal-lock-badge d-none" data-lock-badge><i class="bi bi-lock-fill me-1"></i>Locked from property</span>
+                                    </div>
+                                    <button type="button" class="btn btn-sm btn-link p-0 d-none" data-lock-toggle>Edit manually</button>
+                                </div>
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label class="form-label small fw-medium">BHK</label>
+                                <input name="BHK" class="form-control" placeholder="e.g. 3 BHK" />
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label class="form-label small fw-medium">Area (sqft)</label>
+                                <input name="AreaSqft" type="number" min="0" step="0.01" class="form-control" placeholder="0" />
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label class="form-label small fw-medium">City</label>
+                                <input name="City" class="form-control" placeholder="City" />
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label class="form-label small fw-medium">Location</label>
+                                <input name="Location" class="form-control" placeholder="Locality / area" />
+                            </div>
                         </div>
                     </section>
 

@@ -238,18 +238,23 @@ public class DealsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            TempData["Error"] = "Please fill all required fields correctly.";
+            TempData["Error"] = ModelErrors("Please fill all required fields correctly.");
             return RedirectToAction(nameof(Index));
         }
 
-        // Project and Property are independent selections.
-        // A standalone Property must not implicitly overwrite ProjectId.
-        var selectionsValid = await ApplyProjectPropertySelectionsAsync(
+        // BHK / Location / City / AreaSqft come from the form inputs; the Property only fills blanks.
+        var selectionError = await ApplyProjectPropertySelectionsAsync(
             deal, ProjectId, PropertyId, usePropertyPriceWhenValueMissing: true);
-
-        if (!selectionsValid)
+        if (selectionError != null)
         {
-            TempData["Error"] = "The selected project or property is no longer available. Please refresh and try again.";
+            TempData["Error"] = selectionError;
+            return RedirectToAction(nameof(Index));
+        }
+
+        var amountError = ValidateDealAmounts(deal);
+        if (amountError != null)
+        {
+            TempData["Error"] = amountError;
             return RedirectToAction(nameof(Index));
         }
 
@@ -261,13 +266,21 @@ public class DealsController : Controller
         _context.Deals.Add(deal);
         await _context.SaveChangesAsync();
 
+        var dealTitle = deal.Project ?? $"Deal #{deal.Id}";
+
         await _activity.LogAsync(
             entity: "Deal",
             action: "Created",
-            title: deal.Project ?? $"Deal #{deal.Id}",
+            title: dealTitle,
             detail: $"₹{deal.Value:N0} · {deal.Stage}",
             url: Url.Action("Index", "Deals"),
             entityId: deal.Id);
+
+        await PushDealNotificationAsync(
+            NotificationType.Created,
+            $"New deal: {dealTitle}",
+            $"₹{deal.Value:N0} · {deal.Stage}",
+            deal.Id);
 
         TempData["Success"] = "Deal created successfully!";
         return RedirectToAction(nameof(Index));
@@ -280,7 +293,7 @@ public class DealsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            TempData["Error"] = "Please check the submitted deal details and try again.";
+            TempData["Error"] = ModelErrors("Please check the submitted deal details and try again.");
             return RedirectToAction(nameof(Index));
         }
 
@@ -293,15 +306,16 @@ public class DealsController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // Resolve both selectors independently and refresh the Property snapshot.
-        // Do not copy null BHK/Location/City/Area values from the edit form:
-        // those fields are not posted by _EditDealModal.
-        var selectionsValid = await ApplyProjectPropertySelectionsAsync(
-            existing, ProjectId, PropertyId);
+        // Manual property details come from the form
+        existing.BHK = deal.BHK;
+        existing.Location = deal.Location;
+        existing.City = deal.City;
+        existing.AreaSqft = deal.AreaSqft;
 
-        if (!selectionsValid)
+        var selectionError = await ApplyProjectPropertySelectionsAsync(existing, ProjectId, PropertyId);
+        if (selectionError != null)
         {
-            TempData["Error"] = "The selected project or property is no longer available. Please refresh and try again.";
+            TempData["Error"] = selectionError;
             return RedirectToAction(nameof(Index));
         }
 
@@ -311,34 +325,53 @@ public class DealsController : Controller
         existing.BookingAmount = deal.BookingAmount;
         existing.ReceivedAmount = deal.ReceivedAmount;
         existing.ExpectedCloseDate = deal.ExpectedCloseDate;
+
+        // Keep ClosedAt in sync with Status
+        if (existing.Status != deal.Status)
+            existing.ClosedAt = deal.Status is "Won" or "Lost" ? DateTime.UtcNow : null;
         existing.Status = deal.Status;
+
         existing.OwnerUserName = deal.OwnerUserName ?? existing.OwnerUserName;
         existing.OwnerDisplayName = deal.OwnerDisplayName ?? existing.OwnerDisplayName;
         existing.Notes = deal.Notes;
         existing.Tags = deal.Tags;
         existing.UpdatedAt = DateTime.UtcNow;
 
+        var amountError = ValidateDealAmounts(existing);
+        if (amountError != null)
+        {
+            TempData["Error"] = amountError;
+            return RedirectToAction(nameof(Index));
+        }
+
         await _context.SaveChangesAsync();
+
+        var dealTitle = existing.Project ?? $"Deal #{existing.Id}";
 
         await _activity.LogAsync(
             entity: "Deal",
             action: "Updated",
-            title: existing.Project ?? $"Deal #{existing.Id}",
+            title: dealTitle,
             detail: $"₹{existing.Value:N0} · {existing.Stage}",
             url: Url.Action("Index", "Deals"),
             entityId: existing.Id);
+
+        await PushDealNotificationAsync(
+            NotificationType.Updated,
+            $"Deal updated: {dealTitle}",
+            $"₹{existing.Value:N0} · {existing.Stage}",
+            existing.Id);
 
         TempData["Success"] = "Deal updated successfully!";
         return RedirectToAction(nameof(Index));
     }
 
     /// <summary>
-    /// Applies the independently selected Project and Property to a Deal.
-    /// ProjectId always comes from the Project dropdown; PropertyId always
-    /// comes from the Property dropdown. A Property's own ProjectId is never
-    /// used to silently replace the user's Project selection.
+    /// Applies Project and Property to a Deal. Returns an error message, or null when OK.
+    /// BHK / Location / City / Area typed by the user always win; the Property's values
+    /// are used only to fill blanks. Clearing the Property never wipes manual values.
     /// </summary>
-    private async Task<bool> ApplyProjectPropertySelectionsAsync(
+    private async Task<string?> ApplyProjectPropertySelectionsAsync(
         Deal target,
         int? projectId,
         int? propertyId,
@@ -352,7 +385,7 @@ public class DealsController : Controller
             : null;
 
         if (projectId.HasValue && selectedProject == null)
-            return false;
+            return "The selected project is no longer available. Please refresh and try again.";
 
         var selectedProperty = propertyId.HasValue
             ? await _context.Properties
@@ -362,21 +395,41 @@ public class DealsController : Controller
             : null;
 
         if (propertyId.HasValue && selectedProperty == null)
-            return false;
+            return "The selected property is no longer available. Please refresh and try again.";
 
-        // Independent Project relationship + display snapshot.
-        target.ProjectId = projectId;
-        target.Project = selectedProject?.Name;
+        // Integrity: the property must belong to the selected project
+        if (selectedProject != null && selectedProperty != null &&
+            (int?)selectedProperty.ProjectId is int propertyProjectId &&
+            propertyProjectId != selectedProject.Id)
+            return "The selected property does not belong to the selected project.";
 
-        // Property relationship + denormalized display snapshot.
+        if (selectedProject != null)
+        {
+            target.ProjectId = selectedProject.Id;
+            target.Project = selectedProject.Name;
+        }
+        else if (target.ProjectId.HasValue)
+        {
+            // User explicitly cleared the project; a legacy free-text Project is left untouched otherwise.
+            target.ProjectId = null;
+            target.Project = null;
+        }
+
         target.PropertyId = propertyId;
 
+        target.BHK = string.IsNullOrWhiteSpace(target.BHK) ? null : target.BHK.Trim();
+        target.Location = string.IsNullOrWhiteSpace(target.Location) ? null : target.Location.Trim();
+        target.City = string.IsNullOrWhiteSpace(target.City) ? null : target.City.Trim();
+
+        // Property values only fill blanks
         if (selectedProperty != null)
         {
-            target.BHK = selectedProperty.BHK;
-            target.Location = selectedProperty.Location;
-            target.City = selectedProperty.City;
-            target.AreaSqft = selectedProperty.CarpetArea ?? selectedProperty.BuiltUpArea;
+            target.BHK ??= selectedProperty.BHK;
+            target.Location ??= selectedProperty.Location;
+            target.City ??= selectedProperty.City;
+
+            if (target.AreaSqft is null or <= 0)
+                target.AreaSqft = selectedProperty.CarpetArea ?? selectedProperty.BuiltUpArea;
 
             if (usePropertyPriceWhenValueMissing &&
                 target.Value <= 0 &&
@@ -385,16 +438,24 @@ public class DealsController : Controller
                 target.Value = (decimal)selectedProperty.TotalPrice;
             }
         }
-        else
-        {
-            // Clearing Property must also clear its old snapshot values.
-            target.BHK = null;
-            target.Location = null;
-            target.City = null;
-            target.AreaSqft = null;
-        }
 
-        return true;
+        return null;
+    }
+
+    private string ModelErrors(string fallback) =>
+        string.Join(" ", ModelState.Values.SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage)
+            .Where(m => !string.IsNullOrWhiteSpace(m))
+            .DefaultIfEmpty(fallback));
+
+    private static string? ValidateDealAmounts(Deal d)
+    {
+        if (d.Value <= 0) return "Deal value must be greater than zero.";
+        if (d.BookingAmount is < 0 || d.ReceivedAmount is < 0) return "Amounts cannot be negative.";
+        if (d.BookingAmount > d.Value) return "Booking amount cannot exceed the deal value.";
+        if (d.ReceivedAmount > d.Value) return "Received amount cannot exceed the deal value.";
+        if (d.AreaSqft is < 0) return "Area cannot be negative.";
+        return null;
     }
 
     // ---- DELETE ----
@@ -405,18 +466,32 @@ public class DealsController : Controller
         var d = await _context.Deals.FindAsync(id);
         if (d != null)
         {
+            var dealTitle = d.Project ?? $"Deal #{d.Id}";
+            var dealValue = d.Value;
+            var dealId = d.Id;
+
             _context.Deals.Remove(d);
             await _context.SaveChangesAsync();
 
             await _activity.LogAsync(
                 entity: "Deal",
                 action: "Deleted",
-                title: d.Project ?? $"Deal #{d.Id}",
-                detail: $"₹{d.Value:N0}",
+                title: dealTitle,
+                detail: $"₹{dealValue:N0}",
                 url: Url.Action("Index", "Deals"),
-                entityId: d.Id);
+                entityId: dealId);
+
+            await PushDealNotificationAsync(
+                NotificationType.Deleted,
+                $"Deal deleted: {dealTitle}",
+                $"₹{dealValue:N0}",
+                dealId);
 
             TempData["Success"] = "Deal deleted.";
+        }
+        else
+        {
+            TempData["Error"] = "Deal not found.";
         }
         return RedirectToAction(nameof(Index));
     }
@@ -553,71 +628,70 @@ public class DealsController : Controller
             .ToListAsync(ct);
     }   
 
+    // ---- CLOSE / REOPEN (password protected) ----
     [HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> ToggleClose(int id, string password)
-{
-    const string closeDealPassword = "1234";
-
-    if (!string.Equals(password, closeDealPassword, StringComparison.Ordinal))
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ToggleClose(int id, string password)
     {
-        return BadRequest(new
+        const string closeDealPassword = "1234";
+
+        if (!string.Equals(password, closeDealPassword, StringComparison.Ordinal))
         {
-            ok = false,
-            message = "Incorrect password."
+            return BadRequest(new { ok = false, message = "Incorrect password." });
+        }
+
+        var deal = await _context.Deals.FindAsync(id);
+
+        if (deal == null)
+        {
+            return NotFound(new { ok = false, message = "Deal not found." });
+        }
+
+        bool isClosed = deal.ClosedAt.HasValue
+                        || deal.Status == "Won"
+                        || deal.Status == "Lost";
+
+        if (isClosed)
+        {
+            // Reopen deal
+            deal.Status = "Open";
+            deal.ClosedAt = null;
+        }
+        else
+        {
+            // Close deal
+            deal.Status = "Won";
+            deal.ClosedAt = DateTime.UtcNow;
+        }
+
+        deal.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        var dealTitle = deal.Project ?? $"Deal #{deal.Id}";
+
+        await _activity.LogAsync(
+            entity: "Deal",
+            action: isClosed ? "Reopened" : "Closed",
+            title: dealTitle,
+            detail: isClosed ? "Deal reopened" : $"Deal closed - ₹{deal.Value:N0}",
+            url: Url.Action("Index", "Deals"),
+            entityId: deal.Id);
+
+        await PushDealNotificationAsync(
+            NotificationType.Updated,
+            isClosed ? $"Deal reopened: {dealTitle}" : $"Deal closed: {dealTitle}",
+            $"₹{deal.Value:N0}",
+            deal.Id);
+
+        return Json(new
+        {
+            ok = true,
+            message = isClosed
+                ? "Deal reopened successfully."
+                : "Deal closed successfully."
         });
     }
-
-    var deal = await _context.Deals.FindAsync(id);
-
-    if (deal == null)
-    {
-        return NotFound(new
-        {
-            ok = false,
-            message = "Deal not found."
-        });
-    }
-
-    bool isClosed = deal.ClosedAt.HasValue
-                    || deal.Status == "Won"
-                    || deal.Status == "Lost";
-
-    if (isClosed)
-    {
-        // Reopen deal
-        deal.Status = "Open";
-        deal.ClosedAt = null;
-    }
-    else
-    {
-        // Close deal
-        deal.Status = "Won";
-        deal.ClosedAt = DateTime.UtcNow;
-    }
-
-    deal.UpdatedAt = DateTime.UtcNow;
-
-    await _context.SaveChangesAsync();
-
-    await _activity.LogAsync(
-        entity: "Deal",
-        action: isClosed ? "Reopened" : "Closed",
-        title: deal.Project ?? $"Deal #{deal.Id}",
-        detail: isClosed ? "Deal reopened" : $"Deal closed - ₹{deal.Value:N0}",
-        url: Url.Action("Index", "Deals"),
-        entityId: deal.Id
-    );
-
-    return Json(new
-    {
-        ok = true,
-        message = isClosed
-            ? "Deal reopened successfully."
-            : "Deal closed successfully."
-    });
-}
-
 
     // ---- BULK DELETE ----
     [HttpPost]
@@ -626,11 +700,7 @@ public async Task<IActionResult> ToggleClose(int id, string password)
     {
         if (ids == null || ids.Count == 0)
         {
-            return BadRequest(new
-            {
-                ok = false,
-                message = "Please select at least one deal."
-            });
+            return BadRequest(new { ok = false, message = "Please select at least one deal." });
         }
 
         // Remove duplicate and invalid IDs
@@ -638,11 +708,7 @@ public async Task<IActionResult> ToggleClose(int id, string password)
 
         if (ids.Count == 0)
         {
-            return BadRequest(new
-            {
-                ok = false,
-                message = "No valid deals selected."
-            });
+            return BadRequest(new { ok = false, message = "No valid deals selected." });
         }
 
         var deals = await _context.Deals
@@ -651,18 +717,14 @@ public async Task<IActionResult> ToggleClose(int id, string password)
 
         if (deals.Count == 0)
         {
-            return NotFound(new
-            {
-                ok = false,
-                message = "No matching deals found."
-            });
+            return NotFound(new { ok = false, message = "No matching deals found." });
         }
 
         // Delete all selected deals in one database save
         _context.Deals.RemoveRange(deals);
         await _context.SaveChangesAsync();
 
-        // Create activity log for each deleted deal
+        // Activity log for each deleted deal
         foreach (var deal in deals)
         {
             await _activity.LogAsync(
@@ -671,9 +733,16 @@ public async Task<IActionResult> ToggleClose(int id, string password)
                 title: deal.Project ?? $"Deal #{deal.Id}",
                 detail: $"Bulk deleted · ₹{deal.Value:N0}",
                 url: Url.Action("Index", "Deals"),
-                entityId: deal.Id
-            );
+                entityId: deal.Id);
         }
+
+        // One summary bell notification (same style as Leads)
+        await PushDealNotificationAsync(
+            NotificationType.Deleted,
+            $"{deals.Count} deal(s) deleted",
+            deals.Count <= 3
+                ? string.Join(", ", deals.Select(x => x.Project ?? $"Deal #{x.Id}"))
+                : $"{(deals[0].Project ?? $"Deal #{deals[0].Id}")} and {deals.Count - 1} more");
 
         return Json(new
         {
@@ -682,6 +751,4 @@ public async Task<IActionResult> ToggleClose(int id, string password)
             message = $"{deals.Count} deal(s) deleted successfully."
         });
     }
-
-
 }

@@ -133,7 +133,7 @@
                 <div><small>Balance</small><strong class="@(balance > 0 ? "text-danger" : "text-success")">@app.CurrencySymbol @balance.ToString("N0")</strong></div>
                 <div><small>Property</small><strong>@(property != null ? "Unit " + property.UnitNumber : d.PropertyId.HasValue ? "Property #" + d.PropertyId : "—")</strong></div>
                 <div><small>BHK</small><strong>@(d.BHK ?? property?.BHK ?? "—")</strong></div>
-                <div><small>Area</small><strong>@(d.AreaSqft.HasValue ? d.AreaSqft.Value.ToString("N0") + " sqft" : property?.CarpetArea?.ToString("N0") + " sqft" ?? "—")</strong></div>
+                <div><small>Area</small><strong>@(d.AreaSqft.HasValue ? d.AreaSqft.Value.ToString("N0") + " sqft" : property?.CarpetArea != null ? property.CarpetArea.Value.ToString("N0") + " sqft" : "—")</strong></div>
                 <div><small>City</small><strong>@(d.City ?? property?.City ?? "—")</strong></div>
                 <div><small>Owner</small><strong>@(d.OwnerDisplayName ?? "—")</strong></div>
                 <div><small>Expected Close</small><strong>@(d.ExpectedCloseDate?.ToString("dd MMM yyyy") ?? "—")</strong></div>
@@ -323,7 +323,7 @@
                                 else if (d.Status == "Lost") { <span class="badge-soft-warning">Lost</span> }
                                 else { <span class="badge-soft-primary">Open</span> }
                             </td>
-                            <td class="notes-column" title="@d.Notes">
+                          <td class="notes-column" data-notes="@d.Notes">
                                 <div class="deal-notes-content">
                                     @(string.IsNullOrWhiteSpace(d.Notes) ? "—" : d.Notes)
                                 </div>
@@ -423,14 +423,15 @@
     max-width: 380px;
     text-align: center !important;
 }
-
 .deal-notes-content {
     white-space: normal;
     overflow-wrap: anywhere;
     line-height: 1.5;
     text-align: left;
-    max-height: 90px;
-    overflow-y: auto;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 /* Checkbox column - first sticky column */
@@ -477,6 +478,37 @@
     justify-content: center;
     gap: 5px;
 }
+
+/* Locked (auto-filled) fields */
+.deal-form .form-control.is-locked { background: #f1f5f9; cursor: not-allowed; }
+[data-theme="dark"] .deal-form .form-control.is-locked { background: rgba(255,255,255,.06); }
+.deal-lock-badge {
+    font-size: .72rem; font-weight: 600; padding: .25rem .6rem; border-radius: 999px;
+    background: #E6F8FF; color: #0b6b94; border: 1px solid #bae6fd;
+}
+
+/* Notes tooltip */
+.deals-page .premium-table td.notes-column[data-notes]:not([data-notes=""]) { cursor: help; }
+.deal-notes-tip {
+    position: fixed; z-index: 3500; display: none;
+    min-width: 220px; max-width: min(420px, calc(100vw - 16px));
+    background: #fff; color: #1e293b;
+    border: 1px solid #cbd5e1; border-radius: 12px;
+    box-shadow: 0 18px 40px -12px rgba(15,23,42,.35);
+    font-size: .88rem; line-height: 1.55;
+}
+.deal-notes-tip.show { display: block; }
+.deal-notes-tip__head {
+    padding: 8px 14px; font-size: .75rem; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase; color: #0f172a;
+    background: #E6F8FF; border-bottom: 1px solid #bae6fd; border-radius: 12px 12px 0 0;
+}
+.deal-notes-tip__body {
+    padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+    max-height: min(50vh, 320px); overflow-y: auto;
+}
+[data-theme="dark"] .deal-notes-tip { background: #0f1c2e; color: #e2e8f0; border-color: rgba(255,255,255,.16); }
+[data-theme="dark"] .deal-notes-tip__head { background: rgba(92,209,255,.14); color: #e2e8f0; border-bottom-color: rgba(255,255,255,.12); }
 </style>
 @section Scripts {
     <script>
@@ -579,9 +611,10 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                     if (!response.ok || !result.ok) {
                         throw new Error(result.message || `Unable to ${actionText} this deal.`);
                     }
+                    sessionStorage.setItem('crmFlash', JSON.stringify({
+                        msg: result.message || 'Deal updated successfully.', type: 'success' }));
+                    window.location.reload();
 
-                    notifyDeal(result.message || `Deal ${isClosed ? 'reopened' : 'closed'} successfully.`, 'success');
-                    setTimeout(() => window.location.reload(), 1000);
                 } catch (error) {
                     notifyDeal(error.message || 'Something went wrong. Please try again.', 'error');
                     toggleBtn.disabled = false;
@@ -608,7 +641,7 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 Id: 'Id', LeadId: 'LeadId', Stage: 'Stage', Value: 'Value',
                 BookingAmount: 'BookingAmount', ReceivedAmount: 'ReceivedAmount',
                 ExpectedCloseDateStr: 'ExpectedCloseDate', Status: 'Status',
-                OwnerDisplayName: 'OwnerDisplayName', Tags: 'Tags', Notes: 'Notes'
+                OwnerDisplayName: 'OwnerDisplayName', Tags: 'Tags', Notes: 'Notes',BHK: 'BHK', Location: 'Location', City: 'City', AreaSqft: 'AreaSqft'
             };
 
             Object.entries(fieldMap).forEach(([jsonKey, fieldName]) => {
@@ -631,12 +664,18 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
             }
         });
 
-        function initPropertyPicker(cfg) {
-            const picker = document.getElementById(cfg.pickerId);
-            const preview = document.getElementById(cfg.previewId);
+            function initPropertyPicker(cfg) {
+            const picker   = document.getElementById(cfg.pickerId);
+            const preview  = document.getElementById(cfg.previewId);
             const clearBtn = document.getElementById(cfg.clearId);
-            const projSel = document.getElementById(cfg.projectPickerId);
+            const projSel  = document.getElementById(cfg.projectPickerId);
             if (!picker || !preview || !cfg.form) return;
+
+            const FIELDS     = ['BHK', 'Location', 'City', 'AreaSqft'];
+            const field      = n => cfg.form.querySelector(`[name="${n}"]`);
+            const lockBadge  = cfg.form.querySelector('[data-lock-badge]');
+            const lockToggle = cfg.form.querySelector('[data-lock-toggle]');
+            let locked = false;
 
             function setText(id, v) {
                 const el = document.getElementById(id);
@@ -668,49 +707,136 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 preview.classList.remove('d-none');
             }
 
-            function fillFormFromProperty() {
-                const opt = picker.selectedOptions[0];
-                if (!opt || !opt.value) return;
-                const d = opt.dataset;
-                const setVal = (name, v) => {
-                    const el = cfg.form.querySelector(`[name="${name}"]`);
-                    if (el && v != null && v !== '') el.value = v;
-                };
-                setVal('Project', d.project);
-                setVal('BHK', d.bhk);
-                setVal('Location', d.location);
-                setVal('City', d.city);
-                setVal('AreaSqft', d.carpet || d.builtup);
-                const valueInput = cfg.form.querySelector('[name="Value"]');
-                if (valueInput && d.price && !valueInput.value) valueInput.value = d.price;
+            // Values of the currently selected property (null if none)
+            function propVals() {
+                const o = picker.selectedOptions[0];
+                if (!o || !o.value) return null;
+                const d = o.dataset;
+                return { BHK: d.bhk || '', Location: d.location || '', City: d.city || '', AreaSqft: d.carpet || d.builtup || '' };
+            }
+            function same(a, b, name) {
+                if (name === 'AreaSqft') return Number(a) === Number(b);
+                return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
             }
 
-            picker.addEventListener('change', () => {
-                showPropertyPreview();
-                fillFormFromProperty();
-            });
-            clearBtn?.addEventListener('click', () => {
-                picker.value = '';
-                preview.classList.add('d-none');
-            });
+            // Lock = fields disabled (server fills them from the property); unlock = manual entry
+            function setLocked(on) {
+                locked = on;
+                FIELDS.forEach(n => {
+                    const el = field(n);
+                    if (!el) return;
+                    el.disabled = on;
+                    el.classList.toggle('is-locked', on);
+                });
+                lockBadge?.classList.toggle('d-none', !on);
+                if (lockToggle) {
+                    lockToggle.classList.toggle('d-none', !picker.value);
+                    lockToggle.textContent = on ? 'Edit manually' : 'Reset to property values';
+                }
+            }
 
-            if (projSel) {
-                projSel.addEventListener('change', () => {
-                    const opt = projSel.selectedOptions[0];
-                    if (!opt || !opt.value) return;
-                    const projInput = cfg.form.querySelector('[name="Project"]');
-                    if (projInput && !projInput.value) projInput.value = opt.textContent.trim();
+            function fillFromProperty() {
+                const p = propVals();
+                if (!p) return;
+                FIELDS.forEach(n => {
+                    const el = field(n);
+                    if (el) { el.value = p[n]; el.dataset.auto = '1'; }
+                });
+                const valueInput = field('Value');
+                const price = picker.selectedOptions[0]?.dataset.price;
+                if (valueInput && price && !valueInput.value) valueInput.value = price;
+            }
+
+            // Property removed: clear only what was auto-filled, keep anything typed manually
+            function onPropertyRemoved() {
+                FIELDS.forEach(n => {
+                    const el = field(n);
+                    if (el && el.dataset.auto === '1') { el.value = ''; delete el.dataset.auto; }
+                });
+                setLocked(false);
+            }
+
+            // Any manual typing means the value is no longer "auto"
+            FIELDS.forEach(n => field(n)?.addEventListener('input', e => { delete e.target.dataset.auto; }));
+
+            function filterPropertiesByProject() {
+                const pid = projSel?.value || '';
+                [...picker.options].forEach(o => {
+                    if (!o.value) return;
+                    const hide = pid !== '' && o.dataset.projectId !== pid && !o.selected;
+                    o.hidden = hide;
+                    o.disabled = hide;
                 });
             }
 
-            cfg.modal?.addEventListener('shown.bs.modal', showPropertyPreview);
+            picker.addEventListener('change', e => {
+                showPropertyPreview();
+                filterPropertiesByProject();
+
+                const p = propVals();
+                if (!p) { onPropertyRemoved(); return; }
+
+                if (e.isTrusted) {
+                    // User picked a property: sync project, fill details and lock them
+                    const opt = picker.selectedOptions[0];
+                    if (projSel && !projSel.value && opt.dataset.projectId) {
+                        projSel.value = opt.dataset.projectId;
+                        filterPropertiesByProject();
+                    }
+                    fillFromProperty();
+                    setLocked(true);
+                } else {
+                    // Edit modal load: lock only if saved values match the property (no manual override)
+                    const manual = FIELDS.some(n => {
+                        const v = field(n)?.value ?? '';
+                        return v !== '' && !same(v, p[n], n);
+                    });
+                    if (manual) { setLocked(false); }
+                    else { fillFromProperty(); setLocked(true); }
+                }
+            });
+
+            clearBtn?.addEventListener('click', () => {
+                picker.value = '';
+                preview.classList.add('d-none');
+                onPropertyRemoved();
+                filterPropertiesByProject();
+            });
+
+            lockToggle?.addEventListener('click', () => {
+                if (locked) { setLocked(false); }
+                else { fillFromProperty(); setLocked(true); }
+            });
+
+            projSel?.addEventListener('change', e => {
+                const opt = picker.selectedOptions[0];
+                if (e.isTrusted && opt?.value && projSel.value && opt.dataset.projectId !== projSel.value) {
+                    picker.value = '';
+                    preview.classList.add('d-none');
+                    onPropertyRemoved();
+                }
+                filterPropertiesByProject();
+            });
+
+            cfg.modal?.addEventListener('shown.bs.modal', () => { showPropertyPreview(); filterPropertiesByProject(); });
+
+            if (cfg.resetOnHide) {
+                cfg.modal?.addEventListener('hidden.bs.modal', () => {
+                    FIELDS.forEach(n => { const el = field(n); if (el) delete el.dataset.auto; });
+                    setLocked(false);
+                    cfg.form.reset();
+                    preview.classList.add('d-none');
+                    filterPropertiesByProject();
+                });
+            }
         }
 
         initPropertyPicker({
             pickerId: 'createPropertyPicker', projectPickerId: 'createProjectPicker',
             previewId: 'createPropertyPreview', clearId: 'ppcClear', fieldPrefix: 'ppc',
             form: document.querySelector('#addDealModal form'),
-            modal: document.getElementById('addDealModal')
+            modal: document.getElementById('addDealModal'),
+            resetOnHide: true
         });
 
         initPropertyPicker({
@@ -787,9 +913,9 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                     if (!response.ok || !result.ok) {
                         throw new Error(result.message || 'Unable to delete selected deals.');
                     }
-
-                    notifyDeal(result.message || `${ids.length} deal(s) deleted successfully.`, 'success');
-                    setTimeout(() => window.location.reload(), 1000);
+                    sessionStorage.setItem('crmFlash', JSON.stringify({
+                        msg: result.message || 'Deal updated successfully.', type: 'success' }));
+                    window.location.reload();
                 } catch (error) {
                     notifyDeal(error.message || 'Something went wrong while deleting deals.', 'error');
                     deleteButton.disabled = false;
@@ -798,6 +924,70 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
             });
 
             updateSelection();
+        })();
+
+                // ── Notes hover tooltip: poora note dikhata hai ──
+        (() => {
+            let tip = null, hideTimer = null, current = null;
+
+            const ensure = () => {
+                if (tip) return tip;
+                tip = document.createElement('div');
+                tip.className = 'deal-notes-tip';
+                tip.setAttribute('role', 'tooltip');
+                tip.innerHTML = '<div class="deal-notes-tip__head"><i class="bi bi-journal-text"></i> Notes</div>' +
+                                '<div class="deal-notes-tip__body"></div>';
+                tip.addEventListener('mouseenter', () => clearTimeout(hideTimer));
+                tip.addEventListener('mouseleave', () => scheduleHide());
+                document.body.appendChild(tip);
+                return tip;
+            };
+
+            const scheduleHide = () => {
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(() => { tip?.classList.remove('show'); current = null; }, 120);
+            };
+
+            const place = cell => {
+                const t = ensure();
+                const r = cell.getBoundingClientRect();
+                t.style.visibility = 'hidden';
+                t.classList.add('show');
+                const w = t.offsetWidth, h = t.offsetHeight;
+                const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+                let top = r.bottom + 8;
+                if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
+                t.style.left = left + 'px';
+                t.style.top = top + 'px';
+                t.style.visibility = '';
+            };
+
+            document.addEventListener('mouseover', e => {
+                const cell = e.target.closest?.('td.notes-column');
+                if (!cell) return;
+                const text = (cell.dataset.notes || '').trim();
+                if (!text) return;
+                clearTimeout(hideTimer);
+                if (current === cell && tip?.classList.contains('show')) return;
+                current = cell;
+                ensure().querySelector('.deal-notes-tip__body').textContent = text;
+                place(cell);
+            });
+
+            document.addEventListener('mouseout', e => {
+                const cell = e.target.closest?.('td.notes-column');
+                if (!cell) return;
+                const to = e.relatedTarget;
+                if (to && (cell.contains(to) || tip?.contains(to))) return;
+                scheduleHide();
+            });
+
+            // page/table scroll hone par band (tooltip ke andar scroll par nahi)
+            window.addEventListener('scroll', e => {
+                if (tip && tip.contains(e.target)) return;
+                tip?.classList.remove('show');
+                current = null;
+            }, true);
         })();
     </script>
 
