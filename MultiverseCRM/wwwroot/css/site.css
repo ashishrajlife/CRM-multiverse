@@ -3032,12 +3032,6 @@ body:has(.app-shell) { overscroll-behavior: none; }
     min-width: 40px;
     width: 40px;
 }
-/* Deals override: .premium-table--wide-first → first col = 240px (no checkbox) */
-.premium-table--wide-first th.sticky-col-left:first-child,
-.premium-table--wide-first td.sticky-col-left:first-child {
-    min-width: 240px;
-    width: auto;
-}
 
 /* -------- ACTIONS COLUMN (last, non-sticky) -------- */
 .premium-table th:last-child,
@@ -3137,8 +3131,6 @@ body:has(.app-shell) { overscroll-behavior: none; }
     .premium-table tbody td { padding: 7px 9px; }
     .premium-table th.sticky-col-left:nth-child(2),
     .premium-table td.sticky-col-left:nth-child(2) { min-width: 10rem; }
-    .premium-table--wide-first th.sticky-col-left:first-child,
-    .premium-table--wide-first td.sticky-col-left:first-child { min-width: 200px; }
 }
 
 /* -------- DARK MODE -------- */

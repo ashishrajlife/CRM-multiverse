@@ -163,14 +163,42 @@
     }
 </div>
 
+<div class="bulk-bar d-none" id="dealBulkBar">
+    <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-check2-square"></i>
+        <span class="bulk-count">
+            <span id="selectedDealCount">0</span> deals selected
+        </span>
+    </div>
+
+    <div class="d-flex gap-2 ms-auto">
+        <button type="button" class="btn btn-outline-secondary btn-sm"
+                id="clearDealSelection">
+            Clear
+        </button>
+
+        <button type="button" class="btn btn-danger btn-sm"
+                id="bulkDeleteDeals">
+            <i class="bi bi-trash me-1"></i>
+            Delete Selected
+        </button>
+    </div>
+</div>
 
 <!-- TABLE — leads jaisa exact, bas first sticky col wide -->
 <div class="deals-page">
     <div class="table-container">
         <div class="table-scroll-area">
-          <table class="premium-table premium-table--wide-first">
+            <table class="premium-table">
                 <thead>
                     <tr>
+                        <!-- Select All -->
+            <th class="sticky-col-left text-center">
+                <input type="checkbox"
+                       class="form-check-input"
+                       id="selectAllDeals"
+                       aria-label="Select all deals" />
+                </th>
                         <th class="sticky-col-left">Deal / Lead</th>
                         <th>Stage</th>
                         <th>
@@ -201,8 +229,7 @@
                         <th>Closed At</th>
                         <th>Owner</th>
                         <th>Status</th>
-                        <th>Tags</th>
-                        <th>Notes</th>
+                       <th class="text-center notes-column">Notes</th>
                         <th style="min-width: 11rem;">
                             <a class="sort-header" asp-action="Index"
                                asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
@@ -227,6 +254,12 @@
                     {
                         var balance = d.Value - (d.ReceivedAmount ?? 0);
                         <tr>
+                             <td class="sticky-col-left text-center">
+                                <input type="checkbox"
+                                    class="form-check-input deal-checkbox"
+                                    value="@d.Id"
+                                    aria-label="Select deal @d.Id" />
+                            </td>
                             <td class="sticky-col-left">
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="lead-avatar">@Format.Initials(d.Lead?.FullName ?? d.Project ?? "D")</span>
@@ -290,8 +323,11 @@
                                 else if (d.Status == "Lost") { <span class="badge-soft-warning">Lost</span> }
                                 else { <span class="badge-soft-primary">Open</span> }
                             </td>
-                            <td class="cell-truncate" title="@d.Tags">@(d.Tags ?? "—")</td>
-                            <td class="cell-truncate" title="@d.Notes">@(d.Notes ?? "—")</td>
+                            <td class="notes-column" title="@d.Notes">
+                                <div class="deal-notes-content">
+                                    @(string.IsNullOrWhiteSpace(d.Notes) ? "—" : d.Notes)
+                                </div>
+                            </td>
                             <td title="@Format.Ago(d.CreatedAt)">
                                 <div class="cell-datetime">
                                     <span class="dt-date">@Format.Stamp(d.CreatedAt, app.TimeZone, "dd MMM yyyy")</span>
@@ -328,7 +364,7 @@
                         </tr>
                     }
                     @if (!Model.Deals.Any()) {
-                        <tr><td colspan="21" class="text-center py-5">
+                        <tr><td colspan="22" class="text-center py-5">
                             <i class="bi bi-briefcase fs-2 d-block mb-2"></i>No deals found.
                         </td></tr>
                     }
@@ -379,14 +415,83 @@
         .mobile-card-footer { display: flex; gap: 7px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
         .mobile-card-footer button { flex: 1; font-size: 12px; padding: 7px 4px; }
     }
+    /* Notes gets the space previously used by Tags */
+.deals-page .premium-table th.notes-column,
+.deals-page .premium-table td.notes-column {
+    min-width: 300px !important;
+    width: 300px !important;
+    max-width: 380px;
+    text-align: center !important;
+}
+
+.deal-notes-content {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+    text-align: left;
+    max-height: 90px;
+    overflow-y: auto;
+}
+
+/* Checkbox column - first sticky column */
+.deals-page .premium-table th.sticky-col-left:first-child,
+.deals-page .premium-table td.sticky-col-left:first-child {
+    width: 48px !important;
+    min-width: 48px !important;
+    max-width: 48px !important;
+    left: 0 !important;
+    text-align: center !important;
+    z-index: 25 !important;
+    background: #fff;
+}
+
+/* Deal / Lead - second sticky column */
+.deals-page .premium-table th.sticky-col-left:nth-child(2),
+.deals-page .premium-table td.sticky-col-left:nth-child(2) {
+    min-width: 240px !important;
+    width: 240px !important;
+    left: 48px !important;
+    z-index: 20 !important;
+    background: #fff;
+}
+
+/* Keep sticky header above body */
+.deals-page .premium-table thead th.sticky-col-left {
+    z-index: 35 !important;
+}
+
+/* Center all table headings */
+.deals-page .premium-table thead th {
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+
+/* Center sort links too */
+.deals-page .premium-table thead th .sort-header {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
 </style>
 @section Scripts {
     <script>
-        document.addEventListener('click', (e) => {
+        // Use the CRM's existing global toaster (defined by the shared layout/scripts).
+        function notifyDeal(message, type = 'success') {
+            if (typeof window.showToast === 'function') {
+                window.showToast(message, type);
+            } else {
+                console.warn('CRM toast helper window.showToast is not available:', message);
+            }
+        }
+
+        document.addEventListener('click', async (e) => {
             const del = e.target.closest('.btn-delete-deal');
             if (del) {
-                document.getElementById('delete-deal-id').value = del.dataset.id;
-                document.getElementById('delete-deal-title').textContent = del.dataset.title || 'this deal';
+                const idInput = document.getElementById('delete-deal-id');
+                const title = document.getElementById('delete-deal-title');
+                if (idInput) idInput.value = del.dataset.id;
+                if (title) title.textContent = del.dataset.title || 'this deal';
                 return;
             }
 
@@ -402,31 +507,49 @@
 
                 const body = new URLSearchParams({
                     id: toggleBtn.dataset.id,
-                    password: password,
+                    password,
                     __RequestVerificationToken: token || ''
                 });
 
-                fetch('@Url.Action("ToggleClose", "Deals")', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                        'RequestVerificationToken': token || ''
-                    },
-                    body: body.toString()
-                })
-                .then(async response => {
+                const originalHtml = toggleBtn.innerHTML;
+                toggleBtn.disabled = true;
+
+                try {
+                    const response = await fetch('@Url.Action("ToggleClose", "Deals")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'RequestVerificationToken': token || ''
+                        },
+                        body: body.toString()
+                    });
                     const result = await response.json().catch(() => ({}));
-                    if (!response.ok || !result.ok) { alert(result.message || 'Unable to update deal status.'); return; }
-                    window.location.reload();
-                })
-                .catch(() => alert('Something went wrong. Please try again.'));
+
+                    if (!response.ok || !result.ok) {
+                        throw new Error(result.message || `Unable to ${actionText} this deal.`);
+                    }
+
+                    notifyDeal(result.message || `Deal ${isClosed ? 'reopened' : 'closed'} successfully.`, 'success');
+                    setTimeout(() => window.location.reload(), 1000);
+                } catch (error) {
+                    notifyDeal(error.message || 'Something went wrong. Please try again.', 'error');
+                    toggleBtn.disabled = false;
+                    toggleBtn.innerHTML = originalHtml;
+                }
                 return;
             }
 
             const btn = e.target.closest('.btn-edit-deal');
             if (!btn) return;
 
-            const d = JSON.parse(btn.dataset.deal);
+            let d;
+            try {
+                d = JSON.parse(btn.dataset.deal);
+            } catch {
+                notifyDeal('Unable to load deal details.', 'error');
+                return;
+            }
+
             const form = document.querySelector('#editDealModal form');
             if (!form) return;
 
@@ -462,14 +585,24 @@
             const preview = document.getElementById(cfg.previewId);
             const clearBtn = document.getElementById(cfg.clearId);
             const projSel = document.getElementById(cfg.projectPickerId);
-            if (!picker || !preview) return;
+            if (!picker || !preview || !cfg.form) return;
 
-            function setText(id, v) { const el = document.getElementById(id); if (el) el.textContent = (v && v !== 'null') ? v : '—'; }
-            function fmtMoney(v) { if (v == null || v === '' || v === 'null') return '—'; const n = Number(v); if (isNaN(n)) return '—'; return '₹' + n.toLocaleString('en-IN'); }
+            function setText(id, v) {
+                const el = document.getElementById(id);
+                if (el) el.textContent = (v && v !== 'null') ? v : '—';
+            }
+            function fmtMoney(v) {
+                if (v == null || v === '' || v === 'null') return '—';
+                const n = Number(v);
+                return Number.isNaN(n) ? '—' : '₹' + n.toLocaleString('en-IN');
+            }
 
             function showPropertyPreview() {
                 const opt = picker.selectedOptions[0];
-                if (!opt || !opt.value) { preview.classList.add('d-none'); return; }
+                if (!opt || !opt.value) {
+                    preview.classList.add('d-none');
+                    return;
+                }
                 const d = opt.dataset;
                 setText(cfg.fieldPrefix + 'Title', d.title || opt.textContent.trim());
                 setText(cfg.fieldPrefix + 'Sub', (d.unit ? 'Unit ' + d.unit : '') + (d.type ? ' · ' + d.type : ''));
@@ -492,26 +625,34 @@
                     const el = cfg.form.querySelector(`[name="${name}"]`);
                     if (el && v != null && v !== '') el.value = v;
                 };
-                setVal('Project', d.project); setVal('BHK', d.bhk); setVal('Location', d.location);
-                setVal('City', d.city); setVal('AreaSqft', d.carpet || d.builtup);
+                setVal('Project', d.project);
+                setVal('BHK', d.bhk);
+                setVal('Location', d.location);
+                setVal('City', d.city);
+                setVal('AreaSqft', d.carpet || d.builtup);
                 const valueInput = cfg.form.querySelector('[name="Value"]');
                 if (valueInput && d.price && !valueInput.value) valueInput.value = d.price;
             }
 
-            picker.addEventListener('change', () => { showPropertyPreview(); fillFormFromProperty(); });
-            clearBtn?.addEventListener('click', () => { picker.value = ''; preview.classList.add('d-none'); });
+            picker.addEventListener('change', () => {
+                showPropertyPreview();
+                fillFormFromProperty();
+            });
+            clearBtn?.addEventListener('click', () => {
+                picker.value = '';
+                preview.classList.add('d-none');
+            });
 
             if (projSel) {
                 projSel.addEventListener('change', () => {
                     const opt = projSel.selectedOptions[0];
                     if (!opt || !opt.value) return;
-                    const projName = opt.textContent.trim();
                     const projInput = cfg.form.querySelector('[name="Project"]');
-                    if (projInput && !projInput.value) projInput.value = projName;
+                    if (projInput && !projInput.value) projInput.value = opt.textContent.trim();
                 });
             }
 
-            if (cfg.modal) cfg.modal.addEventListener('shown.bs.modal', showPropertyPreview);
+            cfg.modal?.addEventListener('shown.bs.modal', showPropertyPreview);
         }
 
         initPropertyPicker({
@@ -527,51 +668,159 @@
             form: document.querySelector('#editDealModal form'),
             modal: document.getElementById('editDealModal')
         });
+
+        // Single source of truth for selection + bulk delete.
+        (() => {
+            const selectAll = document.getElementById('selectAllDeals');
+            const bulkBar = document.getElementById('dealBulkBar');
+            const countLabel = document.getElementById('selectedDealCount');
+            const clearButton = document.getElementById('clearDealSelection');
+            const deleteButton = document.getElementById('bulkDeleteDeals');
+            if (!selectAll || !bulkBar || !countLabel || !clearButton || !deleteButton) return;
+
+            const checkboxes = () => [...document.querySelectorAll('.deal-checkbox')];
+
+            function updateSelection() {
+                const boxes = checkboxes();
+                const selected = boxes.filter(cb => cb.checked);
+                countLabel.textContent = selected.length;
+                bulkBar.classList.toggle('d-none', selected.length === 0);
+                selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
+                selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
+                boxes.forEach(cb => cb.closest('tr')?.classList.toggle('is-selected', cb.checked));
+            }
+
+            selectAll.addEventListener('change', () => {
+                checkboxes().forEach(cb => { cb.checked = selectAll.checked; });
+                updateSelection();
+            });
+
+            document.addEventListener('change', event => {
+                if (event.target.matches('.deal-checkbox')) updateSelection();
+            });
+
+            clearButton.addEventListener('click', () => {
+                checkboxes().forEach(cb => { cb.checked = false; });
+                selectAll.checked = false;
+                selectAll.indeterminate = false;
+                updateSelection();
+            });
+
+            deleteButton.addEventListener('click', async () => {
+                const ids = [...new Set(checkboxes().filter(cb => cb.checked).map(cb => cb.value))];
+                if (!ids.length) return;
+                if (!window.confirm(`Delete ${ids.length} selected deal(s)? This action cannot be undone.`)) return;
+
+                const token = document.querySelector('#deleteDealModal input[name="__RequestVerificationToken"]')?.value
+                    || document.querySelector('#editDealModal input[name="__RequestVerificationToken"]')?.value;
+                if (!token) {
+                    notifyDeal('Security token missing. Please refresh the page.', 'error');
+                    return;
+                }
+
+                const formData = new FormData();
+                ids.forEach(id => formData.append('ids', id));
+                formData.append('__RequestVerificationToken', token);
+
+                const originalHtml = deleteButton.innerHTML;
+                deleteButton.disabled = true;
+                deleteButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Deleting...';
+
+                try {
+                    const response = await fetch('@Url.Action("BulkDelete", "Deals")', {
+                        method: 'POST',
+                        headers: { 'RequestVerificationToken': token },
+                        body: formData
+                    });
+                    const result = await response.json().catch(() => ({}));
+                    if (!response.ok || !result.ok) {
+                        throw new Error(result.message || 'Unable to delete selected deals.');
+                    }
+
+                    notifyDeal(result.message || `${ids.length} deal(s) deleted successfully.`, 'success');
+                    setTimeout(() => window.location.reload(), 1000);
+                } catch (error) {
+                    notifyDeal(error.message || 'Something went wrong while deleting deals.', 'error');
+                    deleteButton.disabled = false;
+                    deleteButton.innerHTML = originalHtml;
+                }
+            });
+
+            updateSelection();
+        })();
     </script>
 
     <style>
-        /* =========================================================
-           DEALS — first sticky col wide (deals has no checkbox col)
-           ========================================================= */
-        .deals-page .premium-table th.sticky-col-left:first-child,
-        .deals-page .premium-table td.sticky-col-left:first-child {
-            min-width: 240px !important;
-            width: auto !important;
-            left: 0 !important;
-            z-index: 20 !important;
-        }
-        .deals-page .premium-table thead th.sticky-col-left:first-child {
-            z-index: 30 !important;
+        /* Deals table: checkbox column + sticky Deal/Lead column */
+        .deals-page .table-scroll-area {
+            width: 100%;
+            overflow: auto;
+            position: relative;
         }
 
-        /* =========================================================
-           MOBILE DEAL CARDS
-           ========================================================= */
-        .mobile-deal-cards { display: none; }
+        .deals-page .premium-table {
+            width: max-content;
+            min-width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .deals-page .premium-table th:first-child,
+        .deals-page .premium-table td:first-child {
+            position: sticky;
+            left: 0;
+            width: 48px;
+            min-width: 48px;
+            max-width: 48px;
+            text-align: center;
+            z-index: 5;
+            background: #fff;
+        }
+
+        .deals-page .premium-table thead th:first-child {
+            z-index: 15;
+            background: #f8fafc;
+        }
+
+        .deals-page .premium-table th:nth-child(2),
+        .deals-page .premium-table td:nth-child(2) {
+            position: sticky;
+            left: 48px;
+            width: 240px;
+            min-width: 240px;
+            max-width: 240px;
+            z-index: 4;
+            background: #fff;
+        }
+
+        .deals-page .premium-table thead th:nth-child(2) {
+            z-index: 14;
+            background: #f8fafc;
+        }
+
+        .deals-page .premium-table tbody tr:hover td:first-child,
+        .deals-page .premium-table tbody tr:hover td:nth-child(2) {
+            background: #f8fafc;
+        }
+
+        .deals-page .premium-table tbody tr.is-selected td {
+            background: #eff6ff;
+        }
+
+        .deals-page .premium-table tbody tr.is-selected td:first-child,
+        .deals-page .premium-table tbody tr.is-selected td:nth-child(2) {
+            background: #eff6ff;
+        }
+
+        .deals-page .premium-table input[type="checkbox"] {
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+            vertical-align: middle;
+        }
 
         @@media (max-width: 767px) {
-            .mobile-deal-cards { display: flex; flex-direction: column; gap: 14px; margin-top: 15px; }
             .deals-page .table-scroll-area { display: none; }
-
-            .mobile-deal-card {
-                background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
-                padding: 15px; box-shadow: 0 2px 8px rgba(15,23,42,.05);
-            }
-            .mobile-card-header {
-                display: flex; justify-content: space-between; align-items: center;
-                gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0;
-            }
-            .mobile-card-header .pill { font-size: 11px; white-space: nowrap; }
-            .mobile-card-value { padding: 13px 0; border-bottom: 1px solid #e2e8f0; }
-            .mobile-card-grid {
-                display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 15px 10px; padding: 14px 0;
-            }
-            .mobile-card-grid div { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
-            .mobile-card-grid small { color: #64748b; font-size: 11px; }
-            .mobile-card-grid strong { font-size: 13px; color: #1e293b; overflow-wrap: anywhere; }
-            .mobile-card-footer { display: flex; gap: 7px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
-            .mobile-card-footer button { flex: 1; font-size: 12px; padding: 7px 4px; }
         }
     </style>
 }

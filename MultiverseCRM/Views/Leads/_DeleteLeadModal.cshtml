@@ -1,39 +1,245 @@
-<div class="modal fade" id="deleteLeadModal" tabindex="-1" aria-hidden="true">
+
+<style>
+    /* Enterprise Delete Modal */
+    #deleteLeadModal .modal-dialog {
+        max-width: 440px;
+    }
+
+    #deleteLeadModal .modal-content {
+        border: 1px solid #e5e7eb;
+        border-radius: 16px;
+        overflow: hidden;
+        background: #ffffff;
+        box-shadow: 0 20px 60px rgba(15, 23, 42, 0.16);
+    }
+
+    #deleteLeadModal .modal-header {
+        padding: 22px 24px;
+        border-bottom: 1px solid #f1f2f4;
+        background: #ffffff;
+    }
+
+    #deleteLeadModal .delete-icon {
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        background: #fff1f2;
+        color: #dc2626;
+        font-size: 19px;
+        border: 1px solid #ffe4e6;
+    }
+
+    #deleteLeadModal .modal-title {
+        font-size: 16px;
+        font-weight: 700;
+        color: #111827;
+        letter-spacing: -0.3px;
+    }
+
+    #deleteLeadModal .modal-subtitle {
+        font-size: 12px;
+        color: #6b7280;
+        margin-top: 3px;
+    }
+
+    #deleteLeadModal .btn-close {
+        opacity: .55;
+        box-shadow: none;
+    }
+
+    #deleteLeadModal .modal-body {
+        padding: 26px 24px;
+    }
+
+    #deleteLeadModal .delete-message {
+        font-size: 14px;
+        color: #4b5563;
+        line-height: 1.7;
+        margin-bottom: 18px;
+    }
+
+    #deleteLeadModal .lead-name {
+        color: #111827;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+    }
+
+    #deleteLeadModal .delete-warning {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        padding: 13px 14px;
+        background: #fff8f1;
+        border: 1px solid #ffead5;
+        border-radius: 10px;
+    }
+
+    #deleteLeadModal .warning-icon {
+        color: #ea580c;
+        font-size: 16px;
+        margin-top: 1px;
+    }
+
+    #deleteLeadModal .warning-text {
+        font-size: 12px;
+        line-height: 1.6;
+        color: #9a3412;
+    }
+
+    #deleteLeadModal .warning-text strong {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 2px;
+        color: #7c2d12;
+    }
+
+    #deleteLeadModal .modal-footer {
+        padding: 16px 24px 20px;
+        border-top: 1px solid #f1f2f4;
+        background: #ffffff;
+        gap: 10px;
+    }
+
+    #deleteLeadModal .btn {
+        min-height: 40px;
+        padding: 9px 17px;
+        font-size: 13px;
+        font-weight: 600;
+        border-radius: 8px;
+        transition: all .2s ease;
+    }
+
+    #deleteLeadModal .btn-cancel {
+        background: #ffffff;
+        border: 1px solid #d1d5db;
+        color: #374151;
+    }
+
+    #deleteLeadModal .btn-cancel:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
+    }
+
+    #deleteLeadModal .btn-delete {
+        background: #dc2626;
+        border: 1px solid #dc2626;
+        color: #ffffff;
+        box-shadow: 0 2px 5px rgba(220, 38, 38, .15);
+    }
+
+    #deleteLeadModal .btn-delete:hover {
+        background: #b91c1c;
+        border-color: #b91c1c;
+        box-shadow: 0 4px 10px rgba(220, 38, 38, .2);
+        transform: translateY(-1px);
+    }
+
+    #deleteLeadModal .btn:focus-visible {
+        outline: 3px solid rgba(59, 130, 246, .3);
+        outline-offset: 2px;
+    }
+
+    #deleteLeadModal .modal-dialog {
+        transform: translateY(10px);
+        transition: transform .2s ease-out;
+    }
+
+    #deleteLeadModal.show .modal-dialog {
+        transform: translateY(0);
+    }
+
+    @@media (max-width: 480px) {
+        #deleteLeadModal .modal-dialog {
+            margin: 12px;
+        }
+
+        #deleteLeadModal .modal-header,
+        #deleteLeadModal .modal-body {
+            padding: 20px;
+        }
+
+        #deleteLeadModal .modal-footer {
+            padding: 14px 20px 18px;
+        }
+    }
+</style>
+
+<div class="modal fade" id="deleteLeadModal" tabindex="-1"
+     aria-labelledby="deleteLeadModalTitle" aria-hidden="true">
+
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header border-bottom">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="modal-icon-danger rounded p-2">
-                        <i class="bi bi-trash"></i>
+        <div class="modal-content">
+
+            <!-- Header -->
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="delete-icon">
+                        <i class="bi bi-trash3"></i>
                     </div>
+
                     <div>
-                        <h6 class="mb-0 fw-bold">Delete Lead</h6>
-                        <small class="text-muted" style="font-size:.75rem;">This action cannot be undone.</small>
+                        <h6 class="modal-title mb-0" id="deleteLeadModalTitle">
+                            Delete Lead
+                        </h6>
+                        <div class="modal-subtitle">
+                            Remove lead from your CRM
+                        </div>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Close"></button>
             </div>
 
+            <!-- Form -->
             <form asp-action="Delete" method="post">
                 @Html.AntiForgeryToken()
+
                 <input type="hidden" id="delete-Id" name="id" />
 
-                <div class="modal-body p-4">
-                    <p class="mb-0">
+                <!-- Body -->
+                <div class="modal-body">
+
+                    <p class="delete-message">
                         Are you sure you want to delete
-                        <strong id="delete-lead-name">this lead</strong>?
+                        <span class="lead-name" id="delete-lead-name">
+                            this lead
+                        </span>?
                     </p>
+
+                    <div class="delete-warning">
+                        <i class="bi bi-exclamation-triangle-fill warning-icon"></i>
+
+                        <div class="warning-text">
+                            <strong>This action is permanent</strong>
+                            This lead will be removed from your CRM.
+                            You won't be able to recover it after deletion.
+                        </div>
+                    </div>
+
                 </div>
 
-                <div class="modal-footer border-top d-flex justify-content-between">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                        <i class="bi bi-x-lg me-1"></i> Cancel
+                <!-- Footer -->
+                <div class="modal-footer d-flex justify-content-between">
+
+                    <button type="button"
+                            class="btn btn-cancel"
+                            data-bs-dismiss="modal">
+                        Cancel
                     </button>
-                    <button type="submit" class="btn btn-danger px-4">
-                        <i class="bi bi-trash me-1"></i> Delete
+
+                    <button type="submit" class="btn btn-delete">
+                        <i class="bi bi-trash3 me-2"></i>
+                        Delete Lead
                     </button>
+
                 </div>
             </form>
+
         </div>
     </div>
 </div>

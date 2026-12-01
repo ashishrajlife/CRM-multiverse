@@ -591,4 +591,70 @@ public async Task<IActionResult> ToggleClose(int id, string password)
     });
 }
 
+
+    // ---- BULK DELETE ----
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkDelete([FromForm] List<int> ids)
+    {
+        if (ids == null || ids.Count == 0)
+        {
+            return BadRequest(new
+            {
+                ok = false,
+                message = "Please select at least one deal."
+            });
+        }
+
+        // Remove duplicate and invalid IDs
+        ids = ids.Where(id => id > 0).Distinct().ToList();
+
+        if (ids.Count == 0)
+        {
+            return BadRequest(new
+            {
+                ok = false,
+                message = "No valid deals selected."
+            });
+        }
+
+        var deals = await _context.Deals
+            .Where(d => ids.Contains(d.Id))
+            .ToListAsync();
+
+        if (deals.Count == 0)
+        {
+            return NotFound(new
+            {
+                ok = false,
+                message = "No matching deals found."
+            });
+        }
+
+        // Delete all selected deals in one database save
+        _context.Deals.RemoveRange(deals);
+        await _context.SaveChangesAsync();
+
+        // Create activity log for each deleted deal
+        foreach (var deal in deals)
+        {
+            await _activity.LogAsync(
+                entity: "Deal",
+                action: "Deleted",
+                title: deal.Project ?? $"Deal #{deal.Id}",
+                detail: $"Bulk deleted · ₹{deal.Value:N0}",
+                url: Url.Action("Index", "Deals"),
+                entityId: deal.Id
+            );
+        }
+
+        return Json(new
+        {
+            ok = true,
+            deletedCount = deals.Count,
+            message = $"{deals.Count} deal(s) deleted successfully."
+        });
+    }
+
+
 }
