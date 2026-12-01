@@ -194,7 +194,7 @@
 #viewLeadModal .modal-body,
 #matchLeadModal .modal-body {
     padding: 22px 24px !important;
-    background: #b2b5bc;
+    background:#b2b5bc;
 }
 
 /* Details sections */
@@ -404,7 +404,23 @@
     background: #cbd5e1;
     border-radius: 10px;
 }
-
+.input-group:has(input[name="search"]) {
+    border-radius: .375rem;
+    transition: box-shadow .15s ease;
+}
+.input-group:has(input[name="search"]):focus-within {
+    box-shadow: 0 0 0 .2rem rgba(13, 153, 255, .25);
+}
+.input-group:has(input[name="search"]):focus-within .input-group-text,
+.input-group:has(input[name="search"]):focus-within .form-control {
+    border-color: #195b89;
+}
+.input-group:has(input[name="search"]):focus-within .form-control {
+    box-shadow: none;
+}
+.input-group:has(input[name="search"]):focus-within .input-group-text i {
+    color: #195b89;
+}
 
 </style>
 

@@ -215,7 +215,6 @@ a { text-underline-offset: 3px; }
     gap: 0.8rem;
     padding: 0.7rem 0.95rem;
     margin: 0.18rem 0;
-    border-radius: 0.95rem;
     color: var(--ink);
     font-size: 0.9rem;
     font-weight: 600;
@@ -1262,7 +1261,6 @@ a { text-underline-offset: 3px; }
     flex-direction: column;
     background: var(--glass);
     border: 1px solid rgba(15,23,42,.10);
-    border-radius: var(--radius);
     box-shadow: var(--shadow-glass);
     overflow: hidden;
     height: auto;

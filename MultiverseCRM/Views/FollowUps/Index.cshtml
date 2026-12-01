@@ -8,13 +8,12 @@
         (string.IsNullOrEmpty(Model.Search) ? "" : $"&search={Uri.EscapeDataString(Model.Search)}") +
         (string.IsNullOrEmpty(Model.StaffFilter) ? "" : $"&staff={Uri.EscapeDataString(Model.StaffFilter!)}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
+    var statusColor = (await Lookups.GetAsync("Status")).ToDictionary(o => o.Value, o => o.Color ?? "#64748b");
 }
 
-@* ⬇️ CRITICAL — this hidden input must exist for JS to read CSRF token *@
 @Html.AntiForgeryToken()
 
 <style>
-    /* alignment only — no colors / fonts / text changes */
     .fu-table th, .fu-table td { vertical-align: middle; }
     .fu-table .fu-col-check { text-align: center; }
     .fu-table td, .fu-table th { white-space: nowrap; }
@@ -27,124 +26,121 @@
     .table-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
     .pagination { align-items: center; }
 
-
-    /* Mobile follow-up cards */
     .fu-mobile-cards { display: none; }
 
     @@media (max-width: 767.98px) {
-        .fu-mobile-cards {
-            display: flex;
-            flex-direction: column;
-            gap: .75rem;
-            padding: .75rem;
-        }
-
+        .fu-mobile-cards { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; }
         .fu-table-wrap { display: none; }
-
-        .fu-mobile-card {
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: 14px;
-            padding: 14px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
-            min-width: 0;
-        }
-
-        .fu-mobile-card-head {
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: .5rem;
-            padding-bottom: 12px;
-            border-bottom: 1px solid #edf0f3;
-        }
-
+        .fu-mobile-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(15, 23, 42, .05); min-width: 0; }
+        .fu-mobile-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; padding-bottom: 12px; border-bottom: 1px solid #edf0f3; }
         .fu-mobile-card-head .lead-avatar { flex-shrink: 0; }
         .fu-mobile-status { white-space: nowrap; font-size: .7rem; }
-
-        .fu-mobile-card-body {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 14px 10px;
-            padding: 13px 0;
-        }
-
-        .fu-mobile-info {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            min-width: 0;
-            font-size: .82rem;
-            overflow-wrap: anywhere;
-        }
-
+        .fu-mobile-card-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; padding: 13px 0; }
+        .fu-mobile-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .82rem; overflow-wrap: anywhere; }
         .fu-mobile-info > span:first-child { font-size: .72rem; }
         .fu-mobile-info strong { font-weight: 600; }
-
-        .fu-mobile-remark {
-            border-top: 1px solid #edf0f3;
-            padding-top: 11px;
-            overflow-wrap: anywhere;
-        }
-
-        .fu-mobile-actions {
-            display: flex;
-            gap: 8px;
-            margin-top: 12px;
-            padding-top: 11px;
-            border-top: 1px solid #edf0f3;
-        }
-
-        .fu-mobile-actions .btn {
-            flex: 1;
-            min-width: 0;
-            font-size: .78rem;
-            white-space: nowrap;
-        }
-
-        .table-footer {
-            padding: .75rem;
-            align-items: flex-start;
-        }
-
-        .table-footer > div:last-child {
-            width: 100%;
-            justify-content: space-between;
-            flex-wrap: wrap;
-        }
-
+        .fu-mobile-remark { border-top: 1px solid #edf0f3; padding-top: 11px; overflow-wrap: anywhere; }
+        .fu-mobile-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px solid #edf0f3; }
+        .fu-mobile-actions .btn { flex: 1; min-width: 0; font-size: .78rem; white-space: nowrap; }
+        .table-footer { padding: .75rem; align-items: flex-start; }
+        .table-footer > div:last-child { width: 100%; justify-content: space-between; flex-wrap: wrap; }
         .table-footer nav { max-width: 100%; overflow-x: auto; }
         .table-footer .pagination { flex-wrap: nowrap; }
         .table-footer .page-link { padding: .3rem .55rem; }
     }
-    .copy-phone-btn,
-.fu-col-lead .btn {
-    height: 25px;
-    min-width: 28px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    border-radius: 5px;
-}
 
-.fu-col-lead .btn:hover {
+    .fu-col-lead .btn:hover { transform: translateY(-1px); transition: all .15s ease; }
+    .lead-contact { font-size: .76rem; display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; white-space: nowrap; min-width: 0; }
+    .lead-contact a { color: var(--ink-soft); text-decoration: none; white-space: nowrap; transition: color var(--dur) var(--ease); }
+    .lead-contact a:hover { color: var(--aqua-deep); }
+    .lead-contact a.wa { color: #15803d; }
+    .lead-contact .copy-phone { flex-shrink: 0; }
+
+    .records-select { width: 75px; min-width: 75px; height: 32px; border: 1px solid #dce2ea; font-size: 13px; font-weight: 600; color: #334155; background-color: #fff; cursor: pointer; box-shadow: none; }
+    .records-select:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.1); outline: none; }
+
+    /* ── Table columns ─────────────────────────────────────*/
+    
+    .premium-table { border-collapse: separate; border-spacing: 0;}
+
+    .premium-table th.checkbox-column, .premium-table td.checkbox-column {
+        position: sticky; left: 0;
+        width: 44px !important; min-width: 44px !important; max-width: 44px !important;
+        text-align: center; padding: 10px 6px !important;
+        background: #fff; z-index: 7;
+    }
+
+    .premium-table th.sno-column, .premium-table td.sno-column {
+        position: sticky; left: 44px;
+        width: 40px !important; min-width: 40px !important; max-width: 40px !important;
+        padding: 10px 4px !important;
+        text-align: center !important; vertical-align: middle !important;
+        font-size: 12.5px; font-weight: 600; color: black;
+        white-space: nowrap; background: #fff; z-index: 7;
+    }
+
+    .premium-table th.name-column, .premium-table td.name-column {
+        position: sticky; left: 84px;
+        min-width: 216px; width: 216px; max-width: 216px;
+        background: #fff; z-index: 7;
+        border-right: 1px solid #edf0f5;
+    }
+
+    .premium-table thead th { position: sticky; top: 0; z-index: 9; background: #f8fafc; font-size: 14px; }
+    .premium-table thead th.checkbox-column,
+    .premium-table thead th.sno-column,
+    .premium-table thead th.name-column { z-index: 15; background: #f1f5f9; }
+
+    .premium-table .checkbox-column input { margin: 0; vertical-align: middle; }
+    .premium-table tbody td { padding-top: 13px !important; padding-bottom: 13px !important; white-space: nowrap; }
+    .table-scroll-area { overflow: auto; max-height: none; scrollbar-width: thin; }
+    .table-scroll-area::-webkit-scrollbar { width: 7px; height: 7px; }
+    .table-scroll-area::-webkit-scrollbar-thumb { background: #cbd5e1; }
+
+    #bulkBar {
+        display: none; align-items: center; gap: .6rem; flex-wrap: wrap;
+        position: sticky; top: 8px; z-index: 20;
+        padding: .6rem .9rem; margin-bottom: .75rem;
+        background: #fff; border: 1px solid #dbeafe;
+        border-radius: 12px; box-shadow: 0 6px 18px rgba(15, 23, 42, .08);
+    }
+    #bulkBar.show { display: flex; }
+    #bulkBar .bulk-count { font-size: .85rem; font-weight: 600; color: #0f172a; }
+    #bulkBar .btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 .9rem; font-size: .8rem; border-radius: 8px; white-space: nowrap; }
+    @@media (max-width: 575.98px) {
+        #bulkBar .bulk-count { width: 100%; }
+        #bulkBar .ms-auto { margin-left: 0 !important; width: 100%; }
+        #bulkBar .ms-auto .btn { flex: 1 1 0; }
+        #bulkBar #bulkClear { flex: 1 1 100%; }
+    }
+    .input-group:has(input[name="search"]) { border-radius: .375rem; transition: box-shadow .15s ease; }
+    .input-group:has(input[name="search"]):focus-within { box-shadow: 0 0 0 .2rem rgba(13, 153, 255, .25); }
+    .input-group:has(input[name="search"]):focus-within .input-group-text,
+    .input-group:has(input[name="search"]):focus-within .form-control { border-color: #0D99FF; }
+    .input-group:has(input[name="search"]):focus-within .form-control { box-shadow: none; }
+    .input-group:has(input[name="search"]):focus-within .input-group-text i { color: #0D99FF; }
+    /* Active KPI card highlight — shows which tab you're currently viewing */
+.kpi-card.kpi-active {
+    border: 2px solid #0f172a !important;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .22),
+                0 2px 6px rgba(15, 23, 42, .14) !important;
     transform: translateY(-1px);
-    transition: all .15s ease;
+    transition: all .18s ease;
 }
-
+.kpi-card.kpi-active .kpi-icon {
+    filter: brightness(1.05);
+}
 </style>
 
 <!-- ═══ STAT CARDS ═══ -->
 <div class="row g-2 g-lg-3 mb-4">
-     <div class="col-6 col-xl-3">
-        <a href="@Url.Action("Index", new { tab = "all", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })"
-           class="text-decoration-none">
-            <div class="card border-0 shadow-sm h-100 card-hover kpi-card" style="--c:#4f46e5">
+    <div class="col-6 col-xl-3">
+        <a href="@Url.Action("Index", new { tab = "all", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "all" ? "kpi-active" : "")" style="--c:#4f46e5">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-list-check"></i></div>
                     <div class="min-w-0">
-                        <div class=" small fw-medium text-truncate">All</div>
+                        <div class="small fw-medium text-truncate">All</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.AllCount</div>
                     </div>
                 </div>
@@ -152,14 +148,13 @@
         </a>
     </div>
 
-     <div class="col-6 col-xl-3">
-        <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })"
-           class="text-decoration-none">
-            <div class="card border-0 shadow-sm h-100 card-hover kpi-card" style="--c:#f59e0b">
+    <div class="col-6 col-xl-3">
+        <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "today" ? "kpi-active" : "")" style="--c:#f59e0b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-alarm-fill"></i></div>
                     <div class="min-w-0">
-                        <div class=" small fw-medium text-truncate">Due today</div>
+                        <div class="small fw-medium text-truncate">Due today</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.TodayCount</div>
                     </div>
                 </div>
@@ -168,28 +163,26 @@
     </div>
 
     <div class="col-6 col-xl-3">
-        <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })"
-           class="text-decoration-none">
-            <div class="card border-0 shadow-sm h-100 card-hover kpi-card" style="--c:#ef4444">
+        <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "overdue" ? "kpi-active" : "")" style="--c:#ef4444">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
                     <div class="min-w-0">
-                        <div class=" small fw-medium text-truncate">Overdue</div>
+                        <div class="small fw-medium text-truncate">Overdue</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.OverdueCount</div>
                     </div>
                 </div>
             </div>
         </a>
     </div>
-   
+
     <div class="col-6 col-xl-3">
-        <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })"
-           class="text-decoration-none">
-            <div class="card border-0 shadow-sm h-100 card-hover kpi-card" style="--c:#14b8a6">
+        <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "upcoming" ? "kpi-active" : "")" style="--c:#14b8a6">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-calendar-week-fill"></i></div>
                     <div class="min-w-0">
-                        <div class=" small fw-medium text-truncate">Upcoming</div>
+                        <div class="small fw-medium text-truncate">Upcoming</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.UpcomingCount</div>
                     </div>
                 </div>
@@ -198,59 +191,19 @@
     </div>
 
     <div class="col-6 col-xl-3">
-    <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })"
-       class="text-decoration-none">
-        <div class="card border-0 shadow-sm h-100 card-hover kpi-card" style="--c:#64748b">
-            <div class="card-body d-flex align-items-center gap-3 p-3">
-                <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
-                <div class="min-w-0">
-                    <div class=" small fw-medium text-truncate">Closed</div>
-                    <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.ClosedCount</div>
+        <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+            <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "closed" ? "kpi-active" : "")" style="--c:#64748b">
+                <div class="card-body d-flex align-items-center gap-3 p-3">
+                    <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
+                    <div class="min-w-0">
+                        <div class="small fw-medium text-truncate">Closed</div>
+                        <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.ClosedCount</div>
+                    </div>
                 </div>
             </div>
-        </div>
-    </a>
+        </a>
+    </div>
 </div>
-
-</div>
-
-<!-- ═══ TABS ═══ -->
-<!-- <ul class="nav premium-tabs mb-3">
-     <li class="nav-item">
-        <a class="nav-link @(Model.ActiveTab == "all" ? "active" : "")"
-           href="@Url.Action("Index", new { tab = "all", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })"> All
-            <span class="badge bg-secondary ms-1">@Model.AllCount</span>
-        </a>
-    </li>
-      <li class="nav-item">
-        <a class="nav-link @(Model.ActiveTab == "today" ? "active" : "")"
-           href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })">
-            Today
-            <span class="badge bg-warning text-dark ms-1">@Model.TodayCount</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link @(Model.ActiveTab == "overdue" ? "active" : "")"
-           href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })">
-           Overdue
-            <span class="badge bg-danger ms-1">@Model.OverdueCount</span>
-        </a>
-    </li>
-    <li class="nav-item">
-        <a class="nav-link @(Model.ActiveTab == "upcoming" ? "active" : "")"
-           href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })">
-            Upcoming
-            <span class="badge bg-info text-dark ms-1">@Model.UpcomingCount</span>
-        </a>
-    </li>
-    <li class="nav-item">
-    <a class="nav-link @(Model.ActiveTab == "closed" ? "active" : "")"
-       href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })">
-        Closed
-        <span class="badge bg-secondary ms-1">@Model.ClosedCount</span>
-    </a>
-    </li>
-</ul> --->
 
 <!-- ═══ FILTER BAR ═══ -->
 <div class="card border-0 shadow-sm mb-3">
@@ -258,17 +211,14 @@
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
             <input type="hidden" name="tab" value="@Model.ActiveTab" />
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
-
-            <div class="col-12 col-lg-4">
+            <div class="col-12 col-lg-5">
                 <label class="form-label small mb-1">Search</label>
                 <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-                    <input type="text" name="search" value="@Model.Search"
-                           class="form-control" placeholder="Name, phone, email, status…" />
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                    <input type="text" name="search" value="@Model.Search" class="form-control border-start-0" placeholder="Name, phone, email, status…" />
                 </div>
             </div>
-
-            <div class="col-6 col-md-3 col-lg-2">
+            <div class="col-6 col-md-3 col-lg-3">
                 <label class="form-label small mb-1">Staff</label>
                 <select name="staff" class="form-select form-select-sm">
                     <option value="">All staff</option>
@@ -278,7 +228,6 @@
                     }
                 </select>
             </div>
-
             <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small mb-1">Sort</label>
                 <select name="sortBy" class="form-select form-select-sm">
@@ -288,44 +237,27 @@
                     <option value="Priority" selected="@(Model.SortBy == "Priority")">Priority</option>
                 </select>
             </div>
-
-            <div class="col-6 col-md-3 col-lg-2">
-                <label class="form-label small mb-1">Order</label>
-                <select name="sortOrder" class="form-select form-select-sm">
-                    <option value="asc" selected="@(Model.SortOrder == "asc")">Ascending</option>
-                    <option value="desc" selected="@(Model.SortOrder == "desc")">Descending</option>
-                </select>
-            </div>
-
-            <div class="col-6 col-md-3 col-lg-2 d-flex gap-2 filter-actions">
-                <button type="submit" class="btn btn-sm btn-primary flex-fill">
-                    <i class="bi bi-funnel"></i>
-                </button>
-                <a href="@Url.Action("Index", new { tab = Model.ActiveTab })" class="btn btn-sm btn-outline-secondary flex-fill">
-                    <i class="bi bi-x-lg"></i>
-                </a>
+            <div class="col-12 col-md-3 col-lg-2 d-flex gap-2 filter-actions">
+                <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="bi bi-funnel"></i>Filter</button>
+                <a href="@Url.Action("Index", new { tab = Model.ActiveTab })" class="btn btn-sm btn-outline-secondary flex-fill"><i class="bi bi-x-lg"></i>Reset</a>
             </div>
         </form>
     </div>
 </div>
 
-<!-- ═══ BULK BAR ═══ -->
-<div id="bulkBar" class="card border-0 shadow-sm mb-2 d-none">
-    <div class="card-body p-2 d-flex align-items-center gap-2 flex-wrap">
-        <span class="small ">
-            <strong id="bulkCount">0</strong> selected
-        </span>
-        <button class="btn btn-sm btn-outline-secondary" id="bulkClear">
-            <i class="bi bi-x-circle me-1"></i>Clear
+<div class="bulk-bar" id="bulkBar">
+    <i class="bi bi-check2-square" style="color:#0D99FF;"></i>
+    <span class="bulk-count"><strong id="bulkCount">0</strong> selected</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="bulkClear">
+        <i class="bi bi-x-circle me-1"></i>Clear
+    </button>
+    <div class="ms-auto d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-sm btn-success" id="bulkDone">
+            <i class="bi bi-check2-all me-1"></i>Mark done
         </button>
-        <div class="ms-auto d-flex gap-2">
-            <button class="btn btn-sm btn-success" id="bulkDone">
-                <i class="bi bi-check2-all me-1"></i>Mark done
-            </button>
-            <button class="btn btn-sm btn-outline-primary" id="bulkReschedule">
-                <i class="bi bi-calendar-plus me-1"></i>Reschedule
-            </button>
-        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="bulkReschedule">
+            <i class="bi bi-calendar-plus me-1"></i>Reschedule
+        </button>
     </div>
 </div>
 
@@ -336,17 +268,12 @@
         {
             <div class="text-center py-5">
                 <i class="bi bi-check2-circle fs-1 text-success"></i>
-                <p class=" mt-3 mb-0">
-                    @(Model.ActiveTab == "overdue" ? "No Record Found."
-                    : Model.ActiveTab == "today" ? "No Record Found."
-                    : Model.ActiveTab == "closed" ? "No Record Found."
-                    : "No Record Found")
-                </p>
+                <p class="mt-3 mb-0">No Record Found.</p>
             </div>
         }
         else
         {
-            <!-- MOBILE FOLLOW-UP CARDS -->
+            <!-- MOBILE CARDS -->
             <div class="fu-mobile-cards">
                 @foreach (var row in Model.Rows)
                 {
@@ -361,42 +288,35 @@
                                 <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span>
                                 <div class="min-w-0">
                                     <div class="fw-semibold text-truncate">@row.FullName</div>
-                                    <div class="small  text-truncate">
-                                        @row.City@(row.Project != null ? " · " + row.Project : "")
-                                    </div>
+                                    <div class="small text-truncate">@row.City@(row.Project != null ? " · " + row.Project : "")</div>
                                 </div>
                             </div>
-                            <span class="pill fu-mobile-status" style="--pill:#64748b">@row.Status</span>
+                            <span class="pill fu-mobile-status" style="--pill:@statusColor.GetValueOrDefault(row.Status, "#64748b")">@row.Status</span>
                         </div>
-
                         <div class="fu-mobile-card-body">
                             <div class="fu-mobile-info">
-                                <span class="">Follow-up date</span>
+                                <span>Follow-up date</span>
                                 <strong>@row.RemarkDate.ToString("dd MMM yyyy")</strong>
-                                <small class="">@row.RemarkDate.DayOfWeek</small>
+                                <small>@row.RemarkDate.DayOfWeek</small>
                             </div>
                             <div class="fu-mobile-info">
-                                <span class="">Days</span>
+                                <span>Days</span>
                                 <strong><span class="fu-badge @mobileBadgeClass">@mobileBadgeText</span></strong>
                             </div>
                             <div class="fu-mobile-info">
-                                <span class="">Staff</span>
+                                <span>Staff</span>
                                 <strong>@(string.IsNullOrEmpty(row.Staff) ? "—" : row.Staff)</strong>
                             </div>
                             <div class="fu-mobile-info">
-                                <span class="">Contact</span>
+                                <span>Contact</span>
                                 <div class="d-flex flex-column gap-1">
                                     @if (!string.IsNullOrEmpty(row.Phone))
                                     {
-                                        <a href="tel:@row.Phone" class="text-decoration-none">
-                                            <i class="bi bi-telephone me-1"></i>@row.Phone
-                                        </a>
+                                        <a href="tel:@row.Phone" class="text-decoration-none"><i class="bi bi-telephone me-1"></i>@row.Phone</a>
                                     }
                                     @if (!string.IsNullOrEmpty(row.Email))
                                     {
-                                        <span class="small  text-break">
-                                            <i class="bi bi-envelope me-1"></i>@row.Email
-                                        </span>
+                                        <span class="small text-break"><i class="bi bi-envelope me-1"></i>@row.Email</span>
                                     }
                                     @if (string.IsNullOrEmpty(row.Phone) && string.IsNullOrEmpty(row.Email))
                                     {
@@ -405,24 +325,18 @@
                                 </div>
                             </div>
                         </div>
-
                         <div class="fu-mobile-remark">
-                            <span class=" small">Latest remark</span>
+                            <span class="small">Latest remark</span>
                             <div class="small mt-1 text-break">@(row.LatestRemark ?? "—")</div>
                         </div>
-
                         <div class="fu-mobile-actions">
                             @if (!row.IsClosed)
                             {
-                                <button type="button"
-                                        class="btn btn-sm btn-success action-btn"
-                                        data-action="done" data-id="@row.LeadId">
+                                <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.LeadId">
                                     <i class="bi bi-check-lg me-1"></i>Mark done
                                 </button>
                             }
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-primary action-btn"
-                                    data-action="reschedule" data-id="@row.LeadId">
+                            <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.LeadId">
                                 <i class="bi bi-calendar-plus me-1"></i>Reschedule
                             </button>
                         </div>
@@ -430,25 +344,25 @@
                 }
             </div>
 
-            <div class="fu-table-wrap">
-                <div class="fu-table-scroll">
-                    <table class="fu-table">
+            <div class="fu-table-wrap table-container">
+                <div class="table-scroll-area">
+                    <table class="premium-table">
                         <thead>
                             <tr>
-                                <th class="fu-col-check">
-                                    <input type="checkbox" class="form-check-input" id="selectAll" />
-                                </th>
-                                <th class="fu-col-lead fu-sticky-left">Lead</th>
+                                <th class="checkbox-column"><input type="checkbox" class="form-check-input" id="selectAll" /></th>
+                                <th class="sno-column">Sno</th>
+                                <th class="name-column">Lead</th>
                                 <th class="text-start">Contact</th>
                                 <th class="text-center">Status</th>
                                 <th>Staff</th>
                                 <th>Follow-up date</th>
                                 <th class="text-center">Days</th>
                                 <th>Remark</th>
-                                <th class="fu-col-actions text-end">Actions</th>
+                                <th class="text-center" style="min-width: 120px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
+                            @{ var rowNumber = ((Model.Page - 1) * Model.PageSize) + 1; }
                             @foreach (var row in Model.Rows)
                             {
                                 var days = row.DaysFromToday;
@@ -456,48 +370,24 @@
                                 var badgeText = days < 0 ? $"{Math.Abs(days)}d overdue" : days == 0 ? "Today" : $"in {days}d";
 
                                 <tr data-id="@row.LeadId">
-                                    <td class="fu-col-check">
+                                    <td class="checkbox-column">
                                         <input type="checkbox" class="form-check-input row-check" value="@row.LeadId" />
                                     </td>
-                                    <td class="fu-col-lead fu-sticky-left">
+                                    <td class="sno-column">@(rowNumber++).</td>
+                                    <td class="name-column">
                                         <div class="d-flex align-items-center gap-2 min-w-0">
-                                            <span class="lead-avatar flex-shrink-0">
-                                                @Format.Initials(row.FullName)
-                                            </span>
-
+                                            <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span>
                                             <div class="min-w-0">
-                                                <div class="fw-semibold text-truncate">
-                                                    @row.FullName
-                                                </div>
-
-                                                <div class="small  text-truncate">
-                                                    @row.City@(row.Project != null ? " · " + row.Project : "")
-                                                </div>
-
+                                                <div class="fw-semibold text-truncate">@row.FullName</div>
+                                                <div class="small text-truncate">@row.City@(row.Project != null ? " · " + row.Project : "")</div>
                                                 @if (!string.IsNullOrWhiteSpace(row.Phone))
                                                 {
                                                     var phoneDigits = new string(row.Phone.Where(char.IsDigit).ToArray());
-                                                    var whatsappNumber = phoneDigits.Length == 10
-                                                        ? "91" + phoneDigits
-                                                        : phoneDigits;
-
-                                                    <div class="d-flex align-items-center gap-1 mt-1">
-
-                                                        <button type="button"
-                                                                class="btn btn-sm btn-outline-secondary py-0 px-2 copy-phone-btn"
-                                                                data-phone="@row.Phone"
-                                                                title="Copy phone number">
-                                                            <i class="bi bi-copy"></i>
-                                                        </button>
-
-                                                        <a href="https://wa.me/@whatsappNumber"
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        class="btn btn-sm btn-outline-success py-0 px-2"
-                                                        title="Chat on WhatsApp">
-                                                            <i class="bi bi-whatsapp"></i>
-                                                        </a>
-
+                                                    var whatsappNumber = phoneDigits.Length == 10 ? "91" + phoneDigits : phoneDigits;
+                                                    <div class="lead-contact">
+                                                        <a href="tel:@row.Phone">@row.Phone</a>
+                                                        <a class="wa" target="_blank" rel="noopener" title="Chat on WhatsApp" href="https://wa.me/@whatsappNumber"><i class="bi bi-whatsapp"></i></a>
+                                                        <button type="button" class="copy-phone" title="Copy phone number" aria-label="Copy phone number" data-phone="@row.Phone"><i class="bi bi-files"></i></button>
                                                     </div>
                                                 }
                                             </div>
@@ -506,19 +396,15 @@
                                     <td class="small">
                                         @if (!string.IsNullOrEmpty(row.Phone))
                                         {
-                                            <a href="tel:@row.Phone" class="text-decoration-none d-block">
-                                                <i class="bi bi-telephone me-1"></i>@row.Phone
-                                            </a>
+                                            <a href="tel:@row.Phone" class="text-decoration-none d-block"><i class="bi bi-telephone me-1"></i>@row.Phone</a>
                                         }
                                         @if (!string.IsNullOrEmpty(row.Email))
                                         {
-                                            <span class=" d-block text-truncate" style="max-width:14rem;">
-                                                <i class="bi bi-envelope me-1"></i>@row.Email
-                                            </span>
+                                            <span class="d-block text-truncate" style="max-width:14rem;"><i class="bi bi-envelope me-1"></i>@row.Email</span>
                                         }
                                     </td>
                                     <td class="text-center">
-                                        <span class="pill" style="--pill:#64748b">@row.Status</span>
+                                        <span class="pill" style="--pill:@statusColor.GetValueOrDefault(row.Status, "#64748b")">@row.Status</span>
                                     </td>
                                     <td class="small">
                                         @if (!string.IsNullOrEmpty(row.Staff))
@@ -527,36 +413,30 @@
                                         }
                                         else
                                         {
-                                            <span class="">—</span>
+                                            <span>—</span>
                                         }
                                     </td>
                                     <td class="small">
-                                        <div class="fw-semibold">@row.RemarkDate.ToString("dd MMM yyyy")</div>
-                                        <div class="" style="font-size:.72rem;">@row.RemarkDate.DayOfWeek</div>
+                                        <div class="cell-datetime">
+                                            <span class="dt-date">@row.RemarkDate.ToString("dd MMM yyyy")</span>
+                                            <span class="dt-time">@row.RemarkDate.DayOfWeek</span>
+                                        </div>
                                     </td>
                                     <td class="text-center">
                                         <span class="fu-badge @badgeClass">@badgeText</span>
                                     </td>
                                     <td class="small" style="max-width:20rem;">
-                                        <div class="text-truncate" title="@row.LatestRemark">
-                                            @(row.LatestRemark ?? "—")
-                                        </div>
+                                        <div class="text-truncate" title="@row.LatestRemark">@(row.LatestRemark ?? "—")</div>
                                     </td>
                                     <td class="fu-col-actions">
-                                        <div class="d-flex gap-1 justify-content-end">
+                                        <div class="d-flex gap-1 justify-content-center">
                                             @if (!row.IsClosed)
                                             {
-                                                <button type="button"
-                                                        class="btn btn-sm btn-success action-btn"
-                                                        data-action="done" data-id="@row.LeadId"
-                                                        title="Mark done">
+                                                <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.LeadId" title="Mark done">
                                                     <i class="bi bi-check-lg"></i>
                                                 </button>
                                             }
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-primary action-btn"
-                                                    data-action="reschedule" data-id="@row.LeadId"
-                                                    title="Reschedule">
+                                            <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.LeadId" title="Reschedule">
                                                 <i class="bi bi-calendar-plus"></i>
                                             </button>
                                         </div>
@@ -569,86 +449,58 @@
 
                 <!-- ═══ PAGINATION ═══ -->
                 <div class="table-footer">
-                    <div class="small ">
-                        Showing <strong>@(((Model.Page - 1) * Model.PageSize) + 1)</strong>
-                        –<strong>@(Math.Min(Model.Page * Model.PageSize, Model.TotalFiltered))</strong>
+                    <div class="small">
+                        Showing <strong>@(((Model.Page - 1) * Model.PageSize) + 1)</strong>–<strong>@(Math.Min(Model.Page * Model.PageSize, Model.TotalFiltered))</strong>
                         of <strong>@Model.TotalFiltered</strong>
                         @if (Model.TotalPages > 1)
                         {
                             <span>(page @Model.Page of @Model.TotalPages)</span>
                         }
                     </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <select class="form-select form-select-sm" style="width:auto;"
-                                onchange="window.location.href=this.value">
+                    <div class="d-flex align-items-center gap-2 me-2">
+                        <span class="small text-muted text-nowrap">Show</span>
+                        <select class="form-select form-select-sm records-select" onchange="window.location.href=this.value">
                             @foreach (var size in new[] { 10, 25, 50, 100 })
                             {
-                                <option value="@Url.Action("Index", new { tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, page = 1, pageSize = size })"
-                                        selected="@(Model.PageSize == size)">@size / page</option>
+                                <option value="@Url.Action("Index", new { tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, page = 1, pageSize = size })" selected="@(Model.PageSize == size)">@size</option>
                             }
                         </select>
-
-                        @if (Model.TotalPages > 1)
-                        {
-                            var startPage = Math.Max(1, Model.Page - 2);
-                            var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
-
-                            <nav aria-label="Follow-up pagination">
-                                <ul class="pagination pagination-sm mb-0">
-                                    <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
-                                        <a class="page-link" href="@PageUrl(1)" aria-label="First">
-                                            <i class="bi bi-chevron-double-left"></i>
-                                        </a>
-                                    </li>
-                                    <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
-                                        <a class="page-link" href="@PageUrl(Model.Page - 1)" aria-label="Previous">
-                                            <i class="bi bi-chevron-left"></i>
-                                        </a>
-                                    </li>
-
-                                    @if (startPage > 1)
-                                    {
-                                        <li class="page-item">
-                                            <a class="page-link" href="@PageUrl(1)">1</a>
-                                        </li>
-                                        @if (startPage > 2)
-                                        {
-                                            <li class="page-item disabled"><span class="page-link">…</span></li>
-                                        }
-                                    }
-
-                                    @for (int p = startPage; p <= endPage; p++)
-                                    {
-                                        <li class="page-item @(p == Model.Page ? "active" : "")">
-                                            <a class="page-link" href="@PageUrl(p)">@p</a>
-                                        </li>
-                                    }
-
-                                    @if (endPage < Model.TotalPages)
-                                    {
-                                        @if (endPage < Model.TotalPages - 1)
-                                        {
-                                            <li class="page-item disabled"><span class="page-link">…</span></li>
-                                        }
-                                        <li class="page-item">
-                                            <a class="page-link" href="@PageUrl(Model.TotalPages)">@Model.TotalPages</a>
-                                        </li>
-                                    }
-
-                                    <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
-                                        <a class="page-link" href="@PageUrl(Model.Page + 1)" aria-label="Next">
-                                            <i class="bi bi-chevron-right"></i>
-                                        </a>
-                                    </li>
-                                    <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")">
-                                        <a class="page-link" href="@PageUrl(Model.TotalPages)" aria-label="Last">
-                                            <i class="bi bi-chevron-double-right"></i>
-                                        </a>
-                                    </li>
-                                </ul>
-                            </nav>
-                        }
+                        <span class="small text-muted text-nowrap">entries</span>
                     </div>
+                    @if (Model.TotalPages > 1)
+                    {
+                        var startPage = Math.Max(1, Model.Page - 2);
+                        var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
+
+                        <nav aria-label="Follow-up pagination">
+                            <ul class="pagination pagination-sm mb-0">
+                                <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(1)" aria-label="First"><i class="bi bi-chevron-double-left"></i></a></li>
+                                <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.Page - 1)" aria-label="Previous"><i class="bi bi-chevron-left"></i></a></li>
+                                @if (startPage > 1)
+                                {
+                                    <li class="page-item"><a class="page-link" href="@PageUrl(1)">1</a></li>
+                                    @if (startPage > 2)
+                                    {
+                                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                                    }
+                                }
+                                @for (int p = startPage; p <= endPage; p++)
+                                {
+                                    <li class="page-item @(p == Model.Page ? "active" : "")"><a class="page-link" href="@PageUrl(p)">@p</a></li>
+                                }
+                                @if (endPage < Model.TotalPages)
+                                {
+                                    @if (endPage < Model.TotalPages - 1)
+                                    {
+                                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                                    }
+                                    <li class="page-item"><a class="page-link" href="@PageUrl(Model.TotalPages)">@Model.TotalPages</a></li>
+                                }
+                                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.Page + 1)" aria-label="Next"><i class="bi bi-chevron-right"></i></a></li>
+                                <li class="page-item @(Model.Page == Model.TotalPages ? "disabled" : "")"><a class="page-link" href="@PageUrl(Model.TotalPages)" aria-label="Last"><i class="bi bi-chevron-double-right"></i></a></li>
+                            </ul>
+                        </nav>
+                    }
                 </div>
             </div>
         }
@@ -666,16 +518,14 @@
             <div class="modal-body">
                 <label class="form-label">New follow-up date</label>
                 <input type="date" class="form-control" id="rescheduleDate" />
-                <div class="small  mt-2">
+                <div class="small mt-2">
                     <i class="bi bi-info-circle me-1"></i>
                     <span id="rescheduleCount">1 lead</span> will be rescheduled.
                 </div>
             </div>
             <div class="modal-footer border-0">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" id="rescheduleConfirm">
-                    <i class="bi bi-check2 me-1"></i>Confirm
-                </button>
+                <button type="button" class="btn btn-primary" id="rescheduleConfirm"><i class="bi bi-check2 me-1"></i>Confirm</button>
             </div>
         </div>
     </div>
@@ -689,9 +539,8 @@
     // ─── CSRF ──────────────────────────────────────────────
     const csrfInput = document.querySelector('input[name="__RequestVerificationToken"]');
     const csrf = csrfInput ? csrfInput.value : '';
-
     if (!csrf) {
-        console.error('[FollowUps] ❌ CSRF token missing! Add @Html.AntiForgeryToken() to the view.');
+        console.error('[FollowUps] ❌ CSRF token missing!');
         alert('Security token missing. Please refresh the page.');
         return;
     }
@@ -700,7 +549,8 @@
     async function postForm(url, params) {
         const body = new URLSearchParams();
         for (const [k, v] of Object.entries(params)) {
-            if (v !== null && v !== undefined) body.append(k, v);
+            if (Array.isArray(v)) v.forEach(x => body.append(k, x));
+            else if (v !== null && v !== undefined) body.append(k, v);
         }
         body.append('__RequestVerificationToken', csrf);
 
@@ -725,78 +575,19 @@
         return data;
     }
 
-    async function postJson(url, payload) {
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'RequestVerificationToken': csrf,
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: JSON.stringify(payload)
-        });
-
-        const text = await res.text();
-        let data;
-        try { data = JSON.parse(text); }
-        catch { data = { ok: false, error: `Server returned non-JSON (${res.status}): ${text.slice(0, 120)}` }; }
-
-        if (!res.ok || data.ok === false) {
-            throw new Error(data.error || data.title || `HTTP ${res.status}`);
-        }
-        return data;
-    }
-
-function fadeOutRow(row) {
-    if (!row) return;
-    row.style.transition = 'opacity .25s, transform .25s';
-    row.style.opacity = '0';
-    row.style.transform = 'translateX(-20px)';
-    setTimeout(() => {
-        row.remove();
-        updateBulkBar();
-        // ✅ No reload. Show empty state if nothing left.
-        if (document.querySelectorAll('.row-check').length === 0) {
-            showEmptyState();
-        }
-    }, 250);
-}
-
-function showEmptyState() {
-    const tableWrap = document.querySelector('.fu-table-wrap');
-    if (!tableWrap) {
-        // fallback: replace whole card body
-        const cardBody = document.querySelector('.card-body.p-0');
-        if (cardBody) {
-            cardBody.innerHTML = `
-                <div class="text-center py-5">
-                    <i class="bi bi-check2-circle fs-1 text-success"></i>
-                    <p class=" mt-3 mb-0">Sab follow-ups clear ho gaye! 🎉</p>
-                </div>`;
-        }
-        return;
-    }
-    const emptyHtml = `
-        <div class="text-center py-5">
-            <i class="bi bi-check2-circle fs-1 text-success"></i>
-            <p class=" mt-3 mb-0">Sab follow-ups clear ho gaye! 🎉</p>
-        </div>`;
-
-    tableWrap.innerHTML = emptyHtml;
-    const mobileCards = document.querySelector('.fu-mobile-cards');
-    if (mobileCards) mobileCards.innerHTML = emptyHtml;
-}
-
     // ─── Selection ─────────────────────────────────────────
     const selectAll = document.getElementById('selectAll');
     const bulkBar = document.getElementById('bulkBar');
     const bulkCount = document.getElementById('bulkCount');
     const rowChecks = () => Array.from(document.querySelectorAll('.row-check')).filter(c => c.getClientRects().length > 0);
 
+    function selectedIds() {
+        return rowChecks().filter(c => c.checked).map(c => parseInt(c.value, 10));
+    }
+
     function updateBulkBar() {
-        const selected = rowChecks().filter(c => c.checked);
-        const n = selected.length;
-        if (bulkBar) bulkBar.classList.toggle('d-none', n === 0);
+        const n = rowChecks().filter(c => c.checked).length;
+        if (bulkBar) bulkBar.classList.toggle('show', n > 0);
         if (bulkCount) bulkCount.textContent = n;
         if (selectAll) {
             const total = rowChecks().length;
@@ -809,14 +600,40 @@ function showEmptyState() {
         rowChecks().forEach(c => c.checked = this.checked);
         updateBulkBar();
     });
-
     document.addEventListener('change', function (e) {
         if (e.target.classList.contains('row-check')) updateBulkBar();
     });
-
     document.getElementById('bulkClear')?.addEventListener('click', () => {
         rowChecks().forEach(c => c.checked = false);
         updateBulkBar();
+    });
+
+    // ─── Reschedule modal ───────────────────────────────────
+    const modalEl = document.getElementById('rescheduleModal');
+    const dateInput = document.getElementById('rescheduleDate');
+    const countLabel = document.getElementById('rescheduleCount');
+    const bsModal = modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal
+        ? new bootstrap.Modal(modalEl)
+        : null;
+    let pendingReschedule = [];
+
+    function openRescheduleModal(ids) {
+        pendingReschedule = ids.slice();
+        if (countLabel) countLabel.textContent = `${ids.length} lead${ids.length > 1 ? 's' : ''}`;
+        if (dateInput) {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            dateInput.value = tomorrow.toISOString().slice(0, 10);
+            dateInput.min = new Date().toISOString().slice(0, 10);
+        }
+        bsModal?.show();
+    }
+
+    // ✅ FIX: wire the bulk Reschedule button (was missing entirely)
+    document.getElementById('bulkReschedule')?.addEventListener('click', function () {
+        const ids = selectedIds();
+        if (!ids.length) return;
+        openRescheduleModal(ids);
     });
 
     // ─── Single action buttons ─────────────────────────────
@@ -843,7 +660,8 @@ function showEmptyState() {
 
                 try {
                     await postForm('/FollowUps/MarkDone', { id });
-                    fadeOutRow(this.closest('tr') || this.closest('.fu-mobile-card'));
+                    // ✅ soft reload so counters update, keeps current tab
+                    window.location.reload();
                 } catch (err) {
                     console.error('[FollowUps] MarkDone failed:', err);
                     this.disabled = false;
@@ -854,9 +672,9 @@ function showEmptyState() {
         });
     });
 
-    // ─── Bulk done ─────────────────────────────────────────
+    // ─── Bulk Mark done ─────────────────────────────────────
     document.getElementById('bulkDone')?.addEventListener('click', async function () {
-        const ids = rowChecks().filter(c => c.checked).map(c => parseInt(c.value, 10));
+        const ids = selectedIds();
         if (!ids.length) return;
         if (!confirm(`Mark ${ids.length} follow-up(s) as done?`)) return;
 
@@ -865,112 +683,69 @@ function showEmptyState() {
         this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Working…';
 
         try {
-            await postJson('/FollowUps/BulkAction', { ids, action: 'done', newDate: null });
-            ids.forEach(id => {
-                const row = document.querySelector(`tr[data-id="${id}"]`);
-                const card = document.querySelector(`.fu-mobile-card[data-id="${id}"]`);
-                if (row) row.remove();
-                if (card) card.remove();
-                updateBulkBar();
-                if (rowChecks().length === 0) showEmptyState();
-            });
+            await postForm('/FollowUps/BulkAction', { ids, action: 'done' });
+            window.location.reload();
         } catch (err) {
             console.error('[FollowUps] Bulk done failed:', err);
             alert('❌ ' + err.message);
-        } finally {
             this.disabled = false;
             this.innerHTML = orig;
         }
     });
 
-    // ─── Bulk reschedule ───────────────────────────────────
-    document.getElementById('bulkReschedule')?.addEventListener('click', () => {
-        const ids = rowChecks().filter(c => c.checked).map(c => parseInt(c.value, 10));
-        if (ids.length) openRescheduleModal(ids);
-    });
-
-        // ─── Reschedule modal (declared FIRST — prevents TDZ error) ───
-    const modalEl = document.getElementById('rescheduleModal');
-    const dateInput = document.getElementById('rescheduleDate');
-    const countLabel = document.getElementById('rescheduleCount');
-    const bsModal = modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal
-        ? new bootstrap.Modal(modalEl)
-        : null;
-    let pendingReschedule = [];
-
-    function openRescheduleModal(ids) {
-        pendingReschedule = ids;
-        if (countLabel) countLabel.textContent = `${ids.length} lead${ids.length > 1 ? 's' : ''}`;
-        if (dateInput) {
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            dateInput.value = tomorrow.toISOString().slice(0, 10);
-            dateInput.min = new Date().toISOString().slice(0, 10);
-        }
-        bsModal?.show();
-    }
-
+    // ─── Reschedule confirm (works for single & bulk) ───────
     document.getElementById('rescheduleConfirm')?.addEventListener('click', async function () {
         const newDate = dateInput?.value;
         if (!newDate) { alert('Pick a date'); return; }
-        if (!pendingReschedule.length) return;
+        const ids = pendingReschedule.slice();
+        if (!ids.length) return;
 
         const orig = this.innerHTML;
         this.disabled = true;
         this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Working…';
 
         try {
-            if (pendingReschedule.length === 1) {
-                await postForm('/FollowUps/Reschedule', { id: pendingReschedule[0], newDate });
+            if (ids.length === 1) {
+                await postForm('/FollowUps/Reschedule', { id: ids[0], newDate });
             } else {
-                await postJson('/FollowUps/BulkAction', { ids: pendingReschedule, action: 'reschedule', newDate });
+                await postForm('/FollowUps/BulkAction', { ids, action: 'reschedule', newDate });
             }
             bsModal?.hide();
             setTimeout(() => window.location.reload(), 200);
         } catch (err) {
             console.error('[FollowUps] Reschedule failed:', err);
             alert('❌ ' + err.message);
-        } finally {
             this.disabled = false;
             this.innerHTML = orig;
-            pendingReschedule = [];
         }
     });
+
+    // ─── Copy phone ────────────────────────────────────────
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('.copy-phone');
+        if (!btn) return;
+        e.preventDefault();
+        const phone = btn.dataset.phone || '';
+        if (!phone) return;
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(phone);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = phone; ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed'; ta.style.opacity = '0';
+                document.body.appendChild(ta); ta.select();
+                document.execCommand('copy'); document.body.removeChild(ta);
+            }
+            const icon = btn.querySelector('i');
+            if (icon) {
+                const prev = icon.className;
+                icon.className = 'bi bi-check2';
+                btn.classList.add('is-copied');
+                setTimeout(() => { icon.className = prev; btn.classList.remove('is-copied'); }, 1200);
+            }
+        } catch { alert('Unable to copy phone number.'); }
+    });
 })();
-
-// ─── Copy Lead Phone Number ─────────────────────
-
-document.addEventListener('click', async function (e) {
-
-    const btn = e.target.closest('.copy-phone-btn');
-
-    if (!btn) return;
-
-    e.preventDefault();
-
-    const phone = btn.dataset.phone;
-
-    if (!phone) return;
-
-    try {
-        await navigator.clipboard.writeText(phone);
-
-        const originalHtml = btn.innerHTML;
-
-        btn.innerHTML = '<i class="bi bi-check-lg"></i>';
-        btn.classList.remove('btn-outline-secondary');
-        btn.classList.add('btn-success');
-
-        setTimeout(() => {
-            btn.innerHTML = originalHtml;
-            btn.classList.remove('btn-success');
-            btn.classList.add('btn-outline-secondary');
-        }, 1200);
-
-    } catch (error) {
-        console.error('Phone copy failed:', error);
-        alert('Unable to copy phone number.');
-    }
-});
 </script>
 }
