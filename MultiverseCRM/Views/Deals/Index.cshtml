@@ -476,14 +476,61 @@
 </style>
 @section Scripts {
     <script>
-        // Use the CRM's existing global toaster (defined by the shared layout/scripts).
-        function notifyDeal(message, type = 'success') {
-            if (typeof window.showToast === 'function') {
-                window.showToast(message, type);
-            } else {
-                console.warn('CRM toast helper window.showToast is not available:', message);
-            }
-        }
+
+        const crmToast = (msg, type = 'success', ms = 4000) => {
+    let stack = document.getElementById('crmToastStack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'crmToastStack';
+        stack.className = 'crm-toast-stack';
+        stack.setAttribute('aria-live', 'polite');
+        document.body.appendChild(stack);
+    }
+    const isErr = type === 'error';
+    const el = document.createElement('div');
+    el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+    el.setAttribute('role', isErr ? 'alert' : 'status');
+    el.style.setProperty('--t-ms', ms + 'ms');
+    el.innerHTML =
+        '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+        (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+        '<div class="crm-toast__body"></div>' +
+        '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+        '<span class="crm-toast__bar"></span>';
+    el.querySelector('.crm-toast__body').textContent = msg;
+
+    const close = () => {
+        if (el.classList.contains('is-leaving')) return;
+        el.classList.add('is-leaving');
+        el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+    };
+    el.querySelector('.crm-toast__close').addEventListener('click', close);
+    el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+    stack.appendChild(el);
+};
+
+function notifyDeal(message, type = 'success') { crmToast(message, type); }
+
+// Server messages (TempData) after Create / Edit / Delete
+@if (TempData["Success"] is string okMsg)
+{
+    <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+}
+@if (TempData["Error"] is string errMsg)
+{
+    <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+}
+
+// Reload ke baad toast dikhao (same as Leads)
+(function () {
+    try {
+        const raw = sessionStorage.getItem('crmFlash');
+        if (!raw) return;
+        sessionStorage.removeItem('crmFlash');
+        const f = JSON.parse(raw);
+        crmToast(f.msg, f.type || 'success');
+    } catch (e) { }
+})();
 
         document.addEventListener('click', async (e) => {
             const del = e.target.closest('.btn-delete-deal');
@@ -822,5 +869,23 @@
         @@media (max-width: 767px) {
             .deals-page .table-scroll-area { display: none; }
         }
+
+        /* Deals bulk bar */
+        #dealBulkBar { display: none; }
+        #dealBulkBar:not(.d-none) {
+            display: flex !important;
+            align-items: center;
+            gap: 12px;
+            position: sticky;
+            top: 8px;
+            z-index: 50;
+            margin: 0 0 12px;
+            padding: 10px 16px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 12px;
+            box-shadow: 0 4px 14px rgba(15,23,42,.08);
+        }
+        #dealBulkBar .bulk-count { font-weight: 600; color: #1e3a8a; }
     </style>
 }

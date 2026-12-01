@@ -13,12 +13,38 @@ public class DealsController : Controller
 {
     private readonly AppDbContext _context;
     private readonly IActivityLogger _activity;
+    private readonly INotificationService _notifications;
 
-    public DealsController(AppDbContext context, IActivityLogger activity)
+    public DealsController(AppDbContext context, IActivityLogger activity, INotificationService notifications)
     {
         _context = context;
         _activity = activity;
+        _notifications = notifications;
     }
+
+    private string CurrentUserDisplay =>
+        User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
+
+    private async Task PushDealNotificationAsync(NotificationType type, string title, string message, int? entityId = null)
+    {
+        try
+        {
+            await _notifications.PushAsync(new Notification
+            {
+                UserName = null,
+                Category = NotificationCategory.Deal,
+                Type = type,
+                Title = title,
+                Message = message,
+                Url = Url.Action("Index", "Deals"),
+                EntityId = entityId,
+                EntityType = "Deal",
+                ActorName = CurrentUserDisplay
+            });
+        }
+        catch { /* never block the main flow */ }
+    }
+
 
     // ---- helpers ----
     private IQueryable<Deal> FilteredQuery(
@@ -387,6 +413,7 @@ public class DealsController : Controller
                 action: "Deleted",
                 title: d.Project ?? $"Deal #{d.Id}",
                 detail: $"₹{d.Value:N0}",
+                url: Url.Action("Index", "Deals"),
                 entityId: d.Id);
 
             TempData["Success"] = "Deal deleted.";
