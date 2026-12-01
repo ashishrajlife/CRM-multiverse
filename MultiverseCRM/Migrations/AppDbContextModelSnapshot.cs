@@ -22,6 +22,21 @@ namespace MultiverseCRM.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("LeadProperty", b =>
+                {
+                    b.Property<int>("LeadId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PropertiesBookedId")
+                        .HasColumnType("int");
+
+                    b.HasKey("LeadId", "PropertiesBookedId");
+
+                    b.HasIndex("PropertiesBookedId");
+
+                    b.ToTable("LeadProperty");
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.ActivityEvent", b =>
                 {
                     b.Property<int>("Id")
@@ -331,6 +346,15 @@ namespace MultiverseCRM.Migrations
 
                     b.Property<int?>("ProjectId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ProjectIds")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Properties")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PropertyIds")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("PropertyType")
                         .HasColumnType("nvarchar(max)");
@@ -765,9 +789,6 @@ namespace MultiverseCRM.Migrations
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("bit");
 
-                    b.Property<int?>("LeadId")
-                        .HasColumnType("int");
-
                     b.Property<string>("Location")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -826,8 +847,6 @@ namespace MultiverseCRM.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("City");
-
-                    b.HasIndex("LeadId");
 
                     b.HasIndex("ProjectId");
 
@@ -930,6 +949,21 @@ namespace MultiverseCRM.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LeadProperty", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Lead", null)
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MultiverseCRM.Models.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertiesBookedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.Deal", b =>
                 {
                     b.HasOne("MultiverseCRM.Models.Lead", "Lead")
@@ -1003,10 +1037,6 @@ namespace MultiverseCRM.Migrations
 
             modelBuilder.Entity("MultiverseCRM.Models.Property", b =>
                 {
-                    b.HasOne("MultiverseCRM.Models.Lead", null)
-                        .WithMany("PropertiesBooked")
-                        .HasForeignKey("LeadId");
-
                     b.HasOne("MultiverseCRM.Models.Project", "Project")
                         .WithMany()
                         .HasForeignKey("ProjectId")
@@ -1024,11 +1054,6 @@ namespace MultiverseCRM.Migrations
                         .IsRequired();
 
                     b.Navigation("Property");
-                });
-
-            modelBuilder.Entity("MultiverseCRM.Models.Lead", b =>
-                {
-                    b.Navigation("PropertiesBooked");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Project", b =>

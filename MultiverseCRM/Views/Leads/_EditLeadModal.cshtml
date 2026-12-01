@@ -1,5 +1,5 @@
 <div class="modal fade" id="editLeadModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down" style="max-width: 95vw; width: 95vw; height: 92vh;">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header border-bottom">
                 <div class="d-flex align-items-center gap-2">
@@ -35,6 +35,10 @@
                         <div class="col-md-6">
                             <label class="form-label small fw-medium">Priority</label>
                             <lookup-select id="edit-Priority" category="Priority" name="Priority" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Secondary Staff</label>
+                            <lookup-select id="edit-SecondaryStaff" staff="true" name="SecondaryStaff" placeholder="Select secondary staff..." />
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-medium">Assign Staff</label>
@@ -126,7 +130,7 @@
                       <div class="col-md-6">
                         <label class="form-label small fw-medium">Project</label>
                         <div class="input-group">
-                            <select name="ProjectId" class="form-select">
+                            <select id="edit-ProjectIds" name="SelectedProjectIds" class="form-select" multiple>
                                 <option value="">— Select project —</option>
                                 @foreach (var p in Model.AvailableProjects)
                                 {
@@ -134,6 +138,17 @@
                                 }
                                 <option value="__custom__">+ Custom project…</option>
                             </select>
+                        </div>
+                       <div class="col-md-6">
+                            <label class="form-label small fw-medium">Properties</label>
+                            <div class="input-group">
+                                <select id="edit-PropertyIds" name="SelectedPropertyIds" class="form-select" multiple>
+                                    @foreach (var prop in Model.AvailableProperties)
+                                    {
+                                        <option value="@prop.Id">@prop.Name</option>
+                                    }
+                                </select>
+                            </div>
                         </div>
                         <input name="Project" class="form-control mt-2 d-none"
                             placeholder="Type custom project name" />
@@ -185,7 +200,7 @@
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
                         <i class="bi bi-x-lg me-1"></i> Cancel
                     </button>
-                    <button type="submit" class="btn btn-warning px-4">
+                    <button type="submit" class="btn btn-primary px-4">
                         <i class="bi bi-check-lg me-1"></i> Update Lead
                     </button>
                 </div>

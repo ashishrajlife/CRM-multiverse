@@ -119,9 +119,24 @@ public class LeadsController : Controller
         var statusCounts = await _context.Leads.GroupBy(l => l.Status)
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count);
-            
 
-        var vm = new LeadListViewModel
+       var pagedLeads = await query
+            .Include(l => l.PropertiesBooked)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        foreach (var l in pagedLeads)
+        {
+            foreach (var p in l.PropertiesBooked)
+            {
+                p.Project = null;
+                p.Images = new List<PropertyImage>();
+            }
+            l.ProjectEntity = null;
+        }     
+
+       var vm = new LeadListViewModel
         {
             ActiveStatus = status ?? "All",
             SearchTerm = search,
@@ -130,10 +145,10 @@ public class LeadsController : Controller
             AllTags = tagSet.OrderBy(x => x).ToList(),
             StatusCounts = statusCounts,
             TotalCount = statusCounts.Values.Sum(),
-            FilteredCount = filteredCount,
+          FilteredCount = filteredCount,
             Page = page,
             PageSize = pageSize,
-            Leads = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync()
+            Leads = pagedLeads
         };
 
         var projectOptions = await _context.Projects.AsNoTracking()
@@ -143,6 +158,17 @@ public class LeadsController : Controller
             .ToListAsync();
 
         vm.AvailableProjects = projectOptions;
+        var propertyOptions = await _context.Properties.AsNoTracking()
+            .Where(p => p.IsActive)
+            .OrderBy(p => p.UnitNumber)
+            .Select(p => new ProjectOption
+            {
+                Id = p.Id,
+                Name = p.Title != null ? $"{p.UnitNumber} — {p.Title}" : p.UnitNumber
+            })
+            .ToListAsync();
+
+        vm.AvailableProperties = propertyOptions;
 
         return View(vm);
     }
@@ -155,6 +181,41 @@ public class LeadsController : Controller
         lead.Phone = CleanPhone(lead.Phone);
         lead.AltPhone = string.IsNullOrWhiteSpace(lead.AltPhone) ? null : CleanPhone(lead.AltPhone);
 
+        if (!string.IsNullOrWhiteSpace(lead.ProjectIds))
+        {
+            var pIds = lead.ProjectIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
+                .Where(n => n.HasValue).Select(n => n!.Value).Distinct().ToList();
+
+            if (pIds.Count > 0)
+            {
+                var pNames = await _context.Projects.AsNoTracking()
+                    .Where(p => pIds.Contains(p.Id))
+                    .Select(p => p.Name)
+                    .ToListAsync();
+                if (pNames.Count > 0 && string.IsNullOrWhiteSpace(lead.Project))
+                    lead.Project = string.Join(", ", pNames);
+                if (!lead.ProjectId.HasValue)
+                    lead.ProjectId = pIds.First();
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(lead.PropertyIds))
+        {
+            var propIds = lead.PropertyIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
+                .Where(n => n.HasValue).Select(n => n!.Value).Distinct().ToList();
+
+            if (propIds.Count > 0)
+            {
+                var propNames = await _context.Properties.AsNoTracking()
+                    .Where(p => propIds.Contains(p.Id))
+                    .Select(p => p.Title != null ? $"{p.UnitNumber} — {p.Title}" : p.UnitNumber)
+                    .ToListAsync();
+                lead.Properties = string.Join(", ", propNames);
+            }
+        }
+
         // Handle project — if ProjectId set, sync Project name from entity
         if (lead.ProjectId.HasValue)
         {
@@ -162,6 +223,33 @@ public class LeadsController : Controller
                 .FirstOrDefaultAsync(p => p.Id == lead.ProjectId.Value);
             if (project != null)
                 lead.Project = project.Name;
+        }
+     var selectedProjectIds = Request.Form["SelectedProjectIds"]
+            .Select(x => int.TryParse(x, out var id) ? id : (int?)null)
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+
+        if (selectedProjectIds.Count > 0)
+        {
+            lead.ProjectId ??= selectedProjectIds.First();
+            var projNames = await _context.Projects.AsNoTracking()
+                .Where(p => selectedProjectIds.Contains(p.Id))
+                .Select(p => p.Name)
+                .ToListAsync();
+            if (projNames.Count > 0)
+                lead.Project = string.Join(", ", projNames);
+        }
+
+        var selectedPropertyIds = Request.Form["SelectedPropertyIds"]
+            .Select(x => int.TryParse(x, out var id) ? id : (int?)null)
+            .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+
+        if (selectedPropertyIds.Count > 0)
+        {
+            var props = await _context.Properties
+                .Where(p => selectedPropertyIds.Contains(p.Id))
+                .ToListAsync();
+            foreach (var prop in props)
+                lead.PropertiesBooked.Add(prop);
         }
 
         if (lead.Phone.Length != 10)
@@ -277,6 +365,7 @@ public class LeadsController : Controller
             existing.Source = lead.Source;
             existing.PrimarySource = lead.PrimarySource;
             existing.Staff = lead.Staff;
+            existing.SecondaryStaff = lead.SecondaryStaff;
             existing.ChannelPartner = lead.ChannelPartner;
             existing.LatestRemark = lead.LatestRemark;
             existing.RemarkAssignedTo = lead.RemarkAssignedTo;
@@ -284,6 +373,9 @@ public class LeadsController : Controller
             existing.Tags = lead.Tags;
             existing.AdditionalRequirements = lead.AdditionalRequirements;
             existing.Project = lead.Project;
+            existing.ProjectIds = lead.ProjectIds;
+            existing.PropertyIds = lead.PropertyIds;
+            existing.Properties = lead.Properties;
             existing.BHK = lead.BHK;
             existing.Location = lead.Location;
             existing.City = lead.City;
@@ -312,6 +404,34 @@ public class LeadsController : Controller
             {
                 existing.ProjectId = null;
                 existing.Project = lead.Project;
+            }
+var selectedProjectIds = Request.Form["SelectedProjectIds"]
+                .Select(x => int.TryParse(x, out var id) ? id : (int?)null)
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+
+            if (selectedProjectIds.Count > 0)
+            {
+                existing.ProjectId = selectedProjectIds.First();
+                var projNames = await _context.Projects.AsNoTracking()
+                    .Where(p => selectedProjectIds.Contains(p.Id))
+                    .Select(p => p.Name)
+                    .ToListAsync();
+                existing.Project = string.Join(", ", projNames);
+            }
+
+            var selectedPropertyIds = Request.Form["SelectedPropertyIds"]
+                .Select(x => int.TryParse(x, out var id) ? id : (int?)null)
+                .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
+
+            if (selectedPropertyIds.Count > 0)
+            {
+                await _context.Entry(existing).Collection(l => l.PropertiesBooked).LoadAsync();
+                existing.PropertiesBooked.Clear();
+                var props = await _context.Properties
+                    .Where(p => selectedPropertyIds.Contains(p.Id))
+                    .ToListAsync();
+                foreach (var prop in props)
+                    existing.PropertiesBooked.Add(prop);
             }
 
             await _context.SaveChangesAsync();

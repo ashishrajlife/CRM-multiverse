@@ -20,5 +20,6 @@ public class LeadListViewModel
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 25;
     public List<ProjectOption> AvailableProjects { get; set; } = new();
+    public List<ProjectOption> AvailableProperties { get; set; } = new();
 
 }

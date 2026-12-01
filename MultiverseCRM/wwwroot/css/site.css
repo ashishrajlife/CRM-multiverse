@@ -511,6 +511,7 @@ a { text-underline-offset: 3px; }
     isolation: isolate;
     scrollbar-gutter: stable;
     min-height: 0;
+    max-height: 399px;max-height: calc(2.75rem + (3.25rem * 10));
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
 }
@@ -528,53 +529,43 @@ a { text-underline-offset: 3px; }
    TABLE — DEFAULT 7 VISIBLE RECORDS
    ========================================================= */
 
-.table-container.table-container--7rows {
+/* =========================================================
+   TABLE — DYNAMIC HEIGHT (UP TO 20 VISIBLE ROWS, THEN SCROLL)
+   ========================================================= */
+.table-container {
     height: auto !important;
-    max-height: none !important;
     min-height: 0 !important;
+    max-height: none !important;
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
-/* Header + 7 rows */
-.table-container--7rows > .table-scroll-area {
+.table-container > .table-scroll-area {
     flex: 0 1 auto;
+    height: auto;
     min-height: 0 !important;
-    max-height: calc(3.25rem + (3rem * 7));
+    /* ~42px header + ~52px per row * 20 rows = ~1082px cap */
+    max-height: calc(2.75rem + (3.35rem * 20));
     overflow-y: auto !important;
     overflow-x: auto !important;
-    scrollbar-gutter: stable;
+    scrollbar-gutter: auto;
 }
 
-/* Consistent row height */
-.table-container--7rows .premium-table tbody tr {
-    height: 3rem;
-}
-
-.table-container--7rows .premium-table tbody td {
-    height: 3rem;
-    padding: 0.4rem 1rem;
-    vertical-align: middle;
-}
-
-/* Keep table header visible */
-.table-container--7rows .premium-table thead th {
-    height: 3.25rem;
+.table-container .premium-table thead th {
     position: sticky;
     top: 0;
     z-index: 10;
 }
 
-/* Footer stays outside scrolling area */
-.table-container--7rows > .table-footer {
+.table-container > .table-footer {
     flex-shrink: 0;
 }
 
 /* Mobile */
 @media (max-width: 767.98px) {
     .table-container--7rows > .table-scroll-area {
-        max-height: calc(3.25rem + (3.25rem * 7));
+        max-height: none !important;
     }
 
     .table-container--7rows .premium-table tbody tr,
@@ -2266,8 +2257,7 @@ html, body {
    FIX: Leads page — table + pagination fit the screen, no extra page scroll
    ========================================================= */
 .page-content:has(> .leads-page) {
-    display: flex;
-    flex-direction: column;
+    display: block;
 }
 .page-content > .leads-page {
     flex: 1 1 auto;
@@ -2278,13 +2268,18 @@ html, body {
 }
 .leads-page > *:not(.table-container) { flex-shrink: 0; }
 .leads-page > .table-container {
-    flex: 0 1 auto;
-    height: auto;
-    max-height: none;
+    flex: none;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
 }
 .leads-page > .table-container > .table-scroll-area {
-    flex: 0 1 auto;
-    min-height: 0;
+    flex: none;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: calc(2.75rem + (3.25rem * 10));
+    overflow-y: auto !important;
+    overflow-x: auto !important;
 }
 .leads-page > .table-container > .table-footer { flex-shrink: 0; }
 
@@ -2337,7 +2332,6 @@ html, body {
     gap: 0.75rem;
     margin-bottom: 0.9rem;
     padding: 0.55rem 0.9rem;
-    border-radius: 0.9rem;
     background: color-mix(in srgb, #ef4444 8%, var(--glass));
     border: 1px solid color-mix(in srgb, #ef4444 28%, transparent);
     box-shadow: var(--shadow-sm);
@@ -2607,7 +2601,14 @@ body:has(.app-shell) { overscroll-behavior: none; }
         box-shadow: none;
         overflow: visible;
     }
-    .leads-page > .table-container > .table-scroll-area { overflow: visible; }
+    .leads-page > .table-container > .table-scroll-area {
+    flex: none;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: 1060px; /* ~20 rows ke baad vertical scroll */
+    overflow-y: auto !important;
+    overflow-x: auto !important;
+}
 
     .leads-page .premium-table { min-width: 0; width: 100%; }
     .leads-page .premium-table thead { display: none; }
@@ -2977,8 +2978,9 @@ body:has(.app-shell) { overscroll-behavior: none; }
 .premium-table thead th .form-check-input { float: none; margin: 0; }
 
 /* -------- BODY CELLS -------- */
+/* -------- BODY CELLS -------- */
 .premium-table tbody td {
-    padding: 25px 14px;
+    padding: 10px 14px;
     vertical-align: middle;
     text-align: center;
     white-space: nowrap !important;

@@ -73,6 +73,10 @@ public class Lead
     public int? ProjectId { get; set; }
     public Project? ProjectEntity { get; set; }
 
+    public string? ProjectIds { get; set; }
+    public string? PropertyIds { get; set; }
+    public string? Properties { get; set; }
+
     public ICollection<Property> PropertiesBooked { get; set; } = new List<Property>();
     
 }

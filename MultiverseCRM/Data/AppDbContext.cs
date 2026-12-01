@@ -145,6 +145,8 @@ public class AppDbContext : DbContext
                 .OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(l => l.ProjectId).HasFilter("[ProjectId] IS NOT NULL");
+            b.HasMany(l => l.PropertiesBooked)
+                .WithMany();
         });    
 
     }

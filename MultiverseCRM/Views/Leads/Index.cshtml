@@ -59,20 +59,6 @@
         (string.IsNullOrEmpty(Model.SearchTerm) ? "" : $"&search={Uri.EscapeDataString(Model.SearchTerm)}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
 }
-<script>
-    (function () {
-        try {
-            if (window.matchMedia('(max-width: 767.98px)').matches) {
-                var u = new URL(window.location.href);
-                if (u.searchParams.get('pageSize') !== '10') {
-                    u.searchParams.set('pageSize', '10');
-                    u.searchParams.set('page', '1');
-                    window.location.replace(u.toString());
-                }
-            }
-        } catch (e) { }
-    })();
-</script>
 <style>
     .crm-overlay {
         position: fixed; inset: 0; z-index: 2100;
@@ -104,6 +90,322 @@
 .lead-contact a:hover { color: var(--aqua-deep); }
 .lead-contact a.wa { color: #15803d; }
 .lead-contact .copy-phone { flex-shrink: 0; }
+/* Action column image icons */
+.row-actions .action-icon {
+    width: 16px !important;
+    height: 16px !important;
+    max-width: 16px;
+    max-height: 16px;
+    object-fit: contain;
+    display: block;
+}
+
+/* Action buttons */
+.row-actions button {
+    width: 28px;
+    height: 28px;
+    padding: 4px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+}
+
+/* Hover effect */
+.row-actions button:hover .action-icon {
+    transform: scale(1.15);
+    transition: transform 0.2s ease;
+}
+#importLeadModal .modal-dialog { max-width: 24rem; }
+    #importLeadModal .modal-content { border-radius: 0; border: 0; }
+
+    .impm-head { background: #1e293b; color: #fff; padding: .6rem .9rem; display: flex; align-items: center; gap: .6rem; }
+    .impm-head h6 { font-size: .9rem; }
+    .impm-head .btn-close { margin-left: auto; padding: .35rem; filter: invert(1) grayscale(1) brightness(2); }
+    .impm-ico { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; background: #AEF5BB; color: #14532d; font-size: .9rem; flex: none; }
+
+    .impm-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
+    .impm-top .btn { font-size: .72rem; padding: .15rem .55rem; line-height: 1.4; }
+
+    .impm-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        text-align: center; gap: .1rem; padding: .8rem .75rem; border: 1.5px dashed rgba(128,128,128,.55); transition: .15s; }
+    .impm-drop:hover, .impm-drop.drag { border-color: #2FA35A; background: rgba(174,245,187,.18); }
+    .impm-drop.has-file { border-style: solid; border-color: #2FA35A; background: rgba(174,245,187,.18); }
+    .impm-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .impm-drop .t { font-size: .82rem; font-weight: 600; }
+    .impm-drop .s { font-size: .72rem; opacity: .65; }
+    .impm-file { font-weight: 700; font-size: .78rem; word-break: break-all; }
+    .impm-file:empty { display: none; }
+
+    .impm-note { font-size: .72rem; margin-top: .45rem; opacity: .8; }
+    .impm-chip { display: inline-block; padding: 0 .35rem; font-size: .7rem; font-weight: 700;
+    background: rgba(128,128,128,.14); border: 1px solid rgba(128,128,128,.3); }
+
+
+/* =====================================
+   PREMIUM LEAD DETAILS & MATCH MODALS
+===================================== */
+
+/* Modal overall */
+#viewLeadModal .modal-content,
+#matchLeadModal .modal-content {
+    border: 1px solid #e8edf5 !important;
+    overflow: hidden;
+    background: #fff;
+}
+
+/* Modal header */
+#viewLeadModal .modal-header,
+#matchLeadModal .modal-header {
+    padding: 18px 24px;
+    background: #f8fafc;
+    border-bottom: 1px solid #edf0f5 !important;
+}
+
+/* Header icon */
+#viewLeadModal .modal-icon-aqua,
+#matchLeadModal .modal-header > div > div:first-child {
+    width: 42px;
+    height: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eaf2ff !important;
+    color: #2563eb !important;
+    font-size: 18px;
+}
+
+/* Modal titles */
+#viewLeadModal h6,
+#matchLeadModal h6 {
+    color: #172033;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+#viewLeadModal small,
+#matchLeadModal small {
+    color: #64748b;
+    font-size: 12px !important;
+}
+
+/* Modal body */
+#viewLeadModal .modal-body,
+#matchLeadModal .modal-body {
+    padding: 22px 24px !important;
+    background: #b2b5bc;
+}
+
+/* Details sections */
+#viewLeadContent .view-section {
+    background: #fff;
+    border: 1px solid #e9edf3;
+    padding: 16px 18px;
+    margin-bottom: 16px;
+}
+
+/* Section heading */
+#viewLeadContent .view-section h6 {
+    color: #2563eb !important;
+    font-size: 12px !important;
+    font-weight: 700;
+    letter-spacing: .5px;
+    margin-bottom: 12px !important;
+}
+
+/* Details grid */
+#viewLeadContent .view-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+}
+
+/* Individual field */
+#viewLeadContent .view-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f3f6;
+    min-width: 0;
+}
+
+#viewLeadContent .view-field:last-child {
+    border-bottom: none;
+}
+
+#viewLeadContent .view-field > div:first-child {
+    color: #8490a2;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+#viewLeadContent .view-field > div:last-child {
+    color: #263449;
+    font-size: 13px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* Footer */
+#viewLeadModal .modal-footer,
+#matchLeadModal .modal-footer {
+    padding: 12px 24px;
+    background: #fff;
+    border-top: 1px solid #edf0f5 !important;
+}
+
+/* Matching properties content */
+#matchLeadContent {
+    background: #fff;
+    border: 1px solid #e9edf3;
+    padding: 16px;
+    min-height: 150px;
+}
+
+/* Close button */
+#viewLeadModal .btn-close,
+#matchLeadModal .btn-close {
+    box-shadow: none;
+}
+
+/* Mobile responsive */
+@@media (max-width: 768px) {
+    #viewLeadContent .view-fields {
+        grid-template-columns: 1fr;
+    }
+
+    #viewLeadModal .modal-body,
+    #matchLeadModal .modal-body {
+        padding: 14px !important;
+    }
+
+    #viewLeadContent .view-section {
+        padding: 13px;
+    }
+}
+.records-select {
+    width: 75px;
+    min-width: 75px;
+    height: 32px;
+    border: 1px solid #dce2ea;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    background-color: #fff;
+    cursor: pointer;
+    box-shadow: none;
+}
+
+.records-select:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1);
+    outline: none;
+}
+
+/* =====================================
+   FIXED CHECKBOX + S.NO + NAME
+===================================== */
+
+.premium-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+/* Checkbox - fixed first column */
+.premium-table th.checkbox-column,
+.premium-table td.checkbox-column {
+    position: sticky;
+    left: 0;
+    width: 48px !important;
+    min-width: 48px !important;
+    max-width: 48px !important;
+    text-align: center;
+    padding: 10px 8px !important;
+    background: #fff;
+    z-index: 7;
+}
+
+/* S.No. column - narrow and centered */
+.premium-table th.sno-column,
+.premium-table td.sno-column {
+    position: sticky;
+    left: 48px;
+    font-weight: 600;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    padding: 10px 2px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: nowrap;
+    background: #fff;
+    z-index: 7;
+}
+
+/* Name & Contact - sticky after checkbox + S.No. */
+.premium-table th.name-column,
+.premium-table td.name-column {
+    position: sticky;
+    left: 90px;
+    min-width: 220px;
+    width: 220px;
+    background: #fff;
+    z-index: 7;
+    border-right: 1px solid #edf0f5;
+}
+
+/* Header */
+.premium-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 9;
+    background: #f8fafc;
+}
+
+/* Sticky header intersections */
+.premium-table thead th.checkbox-column,
+.premium-table thead th.sno-column,
+.premium-table thead th.name-column {
+    z-index: 15;
+    background: #f1f5f9;
+}
+
+/* Center checkbox */
+.premium-table .checkbox-column input {
+    margin: 0;
+    vertical-align: middle;
+}
+
+/* =====================================
+   TABLE HEIGHT - 10 ROWS
+===================================== */
+
+.table-scroll-area {
+    overflow: auto;
+    max-height: none;
+    scrollbar-width: thin;
+}
+
+/* Slightly taller rows */
+.premium-table tbody td {
+    padding-top: 13px !important;
+    padding-bottom: 13px !important;
+}
+
+/* Scrollbar */
+.table-scroll-area::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+.table-scroll-area::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 10px;
+}
+
+
 </style>
 
 <div id="exportOverlay" class="crm-overlay" role="status" aria-live="polite">
@@ -193,32 +495,40 @@
         <table class="premium-table">
             <thead>
                 <tr>
-                    <th class="sticky-col-left" style="width: 40px; padding-left: 20px;">
-                        <input class="form-check-input" type="checkbox" id="selectAllLeads" />
+                   <th class="checkbox-column">
+                        <input class="form-check-input"
+                            type="checkbox"
+                            id="selectAllLeads" />
                     </th>
-                    <th class="sticky-col-left" style="min-width: 220px;">Name & Contact</th>
+                   <th class="sno-column">
+                    S.No
+                </th>
 
-               <th style="min-width: 11.5rem;">
+                <th class="name-column">
+                    Name & Contact
+                </th>
+                 <th style="min-width: 11.5rem;">
                     <a class="sort-header" asp-action="Index"
                     asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
                     asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
-                        Date/Time <i class="bi @SortIcon("CreatedAt")"></i>
+                        Visited <i class="bi @SortIcon("CreatedAt")"></i>
                     </a>
-                </th>
+                  </th>
 
-                <th style="min-width: 11.5rem;">
+              <!--  <th style="min-width: 11.5rem;">
                     <a class="sort-header" asp-action="Index"
                     asp-route-sortBy="UpdatedAt" asp-route-sortOrder="@NextOrder("UpdatedAt")"
                     asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                         Updated <i class="bi @SortIcon("UpdatedAt")"></i>
                     </a>
-                </th>
+                </th> -->
 
                     <th>Priority</th>
                     <th>Email</th>
                     <th>Source</th>
                     <th>Primary Source</th>
                     <th>Staff</th>
+                    <th>Secondary Staff</th>
                     <th>Latest Remark</th>
                     <th>Remark Assigned</th>
                     <th>
@@ -231,6 +541,7 @@
                     <th>Tags</th>
                     <th>Add. Requirements</th>
                     <th>Project</th>
+                    <th>Properties</th>
                     <th>BHK</th>
                     <th>Location</th>
                     <th>Price / Budget</th>
@@ -246,13 +557,23 @@
                 </tr>
             </thead>
             <tbody>
+                @{
+                    var rowNumber = firstRow;
+                }
                 @foreach (var lead in Model.Leads)
                 {
                     <tr>
-                        <td class="sticky-col-left" style="padding-left: 20px;">
-                            <input class="form-check-input lead-checkbox" type="checkbox" value="@lead.Id" />
+                        <td class="checkbox-column">
+                            <input class="form-check-input lead-checkbox"
+                                type="checkbox"
+                                value="@lead.Id" />
                         </td>
-                        <td class="sticky-col-left">
+
+                        <td class="sno-column">
+                            @rowNumber.
+                        </td>
+
+                        <td class="name-column">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="lead-avatar">@Format.Initials(lead.FullName)</span>
                                 <div>
@@ -280,35 +601,88 @@
                             <span class="dt-time">@Format.Stamp(lead.CreatedAt, app.TimeZone, "hh:mm tt")</span>
                         </div>
                     </td>
-                    <td data-label="Updated" title="@Format.Ago(lead.UpdatedAt)">
+               <!-- <td data-label="Updated" title="@Format.Ago(lead.UpdatedAt)">
                         <div class="cell-datetime">
                             <span class="dt-date">@Format.Stamp(lead.UpdatedAt, app.TimeZone, "dd MMM yyyy")</span>
                             <span class="dt-time">@Format.Stamp(lead.UpdatedAt, app.TimeZone, "hh:mm tt")</span>
-                        </div>
-                    </td>
+                        </div> 
+                    </td>-->
                         <td data-label="Priority"><span class="pill" style="--pill:@priorityColor.GetValueOrDefault(lead.Priority, "#64748b")">@lead.Priority</span></td>
                       <td data-label="Email">@(lead.Email ?? "-")</td>
                        <td data-label="Source">@(lead.Source ?? "-")</td>
                         <td data-label="Primary Source">@(lead.PrimarySource ?? "-")</td>
-                       <td data-label="Staff">@(lead.Staff ?? "-")</td>
-                       <td class="text-truncate" data-label="Latest Remark" style="max-width: 200px;" title="@lead.LatestRemark">@(lead.LatestRemark ?? "-")</td>
-                        <td data-label="Remark Assigned">@(lead.RemarkAssignedTo ?? "-")</td>
+                        <td data-label="Primary Staff">
+                            @(string.IsNullOrWhiteSpace(lead.Staff) ? "-" : lead.Staff)
+                        </td>
+                        <td data-label="Secondary Staff">  @(string.IsNullOrWhiteSpace(lead.SecondaryStaff) ? "-" : lead.SecondaryStaff) </td>
+                        <td class="text-truncate"
+                            data-label="Latest Remark"
+                            style="max-width: 200px;"
+                            title="@lead.LatestRemark">
+                            @(lead.LatestRemark ?? "-")
+                        </td>
+                       <td data-label="Remark Assigned">@(lead.RemarkAssignedTo ?? "-")</td>
                         <td class="" data-label="Remark Date">@(lead.RemarkDate?.ToString("dd MMM yy, hh:mm tt") ?? "-")</td>
 
-                        <td data-label="Tags" style="min-width:200px;">
-                            <select class="tag-selector" data-lead-id="@lead.Id" multiple placeholder="Add tags...">
-                                @if (!string.IsNullOrWhiteSpace(lead.Tags))
-                                {
-                                    foreach (var tag in lead.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                        <td data-label="Tags">
+                            @if (!string.IsNullOrWhiteSpace(lead.Tags))
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var tag in lead.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                                     {
-                                        <option value="@tag" selected>@tag</option>
+                                        <span class="badge rounded-pill bg-secondary-subtle text-dark border px-2 py-1">@tag</span>
                                     }
-                                }
-                            </select>
+                                </div>
+                            }
+                            else
+                            {
+                                <span>-</span>
+                            }
                         </td>
 
                         <td class="text-truncate" data-label="Add. Requirements" style="max-width: 180px;" title="@lead.AdditionalRequirements">@(lead.AdditionalRequirements ?? "-")</td>
-                        <td data-label="Project">@(lead.Project ?? "-")</td>
+                        <td data-label="Project">
+                            @if (!string.IsNullOrWhiteSpace(lead.Project))
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var proj in lead.Project.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                                    {
+                                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">@proj</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span>-</span>
+                            }
+                        </td>
+                    <td data-label="Properties">
+                            @{
+                                var propList = new List<string>();
+                                if (lead.PropertiesBooked != null && lead.PropertiesBooked.Any())
+                                {
+                                    propList.AddRange(lead.PropertiesBooked.Select(p =>
+                                        !string.IsNullOrWhiteSpace(p.Title) ? $"{p.UnitNumber} — {p.Title}" : p.UnitNumber));
+                                }
+                                else if (!string.IsNullOrWhiteSpace(lead.Properties))
+                                {
+                                    propList.AddRange(lead.Properties.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                                }
+                            }
+                            @if (propList.Any())
+                            {
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var pr in propList)
+                                    {
+                                        <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1">@pr</span>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <span>-</span>
+                            }
+                        </td>
                         <td data-label="BHK">@(lead.BHK ?? "-")</td>
                         <td data-label="Location">@(lead.Location ?? "-")</td>
                         <td class="fw-medium cell-range" data-label="Price / Budget">
@@ -331,46 +705,65 @@
                        <td data-label="Status"><span class="pill" style="--pill:@statusColor.GetValueOrDefault(lead.Status, "#64748b")">@lead.Status</span></td>
 
                         <td class="text-center">
-                            <div class="row-actions d-inline-flex gap-1">
+                            <div class="row-actions d-inline-flex gap-2">
                                 <!-- 👁️ View details -->
-                                <button class="btn btn-sm btn-link text-info p-1 btn-view-lead"
+                                <button class="btn btn-sm btn-link p-1 btn-view-lead"
                                         title="View full details"
                                         data-lead="@LeadJson(lead)"
-                                        data-bs-toggle="modal" data-bs-target="#viewLeadModal">
-                                    <i class="bi bi-eye"></i>
-                                </button>
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#viewLeadModal">
 
-                                <!-- 🎯 Matching properties -->
-                                <button class="btn btn-sm btn-link text-warning p-1 btn-match-lead"
-                                        title="Matching properties"
-                                        data-id="@lead.Id"
-                                        data-fullname="@lead.FullName"
-                                        data-bs-toggle="modal" data-bs-target="#matchLeadModal">
-                                    <i class="bi bi-bullseye"></i>
+                                    <img src="~/logos/eye.png"
+                                        alt="View"
+                                        class="action-icon" />
                                 </button>
+                                <!-- Matching Properties -->
+                                    <button class="btn btn-sm btn-link p-1 btn-match-lead"
+                                            title="Matching properties"
+                                            data-id="@lead.Id"
+                                            data-fullname="@lead.FullName"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#matchLeadModal">
 
-                                <!-- ✏️ Edit -->
-                                <button class="btn btn-sm btn-link text-primary p-1 btn-edit-lead"
-                                        title="Edit"
-                                        data-lead="@LeadJson(lead)"
-                                        data-bs-toggle="modal" data-bs-target="#editLeadModal">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
+                                        <img src="~/logos/matching.png"
+                                            alt="Matching"
+                                            class="action-icon" />
+                                    </button>
 
-                                <!-- 🗑️ Delete -->
-                                <button class="btn btn-sm btn-link text-danger p-1 btn-delete-lead"
-                                        title="Delete"
-                                        data-id="@lead.Id" data-fullname="@lead.FullName"
-                                        data-bs-toggle="modal" data-bs-target="#deleteLeadModal">
-                                    <i class="bi bi-trash"></i>
-                                </button>
+                                    <!-- Edit -->
+                                    <button class="btn btn-sm btn-link p-1 btn-edit-lead"
+                                            title="Edit"
+                                            data-lead="@LeadJson(lead)"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#editLeadModal">
+
+                                        <img src="~/logos/pencil.png"
+                                            alt="Edit"
+                                            class="action-icon" />
+                                    </button>
+
+                                    <!-- Delete -->
+                                    <button class="btn btn-sm btn-link p-1 btn-delete-lead"
+                                            title="Delete"
+                                            data-id="@lead.Id"
+                                            data-fullname="@lead.FullName"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#deleteLeadModal">
+
+                                        <img src="~/logos/delete.png"
+                                            alt="Delete"
+                                            class="action-icon" />
+                                    </button>
                             </div>
                         </td>
+                        @{
+                            rowNumber++;
+                        }
                     </tr>
                 }
                 @if (!Model.Leads.Any())
                 {
-                    <tr><td colspan="20" class="text-center py-5 ">
+                  <tr><td colspan="23" class="text-center py-5 ">
                         <i class="bi bi-inbox fs-2 d-block mb-2"></i>No leads found.
                     </td></tr>
                 }
@@ -387,7 +780,35 @@
             <span>(page @Model.Page of @totalPages)</span>
         }
     </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+
+            <form method="get"
+        asp-controller="Leads"
+        asp-action="Index"
+        class="d-flex align-items-center gap-2 me-2">
+
+        <input type="hidden" name="status" value="@Model.ActiveStatus" />
+        <input type="hidden" name="search" value="@Model.SearchTerm" />
+        <input type="hidden" name="sortBy" value="@Model.SortBy" />
+        <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
+        <input type="hidden" name="page" value="1" />
+
+        <span class="small text-muted text-nowrap">Show</span>
+
+        <select name="pageSize"
+                class="form-select form-select-sm records-select"
+                onchange="this.form.submit()">
+
+            <option value="10" selected="@(Model.PageSize == 10)">10</option>
+            <option value="25" selected="@(Model.PageSize == 25)">25</option>
+            <option value="50" selected="@(Model.PageSize == 50)">50</option>
+            <option value="100" selected="@(Model.PageSize == 100)">100</option>
+
+        </select>
+
+        <span class="small text-muted text-nowrap">entries</span>
+    </form>
+
         @if (totalPages > 1)
         {
             var startPage = Math.Max(1, Model.Page - 2);
@@ -453,33 +874,6 @@
 </div>
 </div>
 
-<!-- Import Modal -->
-<style>
-    #importLeadModal .modal-dialog { max-width: 24rem; }
-    #importLeadModal .modal-content { border-radius: 0; border: 0; }
-
-    .impm-head { background: #1e293b; color: #fff; padding: .6rem .9rem; display: flex; align-items: center; gap: .6rem; }
-    .impm-head h6 { font-size: .9rem; }
-    .impm-head .btn-close { margin-left: auto; padding: .35rem; filter: invert(1) grayscale(1) brightness(2); }
-    .impm-ico { width: 1.75rem; height: 1.75rem; display: grid; place-items: center; background: #AEF5BB; color: #14532d; font-size: .9rem; flex: none; }
-
-    .impm-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .4rem; }
-    .impm-top .btn { font-size: .72rem; padding: .15rem .55rem; line-height: 1.4; }
-
-    .impm-drop { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        text-align: center; gap: .1rem; padding: .8rem .75rem; border: 1.5px dashed rgba(128,128,128,.55); transition: .15s; }
-    .impm-drop:hover, .impm-drop.drag { border-color: #2FA35A; background: rgba(174,245,187,.18); }
-    .impm-drop.has-file { border-style: solid; border-color: #2FA35A; background: rgba(174,245,187,.18); }
-    .impm-drop input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-    .impm-drop .t { font-size: .82rem; font-weight: 600; }
-    .impm-drop .s { font-size: .72rem; opacity: .65; }
-    .impm-file { font-weight: 700; font-size: .78rem; word-break: break-all; }
-    .impm-file:empty { display: none; }
-
-    .impm-note { font-size: .72rem; margin-top: .45rem; opacity: .8; }
-    .impm-chip { display: inline-block; padding: 0 .35rem; font-size: .7rem; font-weight: 700;
-        background: rgba(128,128,128,.14); border: 1px solid rgba(128,128,128,.3); }
-</style>
 
 <div class="modal fade" id="importLeadModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -536,7 +930,7 @@
 <!-- VIEW LEAD DETAILS MODAL                                 -->
 <!-- ═══════════════════════════════════════════════════════ -->
 <div class="modal fade" id="viewLeadModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+       <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header border-bottom">
                 <div class="d-flex align-items-center gap-2">
@@ -718,6 +1112,16 @@
         new TomSelect('#add-Tags', tagCfg());
         const editTags = new TomSelect('#edit-Tags', tagCfg());
 
+        const multiCfg = {
+            plugins: ['remove_button'],
+            persist: false
+        };
+
+        const addProjectsTs = new TomSelect('#add-ProjectIds', multiCfg);
+        const editProjectsTs = new TomSelect('#edit-ProjectIds', multiCfg);
+        const addPropertiesTs = new TomSelect('#add-PropertyIds', multiCfg);
+        const editPropertiesTs = new TomSelect('#edit-PropertyIds', multiCfg);
+
         // ═══════════════════════════════════════════════════════
         // Selection / bulk
         // ═══════════════════════════════════════════════════════
@@ -778,7 +1182,29 @@
             if (!btn) return;
             const lead = JSON.parse(btn.dataset.lead);
 
+           editProjectsTs.clear(true);
+            if (lead.ProjectIds) {
+                editProjectsTs.setValue(String(lead.ProjectIds).split(',').map(s => s.trim()).filter(Boolean));
+            } else if (lead.Project) {
+                const names = String(lead.Project).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+                const matchedIds = Object.values(editProjectsTs.options)
+                    .filter(o => names.includes(String(o.text).trim().toLowerCase()))
+                    .map(o => String(o.value));
+                if (matchedIds.length) editProjectsTs.setValue(matchedIds);
+                else if (lead.ProjectId) editProjectsTs.setValue([String(lead.ProjectId)]);
+            } else if (lead.ProjectId) {
+                editProjectsTs.setValue([String(lead.ProjectId)]);
+            }
+
+            editPropertiesTs.clear(true);
+            if (Array.isArray(lead.PropertiesBooked) && lead.PropertiesBooked.length) {
+                editPropertiesTs.setValue(lead.PropertiesBooked.map(p => String(p.Id ?? p.id ?? p)));
+            } else if (lead.PropertyIds) {
+                editPropertiesTs.setValue(String(lead.PropertyIds).split(',').map(s => s.trim()).filter(Boolean));
+            }
+
             document.querySelectorAll('#editLeadModal [id^="edit-"]').forEach(el => {
+                if (el.id === 'edit-ProjectIds' || el.id === 'edit-PropertyIds') return;
                 const key = el.id.slice(5).toLowerCase();
                 const prop = Object.keys(lead).find(k => k.toLowerCase() === key);
                 let v = prop ? lead[prop] : '';
@@ -1065,24 +1491,28 @@
                     ? value                        // already HTML — use as-is
                     : esc(value);                  // plain text — escape
 
-            return `
-                <div class="d-flex justify-content-between py-2 border-bottom">
-                    <div class=" small">${esc(label)}</div>
-                    <div class="fw-medium text-end ms-3" style="max-width:60%;">${content}</div>
+           return `
+                <div class="view-field">
+                    <div>${esc(label)}</div>
+                    <div>${content}</div>
                 </div>`;
         };
 
-            const section = (title, icon, fields) => {
-                const html = fields.filter(Boolean).join('');
-                if (!html) return '';
-                return `
-                    <div class="mb-4">
-                        <h6 class="fw-bold mb-2 small text-uppercase" style="color:var(--aqua-deep);letter-spacing:.05em;">
-                            <i class="bi ${icon} me-1"></i>${esc(title)}
-                        </h6>
-                        <div>${html}</div>
-                    </div>`;
-            };
+           const section = (title, icon, fields) => {
+            const html = fields.filter(Boolean).join('');
+            if (!html) return '';
+
+            return `
+                <div class="view-section">
+                    <h6>
+                        <i class="bi ${icon} me-2"></i>
+                        ${esc(title)}
+                    </h6>
+                    <div class="view-fields">
+                        ${html}
+                    </div>
+                </div>`;
+        };
 
             const money = v => v != null ? '₹' + Number(v).toLocaleString('en-IN') : null;
             const dateFmt = d => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : null;
@@ -1104,6 +1534,7 @@
                     row('Status', lead.Status, { html: badge(lead.Status, '#4f46e5') }),
                     row('Priority', lead.Priority, { html: badge(lead.Priority, '#f59e0b') }),
                     row('Staff', lead.Staff),
+                    row('Secondary Staff', lead.SecondaryStaff),
                     row('Source', lead.Source),
                     row('Primary Source', lead.PrimarySource),
                     row('Channel Partner', lead.ChannelPartner),
@@ -1147,7 +1578,7 @@
         // ═══════════════════════════════════════════════════════
         // Matching properties — bullseye icon
         // ═══════════════════════════════════════════════════════
-        document.addEventListener('click', function (e) {
+       document.addEventListener('click', function (e) {
             const btn = e.target.closest('.btn-match-lead');
             if (!btn) return;
 
@@ -1160,26 +1591,40 @@
             content.innerHTML = `
                 <div class="text-center py-5">
                     <div class="spinner-border text-warning" role="status"></div>
-                    <div class=" mt-3 small">Finding matching properties…</div>
+                    <div class="mt-3 small">Finding matching properties…</div>
                 </div>`;
 
-            fetch(urls.matchesPanel + '?leadId=' + leadId, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 10000);
+
+            fetch(urls.matchesPanel + '?leadId=' + encodeURIComponent(leadId), {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal
             })
                 .then(res => {
+                    clearTimeout(timer);
                     if (!res.ok) throw new Error('HTTP ' + res.status);
                     return res.text();
                 })
-                .then(html => { content.innerHTML = html; })
+                .then(html => {
+                    content.innerHTML = html || '<div class="text-center py-4 text-muted">No matching properties found.</div>';
+                })
                 .catch(err => {
+                    clearTimeout(timer);
                     content.innerHTML = `
-                        <div class="alert alert-danger mb-0">
+                        <div class="alert alert-warning mb-0">
                             <i class="bi bi-exclamation-triangle me-1"></i>
-                            Could not load matches: ${esc(err.message)}
+                            ${err.name === 'AbortError' ? 'Request timed out.' : 'Could not load matches: ' + esc(err.message)}
                         </div>`;
                 });
         });
 
+        document.getElementById('matchLeadModal')?.addEventListener('hidden.bs.modal', function () {
+            document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('overflow');
+            document.body.style.removeProperty('padding-right');
+        });
         // ═══════════════════════════════════════════════════════
         // Clear modals on close
         // ═══════════════════════════════════════════════════════
@@ -1191,5 +1636,49 @@
                 if (content) content.innerHTML = '';
             });
         });
+    
+    document.addEventListener('DOMContentLoaded', function () {
+
+        const scrollArea = document.querySelector('.table-scroll-area');
+        const table = document.querySelector('.premium-table');
+
+        if (!scrollArea || !table) return;
+
+        function adjustTableHeight() {
+
+    const tbody = table.querySelector('tbody');
+    const thead = table.querySelector('thead');
+
+    if (!tbody || !thead) return;
+
+    const rows = Array.from(tbody.querySelectorAll('tr'))
+        .filter(row => row.cells.length > 1);
+
+    const headerHeight = thead.getBoundingClientRect().height;
+
+    // Maximum 10 rows visible
+    const visibleRows = Math.min(rows.length, 10);
+
+    if (visibleRows === 0) {
+        scrollArea.style.maxHeight = 'none';
+        return;
+    }
+
+    const rowsHeight = rows
+        .slice(0, visibleRows)
+        .reduce((total, row) => {
+            return total + row.getBoundingClientRect().height;
+        }, 0);
+
+    // Extra breathing space
+    scrollArea.style.maxHeight =
+        Math.ceil(headerHeight + rowsHeight + 8) + 'px';
+}
+
+        adjustTableHeight();
+
+        window.addEventListener('resize', adjustTableHeight);
+
+    });
     </script>
 }
