@@ -550,11 +550,20 @@ public class ProjectsController : Controller
         return Json(new { ok = true, isFeatured = project.IsFeatured });
     }
 
-    private static List<string> ParseAmenities(IEnumerable<string>? raw) =>
-        (raw ?? Enumerable.Empty<string>())
-            .SelectMany(s => s.Split(new[] { '\n', '\r', ',' },
+    private static List<string> ParseAmenities(IEnumerable<string?>? raw)
+    {
+        if (raw == null)
+            return new List<string>();
+
+        return raw
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .SelectMany(s => s!.Split(
+                new[] { '\n', '\r', ',' },
                 StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Where(s => !string.IsNullOrWhiteSpace(s))
             .Select(s => s.Length > 100 ? s[..100] : s)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
 }
