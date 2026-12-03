@@ -616,6 +616,77 @@
     window.addEventListener('resize', init);
 })();
 </script>
+<script>
+(function () {
+    'use strict';
+
+    // Universal crmToast — used by Leads page + login + logout
+    window.crmToast = function (msg, type = 'success', ms = 4000) {
+        let stack = document.getElementById('crmToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'crmToastStack';
+            stack.className = 'crm-toast-stack';
+            stack.setAttribute('aria-live', 'polite');
+            document.body.appendChild(stack);
+        }
+        const isErr = type === 'error';
+        const el = document.createElement('div');
+        el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+        el.setAttribute('role', isErr ? 'alert' : 'status');
+        el.style.setProperty('--t-ms', ms + 'ms');
+        el.innerHTML =
+            '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+            (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+            '<div class="crm-toast__body"></div>' +
+            '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+            '<span class="crm-toast__bar"></span>';
+        el.querySelector('.crm-toast__body').textContent = msg;
+
+        const close = () => {
+            if (el.classList.contains('is-leaving')) return;
+            el.classList.add('is-leaving');
+            el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+        };
+        el.querySelector('.crm-toast__close').addEventListener('click', close);
+        el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+        stack.appendChild(el);
+    };
+
+    // ── Logout interceptor ──
+    // Kisi bhi link/form ko pakdo jiska href/action me "Logout" ho
+    // 1.5s "Logging out…" toast dikhao, phir hi redirect/POST karo.
+    document.addEventListener('click', function (e) {
+        const a = e.target.closest('a[href*="Logout" i], a[href*="SignOut" i]');
+        if (!a || a.dataset.logoutConfirmed === '1') return;
+
+        // form submit / normal link — dono handle
+        e.preventDefault();
+        window.crmToast('Logging out…', 'success', 1800);
+
+        setTimeout(function () {
+            if (a.tagName === 'A' && a.href) {
+                window.location.href = a.href;
+            }
+        }, 1500);
+    }, true);
+
+    // Form-based logout (POST) ke liye
+    document.addEventListener('submit', function (e) {
+        const f = e.target;
+        if (!f || f.dataset.logoutConfirmed === '1') return;
+        const action = (f.getAttribute('action') || '').toLowerCase();
+        if (!action.includes('logout') && !action.includes('signout')) return;
+
+        e.preventDefault();
+        window.crmToast('Logging out…', 'success', 1800);
+        setTimeout(function () {
+            f.dataset.logoutConfirmed = '1';
+            f.submit();
+        }, 1500);
+    }, true);
+})();
+</script>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>

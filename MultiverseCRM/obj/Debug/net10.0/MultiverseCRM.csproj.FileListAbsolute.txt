@@ -164,7 +164,6 @@ E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\scopedcss\Views\Shared\_Layout
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\scopedcss\bundle\MultiverseCRM.styles.css
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\scopedcss\projectbundle\MultiverseCRM.bundle.scp.css
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\5k8zc524w4-{0}-61n19gt1b8-61n19gt1b8.gz
-E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\e8igxm55gu-{0}-xtxxf3hu2r-xtxxf3hu2r.gz
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\8kfmh0ewmm-{0}-bqjiyaj88i-bqjiyaj88i.gz
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\p2tbytti4g-{0}-c2jlpeoesf-c2jlpeoesf.gz
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\2lzjyab8au-{0}-erw9l3u2r3-erw9l3u2r3.gz
@@ -244,3 +243,4 @@ E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\Google.Apis.Sheets.v4.dll
 E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\System.Management.dll
 E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\runtimes\win\lib\net7.0\System.Management.dll
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\y5w1npq3dv-{0}-4t8thkfzsa-4t8thkfzsa.gz
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\e8igxm55gu-{0}-xtxxf3hu2r-xtxxf3hu2r.gz
