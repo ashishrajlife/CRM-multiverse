@@ -1231,10 +1231,11 @@
                 if (!result.success) {
                     throw new Error(result.message || 'Unable to delete selected leads.');
                 }
-
-                crmToast(result.message || 'Selected leads deleted successfully!', 'success');
-
-                setTimeout(() => window.location.reload(), 900);
+                sessionStorage.setItem('crmFlash', JSON.stringify({
+                    msg: result.message || 'Selected leads deleted successfully!',
+                    type: 'success'
+                }));
+                window.location.reload();
             }
             catch (error) {
                 console.error('Bulk delete error:', error);
@@ -1307,15 +1308,17 @@
                     throw new Error(result.message || 'Unable to delete lead.');
                 }
 
-                crmToast(result.message || 'Lead deleted successfully!', 'success');
+                sessionStorage.setItem('crmFlash', JSON.stringify({
+                    msg: result.message || 'Lead deleted successfully!',
+                    type: 'success'
+                }));
 
                 const modal = bootstrap.Modal.getInstance(
                     document.getElementById('deleteLeadModal')
                 );
 
                 modal?.hide();
-
-                setTimeout(() => window.location.reload(), 900);
+                window.location.reload();
             }
             catch (error) {
                 console.error('Delete lead error:', error);

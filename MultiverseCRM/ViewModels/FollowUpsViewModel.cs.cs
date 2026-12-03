@@ -32,6 +32,7 @@ public class FollowUpsViewModel
 
 public class FollowUpRow
 {
+    public int FollowUpId { get; set; }
     public int LeadId { get; set; }
     public string FullName { get; set; } = "";
     public string? Phone { get; set; }

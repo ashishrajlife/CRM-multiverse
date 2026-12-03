@@ -225,6 +225,58 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("Deals");
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.FollowUp", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedTo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("LeadId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FollowUps_Lead_Pending")
+                        .HasFilter("[Status] = 'Pending'");
+
+                    b.HasIndex("Status", "DueDate");
+
+                    b.ToTable("FollowUps");
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.Lead", b =>
                 {
                     b.Property<int>("Id")
@@ -990,6 +1042,17 @@ namespace MultiverseCRM.Migrations
                     b.Navigation("Property");
 
                     b.Navigation("PropertyEntity");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.FollowUp", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Lead", "Lead")
+                        .WithMany()
+                        .HasForeignKey("LeadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lead");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Lead", b =>

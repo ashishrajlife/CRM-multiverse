@@ -20,7 +20,7 @@ public class AppDbContext : DbContext
     public DbSet<ProjectDocument> ProjectDocuments { get; set; } = null!;
     public DbSet<Property> Properties { get; set; } = null!;
     public DbSet<PropertyImage> PropertyImages { get; set; } = null!;
-
+    public DbSet<FollowUp> FollowUps => Set<FollowUp>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -147,7 +147,22 @@ public class AppDbContext : DbContext
             b.HasIndex(l => l.ProjectId).HasFilter("[ProjectId] IS NOT NULL");
             b.HasMany(l => l.PropertiesBooked)
                 .WithMany();
-        });    
+        });  
+        modelBuilder.Entity<FollowUp>(e =>
+        {
+            e.HasOne(f => f.Lead)
+            .WithMany()
+            .HasForeignKey(f => f.LeadId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+            // only one Pending follow-up per lead
+            e.HasIndex(f => f.LeadId)
+            .IsUnique()
+            .HasFilter("[Status] = 'Pending'")
+            .HasDatabaseName("UX_FollowUps_Lead_Pending");
+
+            e.HasIndex(f => new { f.Status, f.DueDate });
+        });  
 
     }
 }

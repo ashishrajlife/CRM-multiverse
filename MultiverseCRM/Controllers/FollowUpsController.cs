@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
 
@@ -13,15 +14,18 @@ public class FollowUpsController : Controller
     private readonly AppDbContext _context;
     private readonly IActivityLogger _activity;
     private readonly INotificationService _notifications;
+    private readonly IFollowUpImportExportService _followUpImportExport;
 
     public FollowUpsController(
         AppDbContext context,
         IActivityLogger activity,
-        INotificationService notifications)
+        INotificationService notifications,
+        IFollowUpImportExportService followUpImportExport)
     {
         _context = context;
         _activity = activity;
         _notifications = notifications;
+        _followUpImportExport = followUpImportExport;
     }
 
     private string CurrentUserDisplay =>
@@ -42,14 +46,19 @@ public class FollowUpsController : Controller
 
     private const int OverdueAfterDays = 2;
 
+    // true  => marking a follow-up done also sets the lead's Status to "Closed Lead" (old behaviour)
+    // false => the lead's Status is left alone; only the follow-up is closed
+    private const bool CloseLeadStatusOnDone = false;
+
     // Strongly-typed row used during filtering/sorting — no dynamic boxing.
     private sealed class LeadRow
     {
-        public int Id { get; init; }
+        public int FollowUpId { get; init; }
+        public int Id { get; init; }                // Lead id
         public string? FullName { get; init; }
         public string? Phone { get; init; }
         public string? Email { get; init; }
-        public string? Status { get; init; }
+        public string? Status { get; init; }        // Lead status (shown in the Status column)
         public string? Priority { get; init; }
         public string? Staff { get; init; }
         public string? Project { get; init; }
@@ -81,39 +90,48 @@ public class FollowUpsController : Controller
 
         var today = TodayIst();
 
-        var raw = await _context.Leads
-            .Where(l => l.RemarkDate != null
-                    || l.Status == "Follow-up"
-                    || l.Status == "Closed Lead")
+        var raw = await _context.FollowUps
             .AsNoTracking()
-            .Select(l => new
+            .Select(f => new
             {
-                l.Id, l.FullName, l.Phone, l.Email, l.Status, l.Priority,
-                l.Staff, l.Project, l.City, l.LatestRemark, l.RemarkDate
+                FollowUpId = f.Id,
+                f.LeadId,
+                f.Lead.FullName,
+                f.Lead.Phone,
+                f.Lead.Email,
+                LeadStatus = f.Lead.Status,
+                f.Lead.Priority,
+                Staff = f.AssignedTo ?? f.Lead.Staff,
+                f.Lead.Project,
+                f.Lead.City,
+                f.Remark,
+                f.DueDate,
+                FuStatus = f.Status
             })
             .ToListAsync(ct);
 
         var enriched = new List<LeadRow>(raw.Count);
         foreach (var l in raw)
         {
-            bool isClosed = string.Equals(l.Status, "Closed Lead", StringComparison.OrdinalIgnoreCase);
-            var rd = l.RemarkDate?.Date ?? today;
+            bool isClosed = l.FuStatus == FollowUpStatus.Done;
+            var rd = l.DueDate.Date;
             var actualDiff = (rd - today).Days;
             var displayDiff = actualDiff <= -OverdueAfterDays ? actualDiff : Math.Max(actualDiff, 0);
 
             enriched.Add(new LeadRow
             {
-                Id = l.Id,
+                FollowUpId = l.FollowUpId,
+                Id = l.LeadId,
                 FullName = l.FullName,
                 Phone = l.Phone,
                 Email = l.Email,
-                Status = l.Status,
+                Status = l.LeadStatus,
                 Priority = l.Priority,
                 Staff = l.Staff,
                 Project = l.Project,
                 City = l.City,
-                LatestRemark = l.LatestRemark,
-                RemarkDate = l.RemarkDate,
+                LatestRemark = l.Remark,
+                RemarkDate = l.DueDate,
                 ActualDiff = actualDiff,
                 DisplayDiff = displayDiff,
                 IsClosed = isClosed
@@ -125,12 +143,14 @@ public class FollowUpsController : Controller
         var todayRows    = enriched.Where(l => !l.IsClosed && l.DisplayDiff == 0).ToList();
         var upcomingRows = enriched.Where(l => !l.IsClosed && l.DisplayDiff > 0).ToList();
 
-        var staffOptions = enriched
-            .Where(l => !string.IsNullOrWhiteSpace(l.Staff))
-            .Select(l => l.Staff!)
+      // Load Assigned Staff directly from Users table
+        var staffOptions = await _context.Users
+            .AsNoTracking()
+            .Where(u => !string.IsNullOrWhiteSpace(u.FullName))
+            .Select(u => u.FullName)
             .Distinct()
-            .OrderBy(s => s)
-            .ToList();
+            .OrderBy(name => name)
+            .ToListAsync(ct);
 
         IEnumerable<LeadRow> sourceRows = tab switch
         {
@@ -190,6 +210,7 @@ public class FollowUpsController : Controller
 
             return new FollowUpRow
             {
+                FollowUpId = l.FollowUpId,
                 LeadId = l.Id,
                 FullName = l.FullName ?? "—",
                 Phone = l.Phone,
@@ -229,30 +250,42 @@ public class FollowUpsController : Controller
         return View(vm);
     }
 
-    // ─── Mark Done ─────────────────────────────────────────
+    // ─── Mark Done  (id = FollowUp id) ─────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MarkDone(int id, CancellationToken ct)
     {
         try
         {
-            var lead = await _context.Leads.FindAsync(new object[] { id }, ct);
-            if (lead == null)
-                return Json(new { ok = false, error = "Lead not found" });
+            var fu = await _context.FollowUps
+                .Include(f => f.Lead)
+                .FirstOrDefaultAsync(f => f.Id == id, ct);
+            if (fu == null)
+                return Json(new { ok = false, error = "Follow-up not found" });
 
             var today = TodayIst();
-            lead.RemarkDate = null;
-            lead.Status = "Closed Lead";
-            lead.LatestRemark = $"Follow-up completed on {today:dd MMM yyyy}";
-            lead.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync(ct);
 
-            await _activity.LogAsync(
-                entity: "Lead", action: "FollowUpCompleted",
-                title: lead.FullName,
-                detail: $"Follow-up closed on {today:dd MMM yyyy}",
-                url: Url.Action("Index", "FollowUps"),
-                entityId: lead.Id);
+            if (fu.Status != FollowUpStatus.Done)
+            {
+                fu.Status = FollowUpStatus.Done;
+                fu.CompletedAt = DateTime.UtcNow;
+                fu.UpdatedAt = DateTime.UtcNow;
+
+                var lead = fu.Lead;
+                lead.RemarkDate = null;
+                lead.LatestRemark = $"Follow-up completed on {today:dd MMM yyyy}";
+                lead.UpdatedAt = DateTime.UtcNow;
+                if (CloseLeadStatusOnDone) lead.Status = "Closed Lead";
+
+                await _context.SaveChangesAsync(ct);
+
+                await _activity.LogAsync(
+                    entity: "Lead", action: "FollowUpCompleted",
+                    title: lead.FullName,
+                    detail: $"Follow-up closed on {today:dd MMM yyyy}",
+                    url: Url.Action("Index", "FollowUps"),
+                    entityId: lead.Id);
+            }
 
             return Json(new { ok = true, closed = true });
         }
@@ -262,25 +295,37 @@ public class FollowUpsController : Controller
         }
     }
 
-    // ─── Reschedule ────────────────────────────────────────
+    // ─── Reschedule  (id = FollowUp id) ────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reschedule(int id, DateTime? newDate, CancellationToken ct)
     {
         try
         {
-            var lead = await _context.Leads.FindAsync(new object[] { id }, ct);
-            if (lead == null)
-                return Json(new { ok = false, error = "Lead not found" });
+            var fu = await _context.FollowUps
+                .Include(f => f.Lead)
+                .FirstOrDefaultAsync(f => f.Id == id, ct);
+            if (fu == null)
+                return Json(new { ok = false, error = "Follow-up not found" });
+
+            if (fu.Status == FollowUpStatus.Done)
+                return Json(new { ok = false, error = "Closed follow-ups cannot be rescheduled." });
 
             var today = TodayIst();
             var target = (newDate ?? today).Date;
             if (target < today) target = today;
 
+            var remark = $"Follow-up rescheduled to {target:dd MMM yyyy}";
+
+            fu.DueDate = target;
+            fu.UpdatedAt = DateTime.UtcNow;
+
+            var lead = fu.Lead;
             lead.RemarkDate = target;
             lead.Status = "Follow-up";
-            lead.LatestRemark = $"Follow-up rescheduled to {target:dd MMM yyyy}";
+            lead.LatestRemark = remark;
             lead.UpdatedAt = DateTime.UtcNow;
+
             await _context.SaveChangesAsync(ct);
 
             await _activity.LogAsync(
@@ -298,7 +343,7 @@ public class FollowUpsController : Controller
         }
     }
 
-    // ─── Bulk ──────────────────────────────────────────────
+    // ─── Bulk  (ids = FollowUp ids) ────────────────────────
     public record BulkRequest(List<int> Ids, string Action, DateTime? NewDate);
 
     [HttpPost]
@@ -315,39 +360,55 @@ public class FollowUpsController : Controller
             if (req.Ids.Count == 0)
                 return Json(new { ok = false, error = "No leads selected" });
 
-            var leads = await _context.Leads
-                .Where(l => req.Ids.Contains(l.Id))
+            var followUps = await _context.FollowUps
+                .Include(f => f.Lead)
+                .Where(f => req.Ids.Contains(f.Id))
                 .ToListAsync(ct);
 
-            if (leads.Count == 0)
+            if (followUps.Count == 0)
                 return Json(new { ok = false, error = "Leads not found" });
 
             var today = TodayIst();
-            int affectedCount = leads.Count;
+            int affectedCount = followUps.Count;
 
             if (req.Action == "done")
             {
-                var toClose = leads
-                    .Where(l => !string.Equals(l.Status, "Closed Lead", StringComparison.OrdinalIgnoreCase))
+                var toClose = followUps
+                    .Where(f => f.Status != FollowUpStatus.Done)
                     .ToList();
 
                 affectedCount = toClose.Count;
 
-                foreach (var l in toClose)
+                foreach (var f in toClose)
                 {
+                    f.Status = FollowUpStatus.Done;
+                    f.CompletedAt = DateTime.UtcNow;
+                    f.UpdatedAt = DateTime.UtcNow;
+
+                    var l = f.Lead;
                     l.RemarkDate = null;
-                    l.Status = "Closed Lead";
                     l.LatestRemark = $"Bulk follow-up completed on {today:dd MMM yyyy}";
                     l.UpdatedAt = DateTime.UtcNow;
+                    if (CloseLeadStatusOnDone) l.Status = "Closed Lead";
                 }
             }
             else if (req.Action == "reschedule")
             {
-                affectedCount = leads.Count;
                 var target = (req.NewDate ?? today).Date;
                 if (target < today) target = today;
-                foreach (var l in leads)
+
+                var toMove = followUps
+                    .Where(f => f.Status != FollowUpStatus.Done)
+                    .ToList();
+
+                affectedCount = toMove.Count;
+
+                foreach (var f in toMove)
                 {
+                    f.DueDate = target;
+                    f.UpdatedAt = DateTime.UtcNow;
+
+                    var l = f.Lead;
                     l.RemarkDate = target;
                     l.Status = "Follow-up";
                     l.LatestRemark = $"Follow-up rescheduled to {target:dd MMM yyyy}";
@@ -364,8 +425,8 @@ public class FollowUpsController : Controller
             await _activity.LogAsync(
                 entity: "Lead",
                 action: req.Action == "done" ? "FollowUpCompleted" : "FollowUpRescheduled",
-                title: $"{leads.Count} follow-up(s) updated",
-                detail: $"Bulk · {leads.Count} leads",
+                title: $"{affectedCount} follow-up(s) updated",
+                detail: $"Bulk · {affectedCount} leads",
                 url: Url.Action("Index", "FollowUps"));
 
             return Json(new { ok = true, count = affectedCount });
@@ -375,4 +436,298 @@ public class FollowUpsController : Controller
             return Json(new { ok = false, error = ex.Message });
         }
     }
+
+    // ─── View details (JSON for modal) — id = LEAD id ──────
+    [HttpGet]
+    public async Task<IActionResult> Details(int id, CancellationToken ct)
+    {
+        var l = await _context.Leads
+            .AsNoTracking()
+            .Where(x => x.Id == id)
+            .Select(x => new
+            {
+                x.Id,
+                x.FullName,
+                x.Phone,
+                x.AltPhone,
+                x.Email,
+                x.City,
+                x.Location,
+                x.BirthDate,
+                x.Status,
+                x.Priority,
+                x.Staff,
+                x.SecondaryStaff,
+                x.Source,
+                x.PrimarySource,
+                x.ChannelPartner,
+                x.CustomerType,
+                x.CustomerCategory,
+                x.LookingFor,
+                x.Project,
+                x.BHK,
+                x.Furnished,
+                x.MinPrice,
+                x.MaxPrice,
+                x.Price,
+                x.MinArea,
+                x.MaxArea,
+                x.AreaSqft,
+                x.AreaUnit,
+                x.LatestRemark,
+                x.RemarkAssignedTo,
+                x.RemarkDate,
+                x.AdditionalRequirements,
+                x.Tags,
+                x.CreatedAt,
+                x.UpdatedAt,
+                x.AssignedAt
+            })
+            .FirstOrDefaultAsync(ct);
+
+        if (l == null) return Json(new { ok = false, error = "Lead not found" });
+        return Json(new { ok = true, lead = l });
+    }
+
+    // ─── Delete (id = FollowUp id; closed follow-ups only) ─
+    // Removes ONLY the follow-up row. The lead is never touched.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        try
+        {
+            var fu = await _context.FollowUps
+                .Include(f => f.Lead)
+                .FirstOrDefaultAsync(f => f.Id == id, ct);
+            if (fu == null)
+                return Json(new { ok = false, error = "Follow-up not found" });
+
+            if (fu.Status != FollowUpStatus.Done)
+                return Json(new { ok = false, error = "Only closed follow-ups can be deleted here." });
+
+            var name = fu.Lead.FullName;
+            var leadId = fu.LeadId;
+
+            _context.FollowUps.Remove(fu);
+            await _context.SaveChangesAsync(ct);
+
+            await _activity.LogAsync(
+                entity: "Lead", action: "FollowUpDeleted",
+                title: name,
+                detail: "Closed follow-up deleted",
+                url: Url.Action("Index", "FollowUps"),
+                entityId: leadId);
+
+            return Json(new { ok = true });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
+    }
+
+    //---- Bulk Delete---------------
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> BulkDelete([FromForm] List<int> ids, CancellationToken ct)
+    {
+        try
+        {
+            if (ids == null || ids.Count == 0)
+                return Json(new { ok = false, error = "No follow-ups selected" });
+
+            var rows = await _context.FollowUps
+                .Where(f => ids.Contains(f.Id) && f.Status == FollowUpStatus.Done)
+                .ToListAsync(ct);
+
+            if (rows.Count == 0)
+                return Json(new { ok = false, error = "Only closed follow-ups can be deleted here." });
+
+            _context.FollowUps.RemoveRange(rows);   // leads untouched
+            await _context.SaveChangesAsync(ct);
+
+            await _activity.LogAsync(
+                entity: "Lead", action: "FollowUpDeleted",
+                title: $"{rows.Count} follow-up(s) deleted",
+                detail: $"Bulk · {rows.Count} closed follow-ups",
+                url: Url.Action("Index", "FollowUps"));
+
+            return Json(new { ok = true, count = rows.Count });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
+    }
+
+    // Export -- import ---------------
+    
+[HttpGet]
+public async Task<IActionResult> Export(
+    string? tab = "all", string? search = null, string? staff = null,
+    CancellationToken ct = default)
+{
+    var query = _context.FollowUps
+        .AsNoTracking()
+        .Include(f => f.Lead)
+        .AsQueryable();
+
+    if (string.Equals(tab, "closed", StringComparison.OrdinalIgnoreCase))
+        query = query.Where(f => f.Status == FollowUpStatus.Done);
+    else if (!string.IsNullOrWhiteSpace(tab) && tab != "all")
+        query = query.Where(f => f.Status != FollowUpStatus.Done);
+
+    if (!string.IsNullOrWhiteSpace(search))
+    {
+        var term = search.Trim();
+        query = query.Where(f =>
+            f.Lead.FullName.Contains(term) ||
+            f.Lead.Phone.Contains(term) ||
+            (f.Lead.Email != null && f.Lead.Email.Contains(term)));
+    }
+
+    if (!string.IsNullOrWhiteSpace(staff))
+        query = query.Where(f => (f.AssignedTo ?? f.Lead.Staff) == staff);
+
+    var rows = await query.OrderBy(f => f.DueDate).ToListAsync(ct);
+    var bytes = _followUpImportExport.Export(rows);
+
+    return File(bytes,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        $"followups_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx");
+    }
+
+    [HttpGet]
+    public IActionResult DownloadSample()
+    {
+        var bytes = _followUpImportExport.Export(Array.Empty<FollowUp>());
+        return File(bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "followups_import_sample.xlsx");
+    }
+
+    [HttpPost]
+    [RequestSizeLimit(20_000_000)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Import(IFormFile file, CancellationToken ct)
+    {
+        if (file == null || file.Length == 0)
+            return BadRequest(new { ok = false, message = "Please choose an .xlsx or .csv file." });
+
+        var extension = Path.GetExtension(file.FileName);
+        if (!extension.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".csv", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { ok = false, message = "Only .xlsx and .csv files are supported." });
+
+        await using var stream = file.OpenReadStream();
+        var parsed = await _followUpImportExport.ParseAsync(stream, file.FileName, ct);
+
+        if (parsed.FileErrors.Count > 0)
+            return BadRequest(new { ok = false, message = string.Join(" | ", parsed.FileErrors) });
+
+        var phones = parsed.Rows.Where(r => r.IsValid).Select(r => r.Phone).Distinct().ToList();
+        var leads = await _context.Leads
+            .Where(l => phones.Contains(l.Phone))
+            .ToListAsync(ct);
+
+        var leadsByPhone = leads
+            .GroupBy(l => new string(l.Phone.Where(char.IsDigit).ToArray()))
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var vm = new
+        {
+            totalRows = parsed.Rows.Count,
+            insertedCount = 0,
+            skippedCount = 0,
+            errorCount = 0,
+            rows = new List<object>()
+        };
+
+        var rowResults = new List<object>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var inserted = 0;
+        var skipped = 0;
+        var errors = 0;
+        var today = TodayIst();
+
+        foreach (var row in parsed.Rows)
+        {
+            if (!row.IsValid)
+            {
+                errors++;
+                rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Error", message = string.Join("; ", row.Errors) });
+                continue;
+            }
+
+            if (!leadsByPhone.TryGetValue(row.Phone, out var lead))
+            {
+                skipped++;
+                rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Skipped", message = "No existing lead found for this phone." });
+                continue;
+            }
+
+            var dueDate = (row.DueDate ?? today.AddDays(2)).Date;
+            var duplicateKey = $"{lead.Id}|{dueDate:yyyyMMdd}|{row.Remark}|{row.AssignedTo}";
+            if (!seen.Add(duplicateKey))
+            {
+                skipped++;
+                rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Skipped", message = "Duplicate follow-up row in this file." });
+                continue;
+            }
+
+            var followUp = new FollowUp
+            {
+                LeadId = lead.Id,
+                DueDate = dueDate,
+                Remark = row.Remark,
+                AssignedTo = row.AssignedTo ?? lead.RemarkAssignedTo ?? lead.Staff,
+                Status = row.Status.Equals(FollowUpStatus.Done, StringComparison.OrdinalIgnoreCase)
+                    ? FollowUpStatus.Done : FollowUpStatus.Pending,
+                CompletedAt = row.Status.Equals(FollowUpStatus.Done, StringComparison.OrdinalIgnoreCase)
+                    ? DateTime.UtcNow : null,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = CurrentUserDisplay
+            };
+
+            _context.FollowUps.Add(followUp);
+
+            if (followUp.Status == FollowUpStatus.Pending &&
+                (!lead.RemarkDate.HasValue || dueDate <= lead.RemarkDate.Value.Date))
+            {
+                lead.RemarkDate = dueDate;
+                lead.LatestRemark = row.Remark ?? lead.LatestRemark;
+                lead.RemarkAssignedTo = followUp.AssignedTo;
+                lead.UpdatedAt = DateTime.UtcNow;
+            }
+
+            inserted++;
+            rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Imported", message = "Follow-up imported." });
+        }
+
+        await _context.SaveChangesAsync(ct);
+
+        if (inserted > 0)
+        {
+            await _activity.LogAsync(
+                entity: "Lead", action: "FollowUpsImported",
+                title: $"{inserted} follow-up(s) imported",
+                detail: $"{skipped} skipped · {errors} errors",
+                url: Url.Action("Index", "FollowUps"));
+        }
+
+        return Json(new
+        {
+            ok = true,
+            totalRows = parsed.Rows.Count,
+            insertedCount = inserted,
+            skippedCount = skipped,
+            errorCount = errors,
+            rows = rowResults
+        });
+    }
+
+
+
 }

@@ -30,6 +30,7 @@ builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.Configure<PropertyMatchWeights>(
 builder.Configuration.GetSection("PropertyMatchWeights"));
 builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
+builder.Services.AddScoped<IFollowUpImportExportService,FollowUpImportExportService>();
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())

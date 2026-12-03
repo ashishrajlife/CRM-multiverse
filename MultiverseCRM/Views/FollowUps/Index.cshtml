@@ -59,9 +59,7 @@
     .records-select { width: 75px; min-width: 75px; height: 32px; border: 1px solid #dce2ea; font-size: 13px; font-weight: 600; color: #334155; background-color: #fff; cursor: pointer; box-shadow: none; }
     .records-select:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.1); outline: none; }
 
-    /* ── Table columns ─────────────────────────────────────*/
-    
-    .premium-table { border-collapse: separate; border-spacing: 0;}
+    .premium-table { border-collapse: separate; border-spacing: 0; }
 
     .premium-table th.checkbox-column, .premium-table td.checkbox-column {
         position: sticky; left: 0;
@@ -119,18 +117,54 @@
     .input-group:has(input[name="search"]):focus-within .form-control { border-color: #0D99FF; }
     .input-group:has(input[name="search"]):focus-within .form-control { box-shadow: none; }
     .input-group:has(input[name="search"]):focus-within .input-group-text i { color: #0D99FF; }
-    /* Active KPI card highlight — shows which tab you're currently viewing */
-.kpi-card.kpi-active {
-    border: 2px solid #0f172a !important;
-    box-shadow: 0 8px 24px rgba(15, 23, 42, .22),
-                0 2px 6px rgba(15, 23, 42, .14) !important;
-    transform: translateY(-1px);
-    transition: all .18s ease;
-}
-.kpi-card.kpi-active .kpi-icon {
-    filter: brightness(1.05);
-}
+
+    .kpi-card.kpi-active {
+        border: 2px solid #0f172a !important;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, .22), 0 2px 6px rgba(15, 23, 42, .14) !important;
+        transform: translateY(-1px);
+        transition: all .18s ease;
+    }
+    .kpi-card.kpi-active .kpi-icon { filter: brightness(1.05); }
+
+    /* ── View modal + icon buttons ─────────────────────── */
+    .fu-view-modal .modal-content { border: 0; box-shadow: 0 30px 80px -20px rgba(15,23,42,.30); }
+    .fu-view-modal .modal-header { padding: 16px 22px; background: #f8fafc; border-bottom: 1px solid #edf0f5; }
+    .fu-view-modal .modal-icon-aqua { width: 42px; height: 42px; display: grid; place-items: center; background: #eaf2ff; color: #2563eb; font-size: 18px; border-radius: 10px; }
+    .fu-view-modal .modal-body { padding: 22px; background: #fff; }
+    .fu-view-modal .view-section { background: #fff; border: 1px solid #e9edf3; border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+    .fu-view-modal .view-section h6 { color: #2563eb !important; font-size: 12px !important; font-weight: 700; letter-spacing: .5px; margin-bottom: 12px !important; text-transform: uppercase; }
+    .fu-view-modal .view-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+    .fu-view-modal .view-field { display: flex; flex-direction: column; gap: 4px; padding: 9px 0; border-bottom: 1px solid #f1f3f6; min-width: 0; }
+    .fu-view-modal .view-field:last-child { border-bottom: none; }
+    .fu-view-modal .view-field > div:first-child { color: #8490a2; font-size: 11px; font-weight: 500; }
+    .fu-view-modal .view-field > div:last-child { color: #263449; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+    .fu-view-modal .modal-footer { padding: 12px 22px; background: #fff; border-top: 1px solid #edf0f5; border-radius: 0 0 14px 14px; }
+    @@media (max-width: 768px) { .fu-view-modal .view-fields { grid-template-columns: 1fr; } .fu-view-modal .modal-body { padding: 14px; } }
+
+    .fu-action-icon {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; padding: 3px !important;
+        border: 0; background: transparent; border-radius: 6px;
+        transition: background .15s ease, transform .15s ease;
+    }
+    .fu-action-icon img { width: 18px; height: 18px; object-fit: contain; display: block; }
+    .fu-action-icon:hover { background: rgba(47,91,234,.10); transform: translateY(-1px); }
 </style>
+
+<div class="d-flex gap-2 flex-wrap mb-3">
+    <button type="button" class="btn btn-outline-secondary btn-sm px-3"
+        data-bs-toggle="modal" data-bs-target="#importFollowUpsModal">
+    <i class="bi bi-upload me-1"></i> Import
+</button>
+
+<a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3"
+   href="@Url.Action("Export", "FollowUps", new {
+       tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter
+   })">
+    <i class="bi bi-download me-1"></i> Export
+</a>
+
+</div>
 
 <!-- ═══ STAT CARDS ═══ -->
 <div class="row g-2 g-lg-3 mb-4">
@@ -147,7 +181,6 @@
             </div>
         </a>
     </div>
-
     <div class="col-6 col-xl-3">
         <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "today" ? "kpi-active" : "")" style="--c:#f59e0b">
@@ -161,7 +194,6 @@
             </div>
         </a>
     </div>
-
     <div class="col-6 col-xl-3">
         <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "overdue" ? "kpi-active" : "")" style="--c:#ef4444">
@@ -175,7 +207,6 @@
             </div>
         </a>
     </div>
-
     <div class="col-6 col-xl-3">
         <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "upcoming" ? "kpi-active" : "")" style="--c:#14b8a6">
@@ -189,7 +220,6 @@
             </div>
         </a>
     </div>
-
     <div class="col-6 col-xl-3">
         <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "closed" ? "kpi-active" : "")" style="--c:#64748b">
@@ -259,6 +289,12 @@
             <i class="bi bi-calendar-plus me-1"></i>Reschedule
         </button>
     </div>
+    @if (Model.ActiveTab == "closed")
+    {
+        <button type="button" class="btn btn-sm btn-outline-danger" id="bulkDelete">
+            <i class="bi bi-trash me-1"></i>Delete
+        </button>
+    }
 </div>
 
 <!-- ═══ TABLE ═══ -->
@@ -281,10 +317,10 @@
                     var mobileBadgeClass = mobileDays < 0 ? "fu-badge-danger" : mobileDays == 0 ? "fu-badge-warning" : "fu-badge-info";
                     var mobileBadgeText = mobileDays < 0 ? $"{Math.Abs(mobileDays)}d overdue" : mobileDays == 0 ? "Today" : $"in {mobileDays}d";
 
-                    <div class="fu-mobile-card" data-id="@row.LeadId">
+                    <div class="fu-mobile-card" data-id="@row.FollowUpId">
                         <div class="fu-mobile-card-head">
                             <div class="d-flex align-items-center gap-2 min-w-0">
-                                <input type="checkbox" class="form-check-input row-check" value="@row.LeadId" aria-label="Select @row.FullName" />
+                                <input type="checkbox" class="form-check-input row-check" value="@row.FollowUpId" aria-label="Select @row.FullName" />
                                 <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span>
                                 <div class="min-w-0">
                                     <div class="fw-semibold text-truncate">@row.FullName</div>
@@ -300,7 +336,7 @@
                                 <small>@row.RemarkDate.DayOfWeek</small>
                             </div>
                             <div class="fu-mobile-info">
-                                <span>Days</span>
+                                <span>Due</span>
                                 <strong><span class="fu-badge @mobileBadgeClass">@mobileBadgeText</span></strong>
                             </div>
                             <div class="fu-mobile-info">
@@ -330,15 +366,24 @@
                             <div class="small mt-1 text-break">@(row.LatestRemark ?? "—")</div>
                         </div>
                         <div class="fu-mobile-actions">
+                            <button type="button" class="btn btn-sm btn-outline-secondary btn-view-fu" data-id="@row.LeadId">
+                                <img src="~/logos/eye.png" alt="View" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> View
+                            </button>
                             @if (!row.IsClosed)
                             {
-                                <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.LeadId">
-                                    <i class="bi bi-check-lg me-1"></i>Mark done
+                                <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
+                                    <img src="~/logos/close.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Mark done
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
+                                    <img src="~/logos/reschedule.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Reschedule
                                 </button>
                             }
-                            <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.LeadId">
-                                <i class="bi bi-calendar-plus me-1"></i>Reschedule
-                            </button>
+                            @if (row.IsClosed)
+                            {
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-fu" data-id="@row.FollowUpId">
+                                    <img src="~/logos/delete.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Delete
+                                </button>
+                            }
                         </div>
                     </div>
                 }
@@ -356,7 +401,7 @@
                                 <th class="text-center">Status</th>
                                 <th>Staff</th>
                                 <th>Follow-up date</th>
-                                <th class="text-center">Days</th>
+                                <th class="text-center">Due</th>
                                 <th>Remark</th>
                                 <th class="text-center" style="min-width: 120px;">Actions</th>
                             </tr>
@@ -369,9 +414,9 @@
                                 var badgeClass = days < 0 ? "fu-badge-danger" : days == 0 ? "fu-badge-warning" : "fu-badge-info";
                                 var badgeText = days < 0 ? $"{Math.Abs(days)}d overdue" : days == 0 ? "Today" : $"in {days}d";
 
-                                <tr data-id="@row.LeadId">
+                                <tr data-id="@row.FollowUpId">
                                     <td class="checkbox-column">
-                                        <input type="checkbox" class="form-check-input row-check" value="@row.LeadId" />
+                                        <input type="checkbox" class="form-check-input row-check" value="@row.FollowUpId" />
                                     </td>
                                     <td class="sno-column">@(rowNumber++).</td>
                                     <td class="name-column">
@@ -430,15 +475,34 @@
                                     </td>
                                     <td class="fu-col-actions">
                                         <div class="d-flex gap-1 justify-content-center">
+                                            <!-- View -->
+                                            <button type="button" class="fu-action-icon btn-view-fu" data-id="@row.LeadId" title="View details">
+                                                <img src="~/logos/eye.png" alt="View" />
+                                            </button>
+
+                                            <!-- Mark done -->
                                             @if (!row.IsClosed)
                                             {
-                                                <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.LeadId" title="Mark done">
-                                                    <i class="bi bi-check-lg"></i>
+                                                <button type="button" class="fu-action-icon action-btn" data-action="done" data-id="@row.FollowUpId" title="Mark done">
+                                                    <img src="~/logos/close.png" alt="Mark done" />
                                                 </button>
                                             }
-                                            <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.LeadId" title="Reschedule">
-                                                <i class="bi bi-calendar-plus"></i>
-                                            </button>
+
+                                            <!-- Reschedule -->
+                                            @if (!row.IsClosed)
+                                            {
+                                                <button type="button" class="fu-action-icon action-btn" data-action="reschedule" data-id="@row.FollowUpId" title="Reschedule">
+                                                    <img src="~/logos/reschedule.png" alt="Reschedule" />
+                                                </button>
+                                            }
+
+                                            <!-- Delete (only on closed rows) -->
+                                            @if (row.IsClosed)
+                                            {
+                                                <button type="button" class="fu-action-icon btn-delete-fu" data-id="@row.FollowUpId" title="Delete follow-up">
+                                                    <img src="~/logos/delete.png" alt="Delete" />
+                                                </button>
+                                            }
                                         </div>
                                     </td>
                                 </tr>
@@ -531,6 +595,85 @@
     </div>
 </div>
 
+<!-- ═══ VIEW LEAD MODAL ═══ -->
+<div class="modal fade fu-view-modal" id="fuViewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="modal-icon-aqua"><i class="bi bi-eye"></i></div>
+                    <div>
+                        <h6 class="mb-0 fw-bold" id="fuViewName">Lead Details</h6>
+                        <small class="text-muted" id="fuViewMeta" style="font-size:.75rem;"></small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" style="overflow-y:auto;">
+                <div id="fuViewContent">
+                    <div class="text-center py-4 text-muted">
+                        <span class="spinner-border spinner-border-sm me-2"></span>Loading…
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                    <i class="bi bi-x-lg me-1"></i>Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="importFollowUpsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-bottom">
+                <h5 class="modal-title">Import Follow-ups</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="importForm" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div class="modal-body px-3 py-3">
+                    <div class="impm-top d-flex align-items-center justify-content-between mb-2">
+                        <label class="form-label small fw-medium mb-0">Choose file</label>
+                        <a class="btn btn-outline-success rounded-0"
+                           href="@Url.Action("DownloadSample", "FollowUps")">
+                            <i class="bi bi-download me-1"></i>Download Sample
+                        </a>
+                    </div>
+
+                    <div class="impm-drop border border-2 border-dashed rounded p-4 text-center"
+                         id="impDrop" role="button" tabindex="0">
+                        <div class="t"><i class="bi bi-cloud-arrow-up me-1"></i>Click to browse or drag &amp; drop here</div>
+                        <div class="s small text-muted">.xlsx or .csv</div>
+                        <div class="impm-file small fw-semibold mt-2" id="impFileName"></div>
+                        <input type="file" id="importFile" name="file"
+                               accept=".xlsx,.csv" hidden />
+                    </div>
+
+                    <div class="impm-note small mt-3">
+                        Required column: <span class="impm-chip badge bg-light text-dark">Phone</span>.
+                        Optional: DueDate, Remark, AssignedTo, Status.
+                        Blank DueDate defaults to 2 days from today. Phone must match an existing lead.
+                    </div>
+                    <div id="importError" class="alert alert-danger rounded-0 d-none mt-2 mb-0 py-2 small"></div>
+                </div>
+
+                <div class="modal-footer border-top bg-light py-2 px-3 d-flex justify-content-between">
+                    <button type="button" class="btn btn-light btn-sm border rounded-0"
+                            data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm rounded-0 px-3" id="importBtn">
+                        <span class="label">Upload &amp; Import</span>
+                        <span class="spinner-border spinner-border-sm d-none"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 @section Scripts {
 <script>
 (function () {
@@ -545,7 +688,53 @@
         return;
     }
 
-    // ─── POST helpers ──────────────────────────────────────
+    // ─── crmToast ─────────────────────────────────────────
+    function crmToast(msg, type = 'success', ms = 4500) {
+        let stack = document.getElementById('crmToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'crmToastStack';
+            stack.className = 'crm-toast-stack';
+            stack.setAttribute('aria-live', 'polite');
+            document.body.appendChild(stack);
+        }
+        const isErr = type === 'error';
+        const el = document.createElement('div');
+        el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+        el.setAttribute('role', isErr ? 'alert' : 'status');
+        el.style.setProperty('--t-ms', ms + 'ms');
+        el.innerHTML =
+            '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+            (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+            '<div class="crm-toast__body"></div>' +
+            '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+            '<span class="crm-toast__bar"></span>';
+        el.querySelector('.crm-toast__body').textContent = msg;
+        const close = () => {
+            if (el.classList.contains('is-leaving')) return;
+            el.classList.add('is-leaving');
+            el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+        };
+        el.querySelector('.crm-toast__close').addEventListener('click', close);
+        el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+        stack.appendChild(el);
+    }
+
+    // ─── Flash toast across reload ────────────────────────
+    function flashToast(msg, type = 'success', delay = 5000) {
+        try { sessionStorage.setItem('crmFlash', JSON.stringify({ msg, type, delay })); } catch { }
+    }
+    (function () {
+        try {
+            const raw = sessionStorage.getItem('crmFlash');
+            if (!raw) return;
+            sessionStorage.removeItem('crmFlash');
+            const f = JSON.parse(raw);
+            setTimeout(() => crmToast(f.msg, f.type || 'success', f.delay || 5000), 250);
+        } catch { }
+    })();
+
+    // ─── POST helper ──────────────────────────────────────
     async function postForm(url, params) {
         const body = new URLSearchParams();
         for (const [k, v] of Object.entries(params)) {
@@ -575,7 +764,7 @@
         return data;
     }
 
-    // ─── Selection ─────────────────────────────────────────
+    // ─── Selection ────────────────────────────────────────
     const selectAll = document.getElementById('selectAll');
     const bulkBar = document.getElementById('bulkBar');
     const bulkCount = document.getElementById('bulkCount');
@@ -608,7 +797,7 @@
         updateBulkBar();
     });
 
-    // ─── Reschedule modal ───────────────────────────────────
+    // ─── Reschedule modal ─────────────────────────────────
     const modalEl = document.getElementById('rescheduleModal');
     const dateInput = document.getElementById('rescheduleDate');
     const countLabel = document.getElementById('rescheduleCount');
@@ -629,14 +818,13 @@
         bsModal?.show();
     }
 
-    // ✅ FIX: wire the bulk Reschedule button (was missing entirely)
     document.getElementById('bulkReschedule')?.addEventListener('click', function () {
         const ids = selectedIds();
         if (!ids.length) return;
         openRescheduleModal(ids);
     });
 
-    // ─── Single action buttons ─────────────────────────────
+    // ─── Single action buttons ────────────────────────────
     document.querySelectorAll('.action-btn').forEach(btn => {
         btn.addEventListener('click', async function (e) {
             e.preventDefault();
@@ -653,26 +841,24 @@
 
             if (action === 'done') {
                 if (!confirm('Mark Done ?')) return;
-
                 const orig = this.innerHTML;
                 this.disabled = true;
                 this.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
-
                 try {
                     await postForm('/FollowUps/MarkDone', { id });
-                    // ✅ soft reload so counters update, keeps current tab
+                    flashToast('Follow-up closed!', 'success', 5000);
                     window.location.reload();
                 } catch (err) {
                     console.error('[FollowUps] MarkDone failed:', err);
+                    crmToast('Could not close follow-up: ' + err.message, 'error');
                     this.disabled = false;
                     this.innerHTML = orig;
-                    alert('❌ ' + err.message);
                 }
             }
         });
     });
 
-    // ─── Bulk Mark done ─────────────────────────────────────
+    // ─── Bulk Mark done ───────────────────────────────────
     document.getElementById('bulkDone')?.addEventListener('click', async function () {
         const ids = selectedIds();
         if (!ids.length) return;
@@ -684,19 +870,20 @@
 
         try {
             await postForm('/FollowUps/BulkAction', { ids, action: 'done' });
+            flashToast(`${ids.length} follow-up(s) closed!`, 'success', 5000);
             window.location.reload();
         } catch (err) {
             console.error('[FollowUps] Bulk done failed:', err);
-            alert('❌ ' + err.message);
+            crmToast('Bulk action failed: ' + err.message, 'error');
             this.disabled = false;
             this.innerHTML = orig;
         }
     });
 
-    // ─── Reschedule confirm (works for single & bulk) ───────
+    // ─── Reschedule confirm ───────────────────────────────
     document.getElementById('rescheduleConfirm')?.addEventListener('click', async function () {
         const newDate = dateInput?.value;
-        if (!newDate) { alert('Pick a date'); return; }
+        if (!newDate) { crmToast('Please pick a date.', 'error'); return; }
         const ids = pendingReschedule.slice();
         if (!ids.length) return;
 
@@ -711,41 +898,305 @@
                 await postForm('/FollowUps/BulkAction', { ids, action: 'reschedule', newDate });
             }
             bsModal?.hide();
-            setTimeout(() => window.location.reload(), 200);
+            flashToast(`Rescheduled!`, 'success', 5000);
+            window.location.reload();
         } catch (err) {
             console.error('[FollowUps] Reschedule failed:', err);
-            alert('❌ ' + err.message);
+            crmToast('Reschedule failed: ' + err.message, 'error');
             this.disabled = false;
             this.innerHTML = orig;
         }
     });
 
-    // ─── Copy phone ────────────────────────────────────────
+    // ─── Copy phone ───────────────────────────────────────
     document.addEventListener('click', async function (e) {
         const btn = e.target.closest('.copy-phone');
         if (!btn) return;
         e.preventDefault();
         const phone = btn.dataset.phone || '';
         if (!phone) return;
+
         try {
             if (navigator.clipboard && window.isSecureContext) {
                 await navigator.clipboard.writeText(phone);
             } else {
                 const ta = document.createElement('textarea');
-                ta.value = phone; ta.setAttribute('readonly', '');
-                ta.style.position = 'fixed'; ta.style.opacity = '0';
-                document.body.appendChild(ta); ta.select();
-                document.execCommand('copy'); document.body.removeChild(ta);
+                ta.value = phone;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
             }
             const icon = btn.querySelector('i');
             if (icon) {
                 const prev = icon.className;
                 icon.className = 'bi bi-check2';
                 btn.classList.add('is-copied');
-                setTimeout(() => { icon.className = prev; btn.classList.remove('is-copied'); }, 1200);
+                setTimeout(() => {
+                    icon.className = prev;
+                    btn.classList.remove('is-copied');
+                }, 1200);
             }
-        } catch { alert('Unable to copy phone number.'); }
+        } catch (err) {
+            crmToast('Unable to copy phone number.', 'error');
+        }
     });
+
+    // ─── View follow-up details modal ─────────────────────
+    const fuViewModalEl = document.getElementById('fuViewModal');
+    const fuViewModal = fuViewModalEl && typeof bootstrap !== 'undefined'
+        ? new bootstrap.Modal(fuViewModalEl) : null;
+
+    const escapeHtml = s => String(s ?? '').replace(/[&<>"']/g,
+        c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function fuRow(label, value, opts = {}) {
+        if (value === null || value === undefined || value === '') return '';
+        const html = opts.html != null ? opts.html : escapeHtml(value);
+        return `<div class="view-field"><div>${escapeHtml(label)}</div><div>${html}</div></div>`;
+    }
+
+    function fuSection(title, icon, fields) {
+        const body = fields.filter(Boolean).join('');
+        if (!body) return '';
+        return `<div class="view-section">
+            <h6><i class="bi ${icon} me-2"></i>${escapeHtml(title)}</h6>
+            <div class="view-fields">${body}</div>
+        </div>`;
+    }
+
+    document.addEventListener('click', async function (e) {
+        const btn = e.target.closest('.btn-view-fu');
+        if (!btn) return;
+        e.preventDefault();
+
+        const id = parseInt(btn.dataset.id, 10);
+        if (!id) return;
+
+        const content = document.getElementById('fuViewContent');
+        document.getElementById('fuViewName').textContent = 'Lead Details';
+        document.getElementById('fuViewMeta').textContent = '';
+        content.innerHTML = '<div class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Loading…</div>';
+
+        fuViewModal?.show();
+
+        try {
+            const res = await fetch(`/FollowUps/Details?id=${id}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || 'Failed to load lead');
+
+            const lead = data.lead;
+            document.getElementById('fuViewName').textContent = lead.fullName || 'Lead';
+            document.getElementById('fuViewMeta').textContent =
+                (lead.phone ? '📞 ' + lead.phone : '') +
+                (lead.email ? ' · ✉️ ' + lead.email : '');
+
+            const money = v => v != null ? '₹' + Number(v).toLocaleString('en-IN') : null;
+            const dateFmt = d => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : null;
+            const dtFmt = d => d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
+            const pill = (v, c) => v ? `<span class="pill" style="--pill:${c || '#64748b'}">${escapeHtml(v)}</span>` : null;
+
+            content.innerHTML = `
+                ${fuSection('Basic Info', 'bi-person', [
+                    fuRow('Full Name', lead.fullName),
+                    fuRow('Phone', lead.phone, { html: lead.phone ? `<a href="tel:${escapeHtml(lead.phone)}">${escapeHtml(lead.phone)}</a>` : null }),
+                    fuRow('Alt. Phone', lead.altPhone),
+                    fuRow('Email', lead.email, { html: lead.email ? `<a href="mailto:${escapeHtml(lead.email)}">${escapeHtml(lead.email)}</a>` : null }),
+                    fuRow('City', lead.city),
+                    fuRow('Location', lead.location),
+                    fuRow('Birth Date', dateFmt(lead.birthDate)),
+                ])}
+
+                ${fuSection('Status & Assignment', 'bi-clipboard-check', [
+                    fuRow('Status', lead.status, { html: pill(lead.status, '#4f46e5') }),
+                    fuRow('Priority', lead.priority, { html: pill(lead.priority, '#f59e0b') }),
+                    fuRow('Staff', lead.staff),
+                    fuRow('Secondary Staff', lead.secondaryStaff),
+                    fuRow('Source', lead.source),
+                    fuRow('Primary Source', lead.primarySource),
+                    fuRow('Channel Partner', lead.channelPartner),
+                    fuRow('Customer Type', lead.customerType),
+                    fuRow('Customer Category', lead.customerCategory),
+                ])}
+
+                ${fuSection('Requirement', 'bi-house-door', [
+                    fuRow('Looking For', lead.lookingFor),
+                    fuRow('Project', lead.project),
+                    fuRow('BHK', lead.bhk),
+                    fuRow('Furnished', lead.furnished),
+                    fuRow('Min Price', money(lead.minPrice)),
+                    fuRow('Max Price', money(lead.maxPrice)),
+                    fuRow('Price', money(lead.price)),
+                    fuRow('Min Area', lead.minArea ? `${lead.minArea} ${lead.areaUnit || 'sqft'}` : null),
+                    fuRow('Max Area', lead.maxArea ? `${lead.maxArea} ${lead.areaUnit || 'sqft'}` : null),
+                    fuRow('Area', lead.areaSqft ? `${lead.areaSqft} ${lead.areaUnit || 'sqft'}` : null),
+                ])}
+
+                ${fuSection('Remarks & Tags', 'bi-chat-dots', [
+                    fuRow('Latest Remark', lead.latestRemark),
+                    fuRow('Remark Assigned', lead.remarkAssignedTo),
+                    fuRow('Remark Date', dtFmt(lead.remarkDate)),
+                    fuRow('Additional Requirements', lead.additionalRequirements),
+                    fuRow('Tags', lead.tags, {
+                        html: lead.tags
+                            ? lead.tags.split(',').map(t => `<span class="badge bg-light text-dark me-1 mb-1">${escapeHtml(t.trim())}</span>`).join('')
+                            : null
+                    }),
+                ])}
+
+                ${fuSection('Timeline', 'bi-clock-history', [
+                    fuRow('Created', dtFmt(lead.createdAt)),
+                    fuRow('Updated', dtFmt(lead.updatedAt)),
+                    fuRow('Assigned At', dtFmt(lead.assignedAt)),
+                ])}
+            `;
+        } catch (err) {
+            console.error('[FollowUps] View details failed:', err);
+            content.innerHTML = `<div class="alert alert-danger mb-0">Could not load details: ${escapeHtml(err.message)}</div>`;
+        }
+    });
+
+    // ─── Delete (closed follow-ups only) ─────────────────
+        document.addEventListener('click', async function (e) {
+            const btn = e.target.closest('.btn-delete-fu');
+            if (!btn) return;
+            e.preventDefault();
+
+            const id = parseInt(btn.dataset.id, 10);
+            if (!id) return;
+
+            if (!confirm('Delete this closed follow-up? This cannot be undone.')) return;
+
+            const orig = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+            try {
+                await postForm('/FollowUps/Delete', { id });
+                flashToast('Follow-up deleted successfully!', 'success', 5000);
+                window.location.reload();
+            } catch (err) {
+                console.error('[FollowUps] Delete failed:', err);
+                crmToast('Delete failed: ' + err.message, 'error');
+                btn.disabled = false;
+                btn.innerHTML = orig;
+            }
+        });
+
+    fuViewModalEl?.addEventListener('hidden.bs.modal', () => {
+        document.getElementById('fuViewContent').innerHTML = '';
+    });
+
+    // ─── Bulk Delete (closed only) ───────────────────────
+    document.getElementById('bulkDelete')?.addEventListener('click', async function () {
+        const ids = selectedIds();
+        if (!ids.length) return;
+        if (!confirm(`Delete ${ids.length} closed follow-up(s)? This cannot be undone.`)) return;
+
+        const orig = this.innerHTML;
+        this.disabled = true;
+        this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Working…';
+
+        try {
+            const d = await postForm('/FollowUps/BulkDelete', { ids });
+            flashToast(`${d.count} follow-up(s) deleted!`, 'success', 5000);
+            window.location.reload();
+        } catch (err) {
+            console.error('[FollowUps] Bulk delete failed:', err);
+            crmToast('Bulk delete failed: ' + err.message, 'error');
+            this.disabled = false;
+            this.innerHTML = orig;
+        }
+    });
+
 })();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('importForm');
+    if (!form) return;
+
+    const drop = document.getElementById('impDrop');
+    const input = document.getElementById('importFile');
+    const fileName = document.getElementById('impFileName');
+    const error = document.getElementById('importError');
+    const button = document.getElementById('importBtn');
+    const label = button.querySelector('.label');
+    const spinner = button.querySelector('.spinner-border');
+
+    drop.addEventListener('click', () => input.click());
+    drop.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+    });
+    input.addEventListener('change', () => {
+        fileName.textContent = input.files[0]?.name || '';
+        error.classList.add('d-none');
+    });
+
+    ['dragenter', 'dragover'].forEach(name => drop.addEventListener(name, e => {
+        e.preventDefault();
+        drop.classList.add('border-primary');
+    }));
+    ['dragleave', 'drop'].forEach(name => drop.addEventListener(name, e => {
+        e.preventDefault();
+        drop.classList.remove('border-primary');
+    }));
+    drop.addEventListener('drop', e => {
+        if (e.dataTransfer.files.length) {
+            input.files = e.dataTransfer.files;
+            fileName.textContent = input.files[0].name;
+        }
+    });
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        error.classList.add('d-none');
+
+        const file = input.files[0];
+        if (!file) {
+            error.textContent = 'Please choose a file first.';
+            error.classList.remove('d-none');
+            return;
+        }
+
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (!['xlsx', 'csv'].includes(ext)) {
+            error.textContent = 'Only .xlsx and .csv files are supported.';
+            error.classList.remove('d-none');
+            return;
+        }
+
+        const data = new FormData(form);
+        button.disabled = true;
+        label.textContent = 'Importing…';
+        spinner.classList.remove('d-none');
+
+        try {
+            const response = await fetch('@Url.Action("Import", "FollowUps")', {
+                method: 'POST',
+                body: data,
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+
+            const result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.message || 'Import failed.');
+
+            const message = `Imported: ${result.insertedCount}, skipped: ${result.skippedCount}, errors: ${result.errorCount}`;
+            window.location.reload();
+        } catch (err) {
+            error.textContent = err.message || 'Unable to import follow-ups.';
+            error.classList.remove('d-none');
+        } finally {
+            button.disabled = false;
+            label.textContent = 'Upload & Import';
+            spinner.classList.add('d-none');
+        }
+    });
+});
 </script>
 }

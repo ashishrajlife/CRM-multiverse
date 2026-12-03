@@ -380,7 +380,6 @@ a { text-underline-offset: 3px; }
 .card, .modal-content, .dropdown-menu, .popover, .offcanvas {
     background: var(--glass);
     border: 1px solid var(--glass-border);
-    border-radius: var(--radius);
     color: var(--ink);
 }
 .card { box-shadow: var(--shadow-glass) !important; }
@@ -423,7 +422,6 @@ a { text-underline-offset: 3px; }
 .form-control, .form-select {
     background-color: #fff;
     border: 1px solid rgba(15,23,42,.14);
-    border-radius: var(--radius-sm);
     color: var(--ink);
     font-weight: 500;
     transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
@@ -1012,7 +1010,6 @@ a { text-underline-offset: 3px; }
     min-height: 2.55rem;
     font-size: .9rem;
     padding: .45rem .75rem;
-    border-radius: .65rem;
 }
 .deal-modal .form-text { font-size: .72rem; color: var(--ink-soft); margin-top: .35rem; }
 .deal-modal .input-group-text {

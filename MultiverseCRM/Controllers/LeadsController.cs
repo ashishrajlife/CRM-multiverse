@@ -170,6 +170,15 @@ public class LeadsController : Controller
 
         vm.AvailableProperties = propertyOptions;
 
+        // Load staff options directly from Users table
+        ViewBag.StaffOptions = await _context.Users
+            .AsNoTracking()
+            .Where(u => !string.IsNullOrWhiteSpace(u.FullName))
+            .Select(u => u.FullName)
+            .Distinct()
+            .OrderBy(name => name)
+            .ToListAsync();
+
         return View(vm);
     }
 
@@ -257,11 +266,26 @@ public class LeadsController : Controller
         else if (await _context.Leads.AnyAsync(l => l.Phone == lead.Phone))
             ModelState.AddModelError(nameof(lead.Phone), "A lead with this phone already exists.");
 
+        if (!lead.RemarkDate.HasValue)
+        lead.RemarkDate = TodayIst().AddDays(2);
+
+
         if (ModelState.IsValid)
         {
             lead.CreatedAt = DateTime.UtcNow;
             lead.UpdatedAt = DateTime.UtcNow;
             _context.Leads.Add(lead);
+            _context.FollowUps.Add(new FollowUp
+            {
+                Lead = lead,
+                DueDate = lead.RemarkDate.Value.Date,
+                Remark = lead.LatestRemark,
+                AssignedTo = lead.RemarkAssignedTo ?? lead.Staff,
+                Status = FollowUpStatus.Pending,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = CurrentUserDisplay
+            });
+
             await _context.SaveChangesAsync();
 
             await _activity.LogAsync(
@@ -405,7 +429,7 @@ public class LeadsController : Controller
                 existing.ProjectId = null;
                 existing.Project = lead.Project;
             }
-var selectedProjectIds = Request.Form["SelectedProjectIds"]
+            var selectedProjectIds = Request.Form["SelectedProjectIds"]
                 .Select(x => int.TryParse(x, out var id) ? id : (int?)null)
                 .Where(id => id.HasValue).Select(id => id!.Value).Distinct().ToList();
 
@@ -432,6 +456,42 @@ var selectedProjectIds = Request.Form["SelectedProjectIds"]
                     .ToListAsync();
                 foreach (var prop in props)
                     existing.PropertiesBooked.Add(prop);
+            }
+
+            // Sync Lead RemarkDate with FollowUps table
+            if (existing.RemarkDate.HasValue)
+            {
+                var pendingFollowUps = await _context.FollowUps
+                    .Where(f => f.LeadId == existing.Id &&
+                                f.Status != FollowUpStatus.Done)
+                    .ToListAsync();
+
+                if (pendingFollowUps.Any())
+                {
+                    // Update existing pending follow-ups
+                    foreach (var followUp in pendingFollowUps)
+                    {
+                        followUp.DueDate = existing.RemarkDate.Value.Date;
+                        followUp.Remark = existing.LatestRemark;
+                        followUp.AssignedTo =
+                            existing.RemarkAssignedTo ?? existing.Staff;
+                        followUp.UpdatedAt = DateTime.UtcNow;
+                    }
+                }
+                else
+                {
+                    // Create a new follow-up if no pending record exists
+                    _context.FollowUps.Add(new FollowUp
+                    {
+                        LeadId = existing.Id,
+                        DueDate = existing.RemarkDate.Value.Date,
+                        Remark = existing.LatestRemark,
+                        AssignedTo = existing.RemarkAssignedTo ?? existing.Staff,
+                        Status = FollowUpStatus.Pending,
+                        CreatedAt = DateTime.UtcNow,
+                        CreatedBy = CurrentUserDisplay
+                    });
+                }
             }
 
             await _context.SaveChangesAsync();
@@ -786,9 +846,24 @@ public async Task<IActionResult> Delete(int id)
             }
             else
             {
-                _context.Leads.Add(row.Lead);
-                seen.Add(row.Lead.Phone);
-                res.Status  = "Inserted";
+                var importedLead = row.Lead;
+                if (!importedLead.RemarkDate.HasValue)
+                    importedLead.RemarkDate = TodayIst().AddDays(2);
+
+                _context.Leads.Add(importedLead);
+                _context.FollowUps.Add(new FollowUp
+                {
+                    Lead = importedLead,
+                    DueDate = importedLead.RemarkDate.Value.Date,
+                    Remark = importedLead.LatestRemark,
+                    AssignedTo = importedLead.RemarkAssignedTo ?? importedLead.Staff,
+                    Status = FollowUpStatus.Pending,
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedBy = CurrentUserDisplay
+                });
+
+                seen.Add(importedLead.Phone);
+                res.Status = "Inserted";
                 res.Message = "OK";
                 vm.InsertedCount++;
             }
@@ -833,7 +908,7 @@ public async Task<IActionResult> Delete(int id)
         return PartialView("_MatchingPropertiesPanel", vm);
     }
 
-        [HttpGet]
+    [HttpGet]
     public IActionResult DownloadSample()
     {
         var bytes = _importExport.Export(new List<Lead>());
@@ -841,4 +916,17 @@ public async Task<IActionResult> Delete(int id)
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "leads_import_sample.xlsx");
     }
+
+      private static TimeZoneInfo GetIstTz()
+    {
+        try { return TimeZoneInfo.FindSystemTimeZoneById("India Standard Time"); }
+        catch
+        {
+            try { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"); }
+            catch { return TimeZoneInfo.Utc; }
+        }
+    }
+
+    private static DateTime TodayIst() =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, GetIstTz()).Date;
 }
