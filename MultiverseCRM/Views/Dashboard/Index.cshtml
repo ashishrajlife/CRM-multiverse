@@ -48,7 +48,7 @@
             <div class="fw-semibold" style="color:var(--ink);">Action required</div>
             <div class="small ">@Model.Unassigned lead(s) have no staff assigned.</div>
         </div>
-        <a href="@href" class="btn btn-sm btn-primary ms-auto">Review</a>
+        <a href="@Url.Action("Index", "Leads", new { unassigned = true })" class="btn btn-sm btn-primary ms-auto">Review</a>
     </div>
 }
 

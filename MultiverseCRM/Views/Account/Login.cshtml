@@ -834,7 +834,7 @@ body.login-page {
                     });
                     const data = await res.json();
                     if (data.success) {
-                        crmToast('Signed in. Redirecting…', 'success');
+                        crmToast('Login Successfull!', 'success');
                         setTimeout(() => location.href = data.redirectUrl, 650);
                     } else {
                         crmToast(data.message || 'Invalid credentials.', 'danger');

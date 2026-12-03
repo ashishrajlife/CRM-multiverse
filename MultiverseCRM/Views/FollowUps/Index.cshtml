@@ -111,7 +111,7 @@
         #bulkBar .ms-auto .btn { flex: 1 1 0; }
         #bulkBar #bulkClear { flex: 1 1 100%; }
     }
-    .input-group:has(input[name="search"]) { border-radius: .375rem; transition: box-shadow .15s ease; }
+    .input-group:has(input[name="search"]) { border-radius: .8rem; transition: box-shadow .15s ease; }
     .input-group:has(input[name="search"]):focus-within { box-shadow: 0 0 0 .2rem rgba(13, 153, 255, .25); }
     .input-group:has(input[name="search"]):focus-within .input-group-text,
     .input-group:has(input[name="search"]):focus-within .form-control { border-color: #0D99FF; }
@@ -268,8 +268,8 @@
                 </select>
             </div>
             <div class="col-12 col-md-3 col-lg-2 d-flex gap-2 filter-actions">
-                <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="bi bi-funnel"></i>Filter</button>
-                <a href="@Url.Action("Index", new { tab = Model.ActiveTab })" class="btn btn-sm btn-outline-secondary flex-fill"><i class="bi bi-x-lg"></i>Reset</a>
+                <button type="submit" class="btn btn-sm btn-primary flex-fill"></i>Filter</button>
+                <a href="@Url.Action("Index", new { tab = Model.ActiveTab })" class="btn btn-sm btn-outline-secondary flex-fill">Reset</a>
             </div>
         </form>
     </div>
@@ -1040,7 +1040,7 @@
                 ${fuSection('Remarks & Tags', 'bi-chat-dots', [
                     fuRow('Latest Remark', lead.latestRemark),
                     fuRow('Remark Assigned', lead.remarkAssignedTo),
-                    fuRow('Remark Date', dtFmt(lead.remarkDate)),
+                    fuRow('FollowUp Date', dtFmt(lead.remarkDate)),
                     fuRow('Additional Requirements', lead.additionalRequirements),
                     fuRow('Tags', lead.tags, {
                         html: lead.tags

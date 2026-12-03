@@ -2399,7 +2399,7 @@ html, body {
 .leads-page .premium-table tbody td:last-child { text-align: center; }
 .leads-page .premium-table tbody td {
     padding: 0.7rem 1rem;
-    text-align: left;
+    text-align: center;
     border-right-color: transparent;
 }
 .leads-page .premium-table thead th:last-child {

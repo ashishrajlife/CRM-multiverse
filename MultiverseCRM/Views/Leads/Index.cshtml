@@ -194,7 +194,7 @@
 #viewLeadModal .modal-body,
 #matchLeadModal .modal-body {
     padding: 22px 24px !important;
-    background:#b2b5bc;
+    background:#f8f9fb;
 }
 
 /* Details sections */
@@ -405,7 +405,7 @@
     border-radius: 10px;
 }
 .input-group:has(input[name="search"]) {
-    border-radius: .375rem;
+    border-radius: .8rem;
     transition: box-shadow .15s ease;
 }
 .input-group:has(input[name="search"]):focus-within {
@@ -467,7 +467,11 @@
             <span class="input-group-text bg-white border-end-0"><i class="bi bi-search "></i></span>
             <input type="text" name="search" value="@Model.SearchTerm" class="form-control border-start-0" placeholder="Search leads..." />
         </div>
-        <button type="submit" class="btn btn-outline-secondary btn-sm">Filter</button>
+        @if (ViewBag.Unassigned == true)
+        {
+            <input type="hidden" name="unassigned" value="true" />
+        }
+        <button type="submit" class="btn btn-outline-secondary btn-sm">Search</button>
     </form>
 </div>
 
@@ -504,6 +508,15 @@
         </a>
     }
 </div>
+
+@if (ViewBag.Unassigned == true)
+{
+    <div class="py-2 px-3 d-flex align-items-center justify-content-between mb-3 rounded-0 border"
+         style="background-color: #fff7ed; border-color: #fdba74 !important; color: #9a3412;">
+        <span class="small fw-semibold">Showing Unassigned Leads Only</span>
+        <a href="@Url.Action("Index", "Leads")" class="btn btn-sm btn-outline-dark rounded-0">Clear filter</a>
+    </div>
+}
 
 <!-- Table -->
 <div class="table-container">
@@ -546,12 +559,12 @@
                     <th>Staff</th>
                     <th>Secondary Staff</th>
                     <th>Latest Remark</th>
-                    <th>Remark Assigned</th>
+                    <th>FollowUp Assigned</th>
                     <th>
                         <a class="sort-header" asp-action="Index"
                            asp-route-sortBy="RemarkDate" asp-route-sortOrder="@NextOrder("RemarkDate")"
                            asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
-                            Remark Date <i class="bi @SortIcon("RemarkDate")"></i>
+                            FollowUp Date <i class="bi @SortIcon("RemarkDate")"></i>
                         </a>
                     </th>
                     <th>Tags</th>
@@ -638,7 +651,7 @@
                             @(lead.LatestRemark ?? "-")
                         </td>
                        <td data-label="Remark Assigned">@(lead.RemarkAssignedTo ?? "-")</td>
-                        <td class="" data-label="Remark Date">@(lead.RemarkDate?.ToString("dd MMM yy, hh:mm tt") ?? "-")</td>
+                        <td class="" data-label="FollowUp Date">@(lead.RemarkDate?.ToString("dd MMM yy") ?? "-")</td>
 
                         <td data-label="Tags">
                             @if (!string.IsNullOrWhiteSpace(lead.Tags))
@@ -1722,7 +1735,7 @@
                 ${section('Remarks & Tags', 'bi-chat-dots', [
                     row('Latest Remark', lead.LatestRemark),
                     row('Remark Assigned', lead.RemarkAssignedTo),
-                    row('Remark Date', dtFmt(lead.RemarkDate)),
+                    row('FollowUp Date', dtFmt(lead.RemarkDate)),
                     row('Additional Requirements', lead.AdditionalRequirements),
                     row('Tags', lead.Tags, {
                         html: lead.Tags

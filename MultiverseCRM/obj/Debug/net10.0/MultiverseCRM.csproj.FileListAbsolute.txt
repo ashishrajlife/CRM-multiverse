@@ -243,4 +243,4 @@ E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\Google.Apis.Sheets.v4.dll
 E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\System.Management.dll
 E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\runtimes\win\lib\net7.0\System.Management.dll
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\e8igxm55gu-{0}-xtxxf3hu2r-xtxxf3hu2r.gz
-E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\y5w1npq3dv-{0}-p28je4kc9o-p28je4kc9o.gz
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\y5w1npq3dv-{0}-knthc8q6ig-knthc8q6ig.gz

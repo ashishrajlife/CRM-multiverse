@@ -70,21 +70,25 @@ public class LeadsController : Controller
     }
 
     public async Task<IActionResult> Index(
-        string? search, string? status,
-        string sortBy = "CreatedAt", string sortOrder = "desc",
-        int page = 1, int pageSize = 25)
-    {
-        // Base query
-        var query = _context.Leads.AsQueryable();
+    string? search, string? status,
+    string sortBy = "CreatedAt", string sortOrder = "desc",
+    int page = 1, int pageSize = 25,
+    bool unassigned = false)
+{
+    // Base query
+    var query = _context.Leads.AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(l =>
-                l.FullName.Contains(search) ||
-                l.Phone.Contains(search) ||
-                (l.Email != null && l.Email.Contains(search)));
+    if (!string.IsNullOrWhiteSpace(search))
+        query = query.Where(l =>
+            l.FullName.Contains(search) ||
+            l.Phone.Contains(search) ||
+            (l.Email != null && l.Email.Contains(search)));
 
-        if (!string.IsNullOrWhiteSpace(status) && status != "All")
-            query = query.Where(l => l.Status == status);
+    if (!string.IsNullOrWhiteSpace(status) && status != "All")
+        query = query.Where(l => l.Status == status);
+
+    if (unassigned)
+        query = query.Where(l => l.Staff == null || l.Staff == "");
 
         // Sorting
         query = sortBy switch
@@ -178,6 +182,8 @@ public class LeadsController : Controller
             .Distinct()
             .OrderBy(name => name)
             .ToListAsync();
+        
+        ViewBag.Unassigned = unassigned;
 
         return View(vm);
     }
