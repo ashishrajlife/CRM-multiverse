@@ -308,9 +308,6 @@ public class FollowUpsController : Controller
             if (fu == null)
                 return Json(new { ok = false, error = "Follow-up not found" });
 
-            if (fu.Status == FollowUpStatus.Done)
-                return Json(new { ok = false, error = "Closed follow-ups cannot be rescheduled." });
-
             var today = TodayIst();
             var target = (newDate ?? today).Date;
             if (target < today) target = today;
@@ -318,6 +315,8 @@ public class FollowUpsController : Controller
             var remark = $"Follow-up rescheduled to {target:dd MMM yyyy}";
 
             fu.DueDate = target;
+            fu.Status = FollowUpStatus.Pending;
+            fu.CompletedAt = null;
             fu.UpdatedAt = DateTime.UtcNow;
 
             var lead = fu.Lead;
@@ -397,15 +396,13 @@ public class FollowUpsController : Controller
                 var target = (req.NewDate ?? today).Date;
                 if (target < today) target = today;
 
-                var toMove = followUps
-                    .Where(f => f.Status != FollowUpStatus.Done)
-                    .ToList();
+                affectedCount = followUps.Count;
 
-                affectedCount = toMove.Count;
-
-                foreach (var f in toMove)
+                foreach (var f in followUps)
                 {
                     f.DueDate = target;
+                    f.Status = FollowUpStatus.Pending;
+                    f.CompletedAt = null;
                     f.UpdatedAt = DateTime.UtcNow;
 
                     var l = f.Lead;

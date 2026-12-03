@@ -3,7 +3,6 @@
     ViewData["Title"] = Model.Project.Name;
     var p = Model.Project;
     var heroImg = Model.Images.FirstOrDefault(i => i.IsHero) ?? Model.Images.FirstOrDefault();
-    // hero first, then the rest
     var images = Model.Images.Where(i => i == heroImg).Concat(Model.Images.Where(i => i != heroImg)).ToList();
 
     string StatusClass(string? s) => (s ?? "").ToLowerInvariant() switch
@@ -13,41 +12,39 @@
         "ready to move" => "st-ready",
         _ => "st-done"
     };
+
+    string FormatBytes(long bytes) => bytes < 1048576
+        ? $"{Math.Max(1, Math.Round(bytes / 1024.0))} KB"
+        : $"{(bytes / 1048576.0):F1} MB";
 }
 
 <partial name="_ProjectUi" />
 
-<div class="mb-4 d-flex justify-content-between align-items-start flex-wrap gap-3">
-    <div>
-        <a asp-action="Index" class="text-decoration-none small text-muted">
-            <i class="bi bi-arrow-left me-1"></i>Back to Projects
+<div class="mv-head-bar">
+    <div class="mv-head-inline">
+        <a asp-action="Index" class="mv-back-btn">
+            <i class="bi bi-arrow-left"></i><span>Back</span>
         </a>
-        <h3 class="fw-bold mb-1 mt-1">@p.Name</h3>
-        <div class="d-flex align-items-center flex-wrap gap-2 text-muted">
-            @if (!string.IsNullOrEmpty(p.Location) || !string.IsNullOrEmpty(p.City))
-            {
-                <span><i class="bi bi-geo-alt me-1"></i>@(string.Join(", ", new[] { p.Location, p.City }.Where(x => !string.IsNullOrWhiteSpace(x))))</span>
-            }
-            @if (!string.IsNullOrEmpty(p.Status))
-            {
-                <span class="pc-status @StatusClass(p.Status)" style="position:static;"><i></i>@p.Status</span>
-            }
-            @if (p.IsFeatured)
-            {
-                <span class="badge bg-warning text-dark"><i class="bi bi-star-fill me-1"></i>Featured</span>
-            }
-        </div>
+        <span class="mv-head-sep">/</span>
+        <span class="mv-head-tag">Project Overview</span>
+        <span class="mv-head-sep">·</span>
+        <h4 class="mv-head-title" title="@p.Name">@p.Name</h4>
+        @if (!string.IsNullOrWhiteSpace(p.Location) || !string.IsNullOrWhiteSpace(p.City))
+        {
+            var locText = string.Join(", ", new[] { p.Location, p.City }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            <span class="mv-head-sep">·</span>
+            <span class="mv-head-loc" title="@locText"><i class="bi bi-geo-alt"></i>@locText</span>
+        }
+        @if (!string.IsNullOrWhiteSpace(p.Status))
+        {
+            <span class="pc-status @StatusClass(p.Status) d-none d-xl-inline-flex" style="position:static;"><i></i>@p.Status</span>
+        }
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-primary">
+
+    <div class="d-flex gap-2 flex-shrink-0">
+        <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-primary px-3">
             <i class="bi bi-pencil me-1"></i>Edit
         </a>
-        <form asp-action="ToggleFeatured" asp-route-id="@p.Id" method="post" class="d-inline">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-sm @(p.IsFeatured ? "btn-warning" : "btn-outline-warning")">
-                <i class="bi bi-star@(p.IsFeatured ? "-fill" : "") me-1"></i>@(p.IsFeatured ? "Featured" : "Feature")
-            </button>
-        </form>
         <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline"
               data-confirm="Delete @p.Name? This removes its photos and documents too.">
             @Html.AntiForgeryToken()
@@ -74,14 +71,16 @@
                                 <button type="button" class="mv-nav prev" data-gal="prev" aria-label="Previous photo"><i class="bi bi-chevron-left"></i></button>
                                 <button type="button" class="mv-nav next" data-gal="next" aria-label="Next photo"><i class="bi bi-chevron-right"></i></button>
                             }
+                            <span class="mv-stage-hint"><i class="bi bi-arrows-fullscreen me-1"></i>Click to expand</span>
                             <span class="mv-stage-count">1 / @images.Count</span>
                         </div>
                         @if (images.Count > 1)
                         {
                             <div class="mv-thumbs">
-                                @foreach (var img in images)
+                                @for (int idx = 0; idx < images.Count; idx++)
                                 {
-                                    <button type="button" class="mv-thumb" data-src="@Url.Content("~/" + img.FilePath)" data-alt="@img.Caption" aria-label="Show photo">
+                                    var img = images[idx];
+                                    <button type="button" class="mv-thumb @(idx == 0 ? "active" : "")" data-src="@Url.Content("~/" + img.FilePath)" data-alt="@img.Caption" aria-label="Show photo">
                                         <img src="~/@img.FilePath" alt="" loading="lazy" />
                                     </button>
                                 }
@@ -102,7 +101,7 @@
                     <div class="mv-empty-stage">
                         <div>
                             <i class="bi bi-images fs-1"></i>
-                            <div class="mt-2">No photos yet</div>
+                            <div class="mt-2 fw-semibold">No photos yet</div>
                             <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-sm btn-primary mt-2">
                                 <i class="bi bi-cloud-arrow-up me-1"></i>Add photos
                             </a>
@@ -115,9 +114,9 @@
         @if (!string.IsNullOrWhiteSpace(p.Description))
         {
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
+                <div class="card-body p-3 p-md-4">
                     <div class="mv-sec-title">
-                        <span class="mv-ico" style="--c:#6366F1"><i class="bi bi-card-text"></i></span>
+                        <span class="mv-ico" style="--c:#2F5BEA"><i class="bi bi-card-text"></i></span>
                         <h6>About this project</h6>
                     </div>
                     <p class="mb-0" style="white-space: pre-line; max-width: 75ch;">@p.Description</p>
@@ -128,7 +127,7 @@
         @if (Model.Amenities.Count > 0)
         {
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
+                <div class="card-body p-3 p-md-4">
                     <div class="mv-sec-title">
                         <span class="mv-ico" style="--c:#0EA5E9"><i class="bi bi-check2-square"></i></span>
                         <h6>Amenities<small>@Model.Amenities.Count included</small></h6>
@@ -147,7 +146,7 @@
     <div class="col-lg-4">
         <div class="mv-sticky">
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body">
+                <div class="card-body p-3 p-md-4">
                     @if (p.MinPrice.HasValue || p.MaxPrice.HasValue)
                     {
                         <div class="small text-muted mb-1">@(p.MinPrice.HasValue && p.MaxPrice.HasValue ? "Price range" : "Price")</div>
@@ -196,7 +195,7 @@
             @if (Model.Documents.Count > 0)
             {
                 <div class="card border-0 shadow-sm">
-                    <div class="card-body">
+                    <div class="card-body p-3 p-md-4">
                         <div class="mv-sec-title">
                             <span class="mv-ico" style="--c:#DC2626"><i class="bi bi-folder2-open"></i></span>
                             <h6>Documents<small>@Model.Documents.Count file@(Model.Documents.Count == 1 ? "" : "s")</small></h6>
@@ -213,10 +212,12 @@
                                     _ => ("bi-file-earmark", "#64748B")
                                 };
                                 <a href="~/@doc.FilePath" target="_blank" class="mv-doc text-decoration-none">
-                                    <i class="bi @dIcon mv-doc-ico" style="color:@dColor"></i>
+                                    <div class="mv-doc-ico-wrap" style="background:@(dColor)18">
+                                        <i class="bi @dIcon mv-doc-ico" style="color:@dColor"></i>
+                                    </div>
                                     <div class="min-w-0">
                                         <div class="mv-doc-name">@doc.Name</div>
-                                        <div class="mv-doc-size">@((doc.FileSizeBytes / 1024.0).ToString("F1")) KB</div>
+                                        <div class="mv-doc-size">@ext.TrimStart('.').ToUpperInvariant() · @FormatBytes(doc.FileSizeBytes)</div>
                                     </div>
                                     <i class="bi bi-download ms-auto text-muted"></i>
                                 </a>

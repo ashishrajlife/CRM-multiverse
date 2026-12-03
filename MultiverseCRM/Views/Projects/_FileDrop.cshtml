@@ -4,11 +4,16 @@
 @{
     string V(string key, string fallback = "") => Model.TryGetValue(key, out var v) ? v : fallback;
     var isImage = V("kind", "image") == "image";
+    var maxMb = V("maxMb", "5");
+    var maxFiles = V("maxFiles", "40");
+    var extsDisplay = isImage
+        ? "JPG, PNG, WebP"
+        : string.Join(", ", V("exts", "pdf,docx,doc,xlsx,xls").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim().ToUpperInvariant()));
 }
 <div class="mv-uploader"
      data-kind="@V("kind", "image")"
-     data-max-mb="@V("maxMb", "5")"
-     data-max-files="@V("maxFiles", "40")"
+     data-max-mb="@maxMb"
+     data-max-files="@maxFiles"
      data-exts="@V("exts")"
      data-cover="@V("cover", "true")">
 
@@ -18,8 +23,15 @@
         </div>
         <div class="mv-drop-title">@V("title")</div>
         <div class="mv-drop-sub">@V("sub")</div>
+        <div class="mv-drop-meta" aria-hidden="true">
+            <span class="mv-meta-pill"><i class="bi bi-file-earmark-check me-1"></i>@extsDisplay</span>
+            <span class="mv-meta-pill"><i class="bi bi-hdd me-1"></i>Up to @maxMb MB each</span>
+            <span class="mv-meta-pill"><i class="bi bi-layers me-1"></i>Max @maxFiles @(isImage ? "photos" : "files")</span>
+        </div>
         <div class="mv-drop-actions">
-            <span class="btn btn-primary btn-sm"><i class="bi bi-folder2-open me-1"></i>Choose @(isImage ? "photos" : "files")</span>
+            <span class="btn btn-primary btn-sm">
+                <i class="bi bi-folder2-open me-1"></i>Select @(isImage ? "photos" : "files")
+            </span>
             @if (isImage)
             {
                 <button type="button" class="btn btn-outline-secondary btn-sm mv-cam-btn mv-camera">
@@ -35,10 +47,24 @@
         <input type="file" class="d-none mv-camera-input" accept="image/*" capture="environment" />
     }
 
-    <div class="mv-errors" hidden></div>
-    <div class="mv-sum" hidden>
-        <span class="mv-sum-text"></span>
-        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none mv-clear">Clear all</button>
+    <div class="mv-progress" hidden>
+        <span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span>
+        <span class="mv-progress-text">Optimizing and preparing files…</span>
     </div>
+
+    <div class="mv-errors" hidden></div>
+
+    <div class="mv-sum" hidden>
+        <div class="mv-sum-text"></div>
+        <div class="mv-sum-actions">
+            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 mv-add-more">
+                <i class="bi bi-plus-lg me-1"></i>Add more
+            </button>
+            <button type="button" class="btn btn-link btn-sm p-0 text-danger text-decoration-none mv-clear">
+                Clear all
+            </button>
+        </div>
+    </div>
+
     <div class="mv-list @(isImage ? "mv-grid" : "mv-docs")"></div>
 </div>

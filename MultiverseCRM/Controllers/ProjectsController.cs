@@ -47,7 +47,7 @@ public class ProjectsController : Controller
         pageSize = new[] { 12, 24, 48, 96 }.Contains(pageSize) ? pageSize : 24;
         page = Math.Max(1, page);
 
-        var q = _context.Projects.AsNoTracking().Where(p => p.IsActive);
+        var q = _context.Projects.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -89,14 +89,14 @@ public class ProjectsController : Controller
             .FirstOrDefaultAsync(ct);
 
         var cityOptions = await _context.Projects.AsNoTracking()
-            .Where(p => p.City != null && p.City != "" && p.IsActive)
+            .Where(p => p.City != null && p.City != "")
             .Select(p => p.City!)
             .Distinct()
             .OrderBy(c => c)
             .ToListAsync(ct);
 
         var statusOptions = await _context.Projects.AsNoTracking()
-            .Where(p => p.Status != null && p.Status != "" && p.IsActive)
+            .Where(p => p.Status != null && p.Status != "")
             .Select(p => p.Status!)
             .Distinct()
             .OrderBy(s => s)
@@ -220,7 +220,7 @@ public class ProjectsController : Controller
         _context.Projects.Add(project);
         await _context.SaveChangesAsync(ct);
 
-        string? heroPath = null;
+        string? firstImagePath = null;
 
         if (vm.ImageFiles?.Any() == true)
         {
@@ -230,18 +230,16 @@ public class ProjectsController : Controller
                 if (!_files.IsValidImage(file, out _)) continue;
 
                 var path = await _files.SaveProjectImageAsync(project.Id, file, ct);
-                var isHero = heroPath == null;
+                firstImagePath ??= path;
 
                 _context.ProjectImages.Add(new ProjectImage
                 {
                     ProjectId = project.Id,
                     FilePath = path,
                     DisplayOrder = order++,
-                    IsHero = isHero,
+                    IsHero = false,
                     IsActive = true
                 });
-
-                if (isHero) heroPath = path;
             }
         }
 
@@ -277,8 +275,7 @@ public class ProjectsController : Controller
             }
         }
 
-        if (heroPath != null)
-            project.HeroImagePath = heroPath;
+        project.HeroImagePath = firstImagePath;
 
         await _context.SaveChangesAsync(ct);
 
@@ -342,7 +339,6 @@ public class ProjectsController : Controller
     {
         if (!ModelState.IsValid)
         {
-            // Reload existing data so form can render
             vm.ExistingImages = await _context.ProjectImages.AsNoTracking()
                 .Where(i => i.ProjectId == vm.Project.Id)
                 .OrderBy(i => i.DisplayOrder)
@@ -398,37 +394,33 @@ public class ProjectsController : Controller
                 await _files.DeleteAsync(img.FilePath, ct);
                 _context.ProjectImages.Remove(img);
             }
+            else
+            {
+                img.IsHero = false;
+            }
         }
 
         // ─── Add new images ─────────────────────────────────
         if (vm.ImageFiles?.Any() == true)
         {
             var maxOrder = existingImages.Any() ? existingImages.Max(i => i.DisplayOrder) + 1 : 0;
-            var hadHero = existingImages.Any(i => keepIds.Contains(i.Id) && i.IsHero);
 
             foreach (var file in vm.ImageFiles)
             {
                 if (!_files.IsValidImage(file, out _)) continue;
 
                 var path = await _files.SaveProjectImageAsync(project.Id, file, ct);
-                var isHero = !hadHero;
 
                 _context.ProjectImages.Add(new ProjectImage
                 {
                     ProjectId = project.Id,
                     FilePath = path,
                     DisplayOrder = maxOrder++,
-                    IsHero = isHero,
+                    IsHero = false,
                     IsActive = true
                 });
-
-                if (isHero) hadHero = true;
             }
         }
-
-        // ─── Update hero path on project ───────────────────
-        // (will be set after SaveChanges if needed)
-        // Simplification: keep existing hero path or set first image
 
         // ─── Amenities — full replace ──────────────────────
         var existingAmenities = await _context.ProjectAmenities
@@ -436,7 +428,7 @@ public class ProjectsController : Controller
             .ToListAsync(ct);
         _context.ProjectAmenities.RemoveRange(existingAmenities);
 
-       int amenityOrder = 0;
+        int amenityOrder = 0;
         foreach (var name in ParseAmenities(vm.AmenityNames))
         {
             _context.ProjectAmenities.Add(new ProjectAmenity
@@ -468,21 +460,17 @@ public class ProjectsController : Controller
 
         await _context.SaveChangesAsync(ct);
 
-        // ─── Update HeroImagePath on project ───────────────
-        var hero = await _context.ProjectImages.AsNoTracking()
+        // ─── Sync card thumbnail path to first active image ─
+        var firstImage = await _context.ProjectImages.AsNoTracking()
             .Where(i => i.ProjectId == project.Id && i.IsActive)
-            .OrderByDescending(i => i.IsHero)
-            .ThenBy(i => i.DisplayOrder)
+            .OrderBy(i => i.DisplayOrder)
+            .ThenBy(i => i.Id)
             .FirstOrDefaultAsync(ct);
 
-        if (hero != null && project.HeroImagePath != hero.FilePath)
+        if (project.HeroImagePath != firstImage?.FilePath)
         {
-            var trackedProject = await _context.Projects.FindAsync(new object[] { project.Id }, ct);
-            if (trackedProject != null)
-            {
-                trackedProject.HeroImagePath = hero.FilePath;
-                await _context.SaveChangesAsync(ct);
-            }
+            project.HeroImagePath = firstImage?.FilePath;
+            await _context.SaveChangesAsync(ct);
         }
 
         await _activity.LogAsync(
@@ -563,12 +551,10 @@ public class ProjectsController : Controller
     }
 
     private static List<string> ParseAmenities(IEnumerable<string>? raw) =>
-    (raw ?? Enumerable.Empty<string>())
-        .SelectMany(s => s.Split(new[] { '\n', '\r', ',' },
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        .Select(s => s.Length > 100 ? s[..100] : s)   // 100 ko ProjectAmenity.Name ki MaxLength se match karo
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToList();
-
-
+        (raw ?? Enumerable.Empty<string>())
+            .SelectMany(s => s.Split(new[] { '\n', '\r', ',' },
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(s => s.Length > 100 ? s[..100] : s)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 }
