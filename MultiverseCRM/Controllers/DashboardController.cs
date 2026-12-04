@@ -42,6 +42,10 @@ public class DashboardController : Controller
 
     public async Task<IActionResult> Index(CancellationToken ct)
     {
+
+        if (User.FindFirst("IsSuperAdmin")?.Value == "true")
+        return RedirectToAction("Index", "SuperAdmin");
+
         var userName = User.Identity?.Name ?? "unknown";
         var today = TodayIst();
         var weekAgo = today.AddDays(-7);

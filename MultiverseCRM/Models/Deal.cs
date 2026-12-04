@@ -3,9 +3,10 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace MultiverseCRM.Models;
 
-public class Deal
+public class Deal : ITenantEntity
 {
     public int Id { get; set; }
+     public int TenantId { get; set; }
 
     // Origin lead (nullable — standalone deals allowed)
     public int? LeadId { get; set; }

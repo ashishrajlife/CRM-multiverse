@@ -9,9 +9,10 @@ public static class FollowUpStatus
     public const string Done = "Done";
 }
 
-public class FollowUp
+public class FollowUp : ITenantEntity
 {
     public int Id { get; set; }
+    public int TenantId { get; set; }
 
     public int LeadId { get; set; }
     public Lead Lead { get; set; } = null!;

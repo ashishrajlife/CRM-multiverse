@@ -1,6 +1,7 @@
 @{
     Layout = null;
     var brand = AppOpt.Value.BrandName;
+    var tenant = Context.Items["Tenant"] as MultiverseCRM.Models.Tenant;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -420,6 +421,15 @@ body.login-page {
                 <p class="login-sub">Sign in to manage leads, site visits and deals.</p>
 
                 <div class="field">
+
+                   <div class="field">
+                        <label class="form-label" for="company">Company Name</label>
+                        <div class="field-wrap">
+                            <i class="bi bi-building" aria-hidden="true"></i>
+                            <input id="company" name="company" class="form-control" 
+                                placeholder="omexotica" autocomplete="organization" required autofocus />
+                        </div>
+                    </div>
                     <label class="form-label" for="username">Username</label>
                     <div class="field-wrap">
                         <i class="bi bi-person" aria-hidden="true"></i>

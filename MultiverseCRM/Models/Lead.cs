@@ -2,10 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MultiverseCRM.Models;
 
-public class Lead
+public class Lead : ITenantEntity
 {
     public int Id { get; set; }
-
+    public int TenantId { get; set; }
     // Basic Info
     [Required] public string FullName { get; set; } = string.Empty;
     [Required] public string Phone { get; set; } = string.Empty;

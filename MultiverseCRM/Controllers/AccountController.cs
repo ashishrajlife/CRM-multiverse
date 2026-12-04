@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Models;
+using MultiverseCRM.Services;
 using System.Security.Claims;
 
 namespace MultiverseCRM.Controllers;
@@ -8,8 +11,13 @@ namespace MultiverseCRM.Controllers;
 public class AccountController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly ITenantProvider _tenant;
 
-    public AccountController(AppDbContext context) => _context = context;
+    public AccountController(AppDbContext context, ITenantProvider tenant)
+    {
+        _context = context;
+        _tenant = tenant;
+    }
 
     [HttpGet]
     public IActionResult Login()
@@ -18,42 +26,58 @@ public class AccountController : Controller
             return RedirectToAction("Index", "Dashboard");
         return View();
     }
-
+ 
     [HttpPost]
-    public async Task<IActionResult> Login(string username, string password)
+    public async Task<IActionResult> Login(string company, string username, string password)
     {
-        var ajax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
+        var tenant = await _context.Tenants.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Subdomain == company.ToLower().Trim() && t.IsActive);
 
-        var user = _context.Users.FirstOrDefault(u =>
-            u.Username == username && u.Password == password);
+        if (tenant == null)
+            return Json(new { success = false, message = "Company not found." });
 
-        if (user == null)
-        {
-            if (ajax) return Json(new { success = false, message = "Invalid username or password." });
-            ViewBag.Error = "Invalid credentials";
-            return View();
-        }
+        _tenant.SetTenant(tenant.Id, tenant.Subdomain);
+
+        var user = await _context.Users
+            .IgnoreQueryFilters()
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.TenantId == tenant.Id 
+                                && u.Username == username 
+                                && u.IsActive);
+
+        if (user == null || user.PasswordHash != password)
+            return Json(new { success = false, message = "Invalid username or password." });
 
         var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.Name, user.Username),
-            new Claim("FullName", user.FullName),
-            new Claim(ClaimTypes.Role, user.Role)
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.Username),
+            new("FullName", user.FullName),
+            new("TenantId", user.TenantId.ToString()),
+            new("TenantName", tenant.Name),
+            new("IsSuperAdmin", user.IsSuperAdmin.ToString().ToLower()),
+            new(ClaimTypes.Role, user.Role?.Name ?? "User")
         };
 
         await HttpContext.SignInAsync(
             "MyCookieAuth",
             new ClaimsPrincipal(new ClaimsIdentity(claims, "MyCookieAuth")));
 
-        var target = Url.Action("Index", "Dashboard")!;
-        return ajax ? Json(new { success = true, redirectUrl = target }) : Redirect(target);
+        user.LastLoginAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        var redirectUrl = user.IsSuperAdmin 
+            ? Url.Action("Index", "SuperAdmin") 
+            : Url.Action("Index", "Dashboard");
+
+        return Json(new { success = true, redirectUrl = redirectUrl });
     }
 
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("MyCookieAuth");
         TempData["Toast"] = "You have been signed out.";
-        TempData["ToastTone"] = "success"; // or "info"
+        TempData["ToastTone"] = "success";
         return RedirectToAction("Login", "Account");
     }
 }

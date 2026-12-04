@@ -2,9 +2,10 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MultiverseCRM.Models;
 
-public class ActivityEvent
+public class ActivityEvent : ITenantEntity
 {
     public int Id { get; set; }
+     public int TenantId { get; set; }
 
     /// <summary>"Lead" / "Project" / "Deal" — used for icon + colour.</summary>
     [MaxLength(32)]
