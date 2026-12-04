@@ -142,6 +142,7 @@ a { text-underline-offset: 3px; }
 .app-shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 
 .sidebar {
+    display: flex;
     flex-direction: column;
     width: 16.5rem;
     flex-shrink: 0;
@@ -202,6 +203,8 @@ a { text-underline-offset: 3px; }
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-width: thin; 
+    scrollbar-gutter: stable; 
     padding: 0.5rem 0.8rem;
     margin: 0;
     list-style: none;
