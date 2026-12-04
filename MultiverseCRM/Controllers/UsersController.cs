@@ -59,6 +59,7 @@ public class UsersController : Controller
     public async Task<IActionResult> Add()
     {
         if (!IsAdmin()) return Forbid();
+        if (!_tenant.HasTenant) return Forbid();
 
         // Plan limit check
         var tenant = await _context.Tenants.IgnoreQueryFilters()
@@ -78,7 +79,7 @@ public class UsersController : Controller
         var vm = new AddUserViewModel
         {
             AvailableRoles = await _context.Roles
-                .Where(r => r.Name != "SuperAdmin")
+                .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
                 .OrderBy(r => r.Id)
                 .Select(r => new RoleOption
                 {
@@ -96,10 +97,11 @@ public class UsersController : Controller
     public async Task<IActionResult> Add(AddUserViewModel vm)
     {
         if (!IsAdmin()) return Forbid();
+        if (!_tenant.HasTenant) return Forbid();
 
-        // Reload roles
+        // Reload only roles configured for this tenant
         vm.AvailableRoles = await _context.Roles
-            .Where(r => r.Name != "SuperAdmin")
+            .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
             .Select(r => new RoleOption
             {
@@ -116,7 +118,9 @@ public class UsersController : Controller
 
         // Role must belong to this tenant
         var role = await _context.Roles
-            .FirstOrDefaultAsync(r => r.Id == vm.RoleId && r.Name != "SuperAdmin");
+            .FirstOrDefaultAsync(r => r.Id == vm.RoleId &&
+                                      r.TenantId == _tenant.TenantId &&
+                                      r.Name != "SuperAdmin");
         if (role == null)
             ModelState.AddModelError(nameof(vm.RoleId), "Invalid role.");
 
@@ -158,6 +162,7 @@ public class UsersController : Controller
     public async Task<IActionResult> Edit(int id)
     {
         if (!IsAdmin()) return Forbid();
+        if (!_tenant.HasTenant) return Forbid();
 
         var user = await _context.Users
             .Include(u => u.Role)
@@ -168,7 +173,7 @@ public class UsersController : Controller
 
         ViewBag.User = user;
         ViewBag.AvailableRoles = await _context.Roles
-            .Where(r => r.Name != "SuperAdmin")
+            .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
             .ToListAsync();
 
@@ -182,6 +187,7 @@ public class UsersController : Controller
         int roleId, string? newPassword, bool isActive)
     {
         if (!IsAdmin()) return Forbid();
+        if (!_tenant.HasTenant) return Forbid();
 
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
         if (user == null) return NotFound();
@@ -196,7 +202,8 @@ public class UsersController : Controller
         }
 
         // Role validation
-        var role = await _context.Roles.FirstOrDefaultAsync(r => r.Id == roleId && r.Name != "SuperAdmin");
+        var role = await _context.Roles.FirstOrDefaultAsync(r =>
+            r.Id == roleId && r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin");
         if (role == null)
         {
             TempData["Toast"] = "Invalid role.";

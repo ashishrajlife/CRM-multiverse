@@ -17,6 +17,12 @@ public class SuperAdminController : Controller
     private bool IsSuperAdmin() =>
         User.FindFirst("IsSuperAdmin")?.Value == "true";
 
+    private static List<RoleTemplateOption> GetRoleOptions() => RoleTemplates.Templates
+        .Select(x => new RoleTemplateOption { Name = x.Key, Description = x.Value.Description })
+        .OrderBy(x => x.Name == "Admin" ? 0 : 1)
+        .ThenBy(x => x.Name)
+        .ToList();
+
     // ─── Dashboard with filters ────────────────────────
     public async Task<IActionResult> Index(
         string? search,
@@ -121,6 +127,7 @@ public class SuperAdminController : Controller
 
         var vm = new AddTenantViewModel
         {
+            AvailableRoles = GetRoleOptions(),
             AvailablePlans = await _context.Plans
                 .Where(p => p.IsActive)
                 .OrderBy(p => p.SortOrder)
@@ -142,6 +149,13 @@ public class SuperAdminController : Controller
     {
         if (!IsSuperAdmin()) return Forbid();
 
+        vm.AvailableRoles = GetRoleOptions();
+        vm.SelectedRoles = (vm.SelectedRoles ?? new List<string>())
+            .Where(name => RoleTemplates.Templates.ContainsKey(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!vm.SelectedRoles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
+            vm.SelectedRoles.Insert(0, "Admin");
+
         vm.AvailablePlans = await _context.Plans
             .Where(p => p.IsActive)
             .OrderBy(p => p.SortOrder)
@@ -162,9 +176,6 @@ public class SuperAdminController : Controller
         var plan = await _context.Plans.FindAsync(vm.PlanId);
         if (plan == null)
             ModelState.AddModelError(nameof(vm.PlanId), "Invalid plan.");
-
-        if (!vm.SelectedRoles.Contains("Admin"))
-            vm.SelectedRoles.Insert(0, "Admin");
 
         if (!ModelState.IsValid)
             return View(vm);
@@ -305,62 +316,189 @@ public class SuperAdminController : Controller
     {
         if (!IsSuperAdmin()) return Forbid();
 
-        var tenant = await _context.Tenants
-            .IgnoreQueryFilters()
-            .Include(t => t.Plan)
+        var tenant = await _context.Tenants.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == id);
-
         if (tenant == null) return NotFound();
 
-        ViewBag.Tenant = tenant;
-        ViewBag.Plans = await _context.Plans.Where(p => p.IsActive)
-            .OrderBy(p => p.SortOrder).ToListAsync();
+        var roles = await _context.Roles.IgnoreQueryFilters()
+            .Where(r => r.TenantId == id)
+            .OrderBy(r => r.Id)
+            .ToListAsync();
 
-        return View();
+        var adminUser = await _context.Users.IgnoreQueryFilters()
+            .Where(u => u.TenantId == id && u.Role.Name == "Admin" && !u.IsSuperAdmin)
+            .OrderBy(u => u.Id)
+            .FirstOrDefaultAsync();
+
+        var vm = new EditTenantViewModel
+        {
+            Id = tenant.Id,
+            CompanyName = tenant.Name,
+            Subdomain = tenant.Subdomain,
+            ContactEmail = tenant.ContactEmail,
+            PlanId = tenant.PlanId,
+            TrialEndsAt = tenant.TrialEndsAt,
+            IsActive = tenant.IsActive,
+            AdminFullName = adminUser?.FullName ?? "",
+            AdminUsername = adminUser?.Username ?? "",
+            AdminEmail = adminUser?.Email ?? tenant.ContactEmail ?? "",
+            SelectedRoles = roles.Select(r => r.Name).ToList(),
+            AvailableRoles = GetRoleOptions(),
+            AvailablePlans = await _context.Plans.Where(p => p.IsActive)
+                .OrderBy(p => p.SortOrder)
+                .Select(p => new PlanOption
+                {
+                    Id = p.Id, Name = p.Name, Price = p.Price,
+                    MaxUsers = p.MaxUsers, MaxLeads = p.MaxLeads
+                }).ToListAsync()
+        };
+
+        return View(vm);
     }
 
     // ─── Edit Tenant (POST) ────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, string companyName, int planId, 
-        DateTime? trialEndsAt, bool isActive)
+    public async Task<IActionResult> Edit(EditTenantViewModel vm)
     {
         if (!IsSuperAdmin()) return Forbid();
 
-        var tenant = await _context.Tenants
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(t => t.Id == id);
+        vm.AvailableRoles = GetRoleOptions();
+        vm.AvailablePlans = await _context.Plans.Where(p => p.IsActive)
+            .OrderBy(p => p.SortOrder)
+            .Select(p => new PlanOption
+            {
+                Id = p.Id, Name = p.Name, Price = p.Price,
+                MaxUsers = p.MaxUsers, MaxLeads = p.MaxLeads
+            }).ToListAsync();
 
+        var tenant = await _context.Tenants.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == vm.Id);
         if (tenant == null) return NotFound();
 
-        var plan = await _context.Plans.FindAsync(planId);
+        vm.Subdomain = (vm.Subdomain ?? "").Trim().ToLowerInvariant();
+        vm.CompanyName = (vm.CompanyName ?? "").Trim();
+        vm.ContactEmail = vm.ContactEmail?.Trim();
+        vm.AdminFullName = (vm.AdminFullName ?? "").Trim();
+        vm.AdminUsername = (vm.AdminUsername ?? "").Trim();
+        vm.AdminEmail = (vm.AdminEmail ?? "").Trim();
+        vm.SelectedRoles = (vm.SelectedRoles ?? new List<string>())
+            .Where(name => RoleTemplates.Templates.ContainsKey(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (!vm.SelectedRoles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
+            vm.SelectedRoles.Insert(0, "Admin");
+
+        if (await _context.Tenants.IgnoreQueryFilters()
+            .AnyAsync(t => t.Id != vm.Id && t.Subdomain == vm.Subdomain))
+            ModelState.AddModelError(nameof(vm.Subdomain), "Subdomain already taken.");
+
+        if (!ModelState.IsValid) return View(vm);
+
+        var plan = await _context.Plans.FirstOrDefaultAsync(p => p.Id == vm.PlanId && p.IsActive);
         if (plan == null)
         {
-            TempData["Toast"] = "Invalid plan.";
-            TempData["ToastTone"] = "danger";
-            return RedirectToAction(nameof(Edit), new { id });
+            ModelState.AddModelError(nameof(vm.PlanId), "Please select a valid active plan.");
+            return View(vm);
         }
 
-        // Check user count vs new plan's MaxUsers
         var userCount = await _context.Users.IgnoreQueryFilters()
-            .CountAsync(u => u.TenantId == id);
+            .CountAsync(u => u.TenantId == vm.Id);
         if (userCount > plan.MaxUsers)
         {
-            TempData["Toast"] = $"Cannot switch to '{plan.Name}' — tenant has {userCount} users, plan allows {plan.MaxUsers}.";
-            TempData["ToastTone"] = "danger";
-            return RedirectToAction(nameof(Edit), new { id });
+            ModelState.AddModelError(nameof(vm.PlanId), $"This tenant has {userCount} users; selected plan allows {plan.MaxUsers}.");
+            return View(vm);
         }
 
-        tenant.Name = companyName.Trim();
-        tenant.PlanId = planId;
-        tenant.TrialEndsAt = trialEndsAt;
-        tenant.IsActive = isActive;
+        var currentRoles = await _context.Roles.IgnoreQueryFilters()
+            .Where(r => r.TenantId == vm.Id).ToListAsync();
+        var selectedSet = vm.SelectedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var rolesToRemove = currentRoles.Where(r => !selectedSet.Contains(r.Name)).ToList();
 
-        await _context.SaveChangesAsync();
+        foreach (var role in rolesToRemove)
+        {
+            var assignedCount = await _context.Users.IgnoreQueryFilters()
+                .CountAsync(u => u.TenantId == vm.Id && u.RoleId == role.Id);
+            if (assignedCount > 0)
+            {
+                ModelState.AddModelError(nameof(vm.SelectedRoles),
+                    $"Cannot disable '{role.Name}' because {assignedCount} user(s) are assigned to it. Reassign those users first.");
+            }
+        }
+        if (!ModelState.IsValid) return View(vm);
 
-        TempData["Toast"] = $"Tenant '{tenant.Name}' updated.";
-        TempData["ToastTone"] = "success";
-        return RedirectToAction(nameof(Details), new { id });
+        var adminRole = currentRoles.FirstOrDefault(r => r.Name == "Admin");
+        if (adminRole == null)
+        {
+            ModelState.AddModelError(nameof(vm.SelectedRoles), "The mandatory Admin role is missing for this tenant.");
+            return View(vm);
+        }
+
+        var adminUser = await _context.Users.IgnoreQueryFilters()
+            .Where(u => u.TenantId == vm.Id && u.RoleId == adminRole.Id && !u.IsSuperAdmin)
+            .OrderBy(u => u.Id).FirstOrDefaultAsync();
+
+        if (adminUser == null)
+        {
+            ModelState.AddModelError(nameof(vm.AdminUsername), "Tenant Admin user could not be found.");
+            return View(vm);
+        }
+
+        var usernameTaken = await _context.Users.IgnoreQueryFilters().AnyAsync(u =>
+            u.TenantId == vm.Id && u.Id != adminUser.Id && u.Username == vm.AdminUsername);
+        var emailTaken = await _context.Users.IgnoreQueryFilters().AnyAsync(u =>
+            u.TenantId == vm.Id && u.Id != adminUser.Id && u.Email == vm.AdminEmail);
+        if (usernameTaken) ModelState.AddModelError(nameof(vm.AdminUsername), "Username already exists in this tenant.");
+        if (emailTaken) ModelState.AddModelError(nameof(vm.AdminEmail), "Email already exists in this tenant.");
+        if (!ModelState.IsValid) return View(vm);
+
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            tenant.Name = vm.CompanyName;
+            tenant.Subdomain = vm.Subdomain;
+            tenant.ContactEmail = vm.ContactEmail;
+            tenant.PlanId = vm.PlanId;
+            tenant.TrialEndsAt = vm.TrialEndsAt;
+            tenant.IsActive = vm.IsActive;
+
+            adminUser.FullName = vm.AdminFullName;
+            adminUser.Username = vm.AdminUsername;
+            adminUser.Email = vm.AdminEmail;
+
+            foreach (var role in rolesToRemove) _context.Roles.Remove(role);
+
+            var permissions = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
+            foreach (var roleName in vm.SelectedRoles.Where(name => currentRoles.All(r => !r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))))
+            {
+                var template = RoleTemplates.Templates[roleName];
+                var newRole = new Role
+                {
+                    TenantId = vm.Id,
+                    Name = roleName,
+                    Description = template.Description,
+                    IsSystem = roleName == "Admin"
+                };
+                _context.Roles.Add(newRole);
+                await _context.SaveChangesAsync();
+                foreach (var permissionKey in template.Permissions)
+                {
+                    if (permissions.TryGetValue(permissionKey, out var permissionId))
+                        _context.RolePermissions.Add(new RolePermission { RoleId = newRole.Id, PermissionId = permissionId });
+                }
+            }
+
+            await _context.SaveChangesAsync();
+            await tx.CommitAsync();
+            TempData["Toast"] = $"Tenant '{tenant.Name}' updated successfully.";
+            TempData["ToastTone"] = "success";
+            return RedirectToAction(nameof(Details), new { id = vm.Id });
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync();
+            ModelState.AddModelError("", "Unable to update tenant: " + ex.Message);
+            return View(vm);
+        }
     }
 
     // ─── Deactivate ────────────────────────────────────
