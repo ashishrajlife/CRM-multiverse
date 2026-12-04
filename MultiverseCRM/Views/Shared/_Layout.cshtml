@@ -7,7 +7,8 @@
         ("Ads",       "bi-megaphone",    "Marketing & Ads"),
         ("Deals",        "bi-briefcase",    "Deals"),
         ("Projects", "bi-folder2-open", "Projects"),
-        ("Properties", "bi-house",         "Properties")
+        ("Properties", "bi-house",         "Properties"),
+        ("Users",     "bi-people",       "Users") 
     };
     var overdueBadge = ViewBag.OverdueBadge as int?;
 }
@@ -166,7 +167,7 @@
                     }
                 }
             </ul>
-
+    
             <div class="sidebar-footer">
                 <a asp-controller="Account" asp-action="Logout"
                    class="btn btn-outline-secondary btn-sm w-100">

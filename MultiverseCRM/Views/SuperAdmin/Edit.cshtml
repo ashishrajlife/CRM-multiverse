@@ -1,0 +1,63 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Edit Tenant";
+    var tenant = ViewBag.Tenant as MultiverseCRM.Models.Tenant;
+    var plans = ViewBag.Plans as List<MultiverseCRM.Models.Plan> ?? new();
+}
+
+<div class="container py-4" style="max-width: 700px;">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>✏️ Edit Tenant</h2>
+        <a asp-action="Details" asp-route-id="@tenant.Id" class="btn btn-outline-secondary">← Back</a>
+    </div>
+
+    <form asp-action="Edit" asp-route-id="@tenant.Id" method="post" class="card border-0 shadow-sm">
+        @Html.AntiForgeryToken()
+        <div class="card-body p-4">
+
+            <div class="mb-3">
+                <label class="form-label">Company Name</label>
+                <input name="companyName" class="form-control" value="@tenant.Name" required />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Subdomain</label>
+                <input class="form-control" value="@tenant.Subdomain" disabled />
+                <small class="text-muted">Cannot be changed (affects login).</small>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Plan</label>
+                <select name="planId" class="form-select" required>
+                    @foreach (var p in plans)
+                    {
+                        <option value="@p.Id" selected="@(tenant.PlanId == p.Id)">
+                            @p.Name — ₹@p.Price (Max @p.MaxUsers users, @p.MaxLeads leads)
+                        </option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Trial Ends At</label>
+                <input name="trialEndsAt" type="date" class="form-control"
+                       value="@tenant.TrialEndsAt?.ToString("yyyy-MM-dd")" />
+            </div>
+
+            <div class="mb-4">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" name="isActive" value="true"
+                           id="isActive" @(tenant.IsActive ? "checked" : "") />
+                    <label class="form-check-label" for="isActive">Active</label>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-check-lg"></i> Save Changes
+                </button>
+                <a asp-action="Details" asp-route-id="@tenant.Id" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </div>
+    </form>
+</div>

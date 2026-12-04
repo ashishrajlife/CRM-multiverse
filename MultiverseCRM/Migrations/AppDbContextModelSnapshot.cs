@@ -666,6 +666,104 @@ namespace MultiverseCRM.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.Plan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FeaturesJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MaxLeads")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxUsers")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Plans");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "14-day free trial",
+                            IsActive = true,
+                            MaxLeads = 50,
+                            MaxUsers = 2,
+                            Name = "Trial",
+                            Price = 0m,
+                            SortOrder = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "For small teams",
+                            IsActive = true,
+                            MaxLeads = 500,
+                            MaxUsers = 5,
+                            Name = "Standard",
+                            Price = 999m,
+                            SortOrder = 2
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "For growing businesses",
+                            IsActive = true,
+                            MaxLeads = 5000,
+                            MaxUsers = 20,
+                            Name = "Pro",
+                            Price = 2999m,
+                            SortOrder = 3
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Unlimited everything",
+                            IsActive = true,
+                            MaxLeads = 999999,
+                            MaxUsers = 100,
+                            Name = "Premium",
+                            Price = 9999m,
+                            SortOrder = 4
+                        });
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.Project", b =>
                 {
                     b.Property<int>("Id")
@@ -1074,6 +1172,10 @@ namespace MultiverseCRM.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit");
 
@@ -1131,10 +1233,8 @@ namespace MultiverseCRM.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("Plan")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                    b.Property<int>("PlanId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Subdomain")
                         .IsRequired()
@@ -1145,6 +1245,8 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PlanId");
 
                     b.HasIndex("Subdomain")
                         .IsUnique();
@@ -1356,6 +1458,17 @@ namespace MultiverseCRM.Migrations
                     b.Navigation("Permission");
 
                     b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.Tenant", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Plan", "Plan")
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Plan");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.User", b =>

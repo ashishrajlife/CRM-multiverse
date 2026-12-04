@@ -1,0 +1,129 @@
+@model MultiverseCRM.ViewModels.AddTenantViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Add Tenant";
+}
+
+<div class="container py-4" style="max-width: 800px;">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h2>➕ Add New Tenant</h2>
+        <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
+    </div>
+
+    <form asp-action="AddTenant" method="post" class="card shadow-sm">
+        @Html.AntiForgeryToken()
+        <div class="card-body p-4">
+
+            <div asp-validation-summary="All" class="alert alert-danger d-none-if-empty"></div>
+
+            <!-- ═══ COMPANY ═══ -->
+            <h5 class="mb-3 border-bottom pb-2">Company Details</h5>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label asp-for="CompanyName" class="form-label">Company Name *</label>
+                    <input asp-for="CompanyName" class="form-control" placeholder="Omexotica" />
+                    <span asp-validation-for="CompanyName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Subdomain" class="form-label">Company Code *</label>
+                    <input asp-for="Subdomain" class="form-control" placeholder="omexotica" 
+                           pattern="[a-z0-9-]+" style="text-transform:lowercase;" />
+                    <small class="text-muted">Only lowercase, numbers, hyphens. Used for login.</small>
+                    <span asp-validation-for="Subdomain" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="PlanId" class="form-label">Plan *</label>
+                    <select asp-for="PlanId" class="form-select" id="planSelect">
+                        <option value="">-- Select --</option>
+                        @foreach (var p in Model.AvailablePlans)
+                        {
+                            <option value="@p.Id" data-users="@p.MaxUsers" data-leads="@p.MaxLeads">
+                                @p.Name — ₹@p.Price (Max @p.MaxUsers users, @p.MaxLeads leads)
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="PlanId" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="TrialDays" class="form-label">Trial Days</label>
+                    <input asp-for="TrialDays" type="number" class="form-control" min="0" max="365" />
+                </div>
+            </div>
+
+            <!-- ═══ ADMIN USER ═══ -->
+            <h5 class="mb-3 border-bottom pb-2">Admin User</h5>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label asp-for="AdminFullName" class="form-label">Full Name *</label>
+                    <input asp-for="AdminFullName" class="form-control" placeholder="Rajesh Kumar" />
+                    <span asp-validation-for="AdminFullName" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="AdminUsername" class="form-label">Username *</label>
+                    <input asp-for="AdminUsername" class="form-control" placeholder="admin" />
+                    <span asp-validation-for="AdminUsername" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="AdminEmail" class="form-label">Email *</label>
+                    <input asp-for="AdminEmail" type="email" class="form-control" placeholder="admin@omexotica.com" />
+                    <span asp-validation-for="AdminEmail" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="AdminPassword" class="form-label">Password *</label>
+                    <input asp-for="AdminPassword" type="text" class="form-control" placeholder="min 6 characters" />
+                    <span asp-validation-for="AdminPassword" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <!-- ═══ ROLES ═══ -->
+            <h5 class="mb-3 border-bottom pb-2">Roles to Create</h5>
+            <div class="alert alert-info small">
+                <i class="bi bi-info-circle"></i> Admin is mandatory. Tick the roles you want this tenant to have.
+            </div>
+            <div class="row g-2 mb-4">
+                @{
+                    var rolesList = new[] {
+                        ("Admin", "Full access — cannot be unchecked"),
+                        ("Manager", "Team management + reports"),
+                        ("Telecaller", "Calls and follow-ups only"),
+                        ("Sales Executive", "Leads and deals"),
+                        ("Receptionist", "Walk-in leads and basic info")
+                    };
+                }
+                @foreach (var (name, desc) in rolesList)
+                {
+                    var isAdmin = name == "Admin";
+                    var isChecked = Model.SelectedRoles.Contains(name);
+                    <div class="col-md-6">
+                        <div class="form-check border rounded p-2">
+                            <input class="form-check-input" type="checkbox"
+                                   name="SelectedRoles" value="@name"
+                                   id="role_@name.Replace(" ", "")"
+                                   @(isChecked ? "checked" : "")
+                                   @(isAdmin ? "disabled checked" : "") />
+                            @if (isAdmin)
+                            {
+                                <input type="hidden" name="SelectedRoles" value="Admin" />
+                            }
+                            <label class="form-check-label" for="role_@name.Replace(" ", "")">
+                                <strong>@name</strong>
+                                <br /><small class="text-muted">@desc</small>
+                            </label>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="bi bi-check-lg"></i> Create Tenant
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

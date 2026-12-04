@@ -11,8 +11,8 @@ public class Tenant
     [Required, MaxLength(100)]
     public string Subdomain { get; set; } = "";
 
-    [MaxLength(50)]
-    public string Plan { get; set; } = "Starter";
+    public int PlanId { get; set; }
+    public Plan Plan { get; set; } = null!;
 
     public bool IsActive { get; set; } = true;
     public DateTime? TrialEndsAt { get; set; }

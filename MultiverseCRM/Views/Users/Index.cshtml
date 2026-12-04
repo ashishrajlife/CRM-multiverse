@@ -1,0 +1,152 @@
+@model List<MultiverseCRM.Models.User>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Users";
+    var tenant = ViewBag.Tenant as MultiverseCRM.Models.Tenant;
+    var currentCount = (int)ViewBag.CurrentCount;
+    var maxUsers = (int)ViewBag.MaxUsers;
+    var canAddMore = (bool)ViewBag.CanAddMore;
+}
+
+<div class="container-fluid p-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-0">👥 Users</h2>
+            <small class="text-muted">
+                Plan: <strong>@tenant?.Plan?.Name</strong> · @currentCount of @maxUsers users used
+            </small>
+        </div>
+        @if (canAddMore)
+        {
+            <a asp-action="Add" class="btn btn-primary">
+                <i class="bi bi-plus-lg"></i> Add User
+            </a>
+        }
+        else
+        {
+            <button class="btn btn-secondary" disabled title="Plan limit reached">
+                <i class="bi bi-lock"></i> Plan Limit Reached
+            </button>
+        }
+    </div>
+
+    @if (!canAddMore)
+    {
+        <div class="alert alert-warning d-flex align-items-center">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <div>
+                You've reached your plan's user limit (@maxUsers). Contact support to upgrade.
+            </div>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Username</th>
+                        <th>Full Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Last Login</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model)
+                    {
+                        <tr id="user-row-@u.Id">
+                            <td>
+                                <strong>@u.Username</strong>
+                                @if (u.IsSuperAdmin)
+                                {
+                                    <span class="badge bg-warning text-dark ms-1">Super</span>
+                                }
+                            </td>
+                            <td>@u.FullName</td>
+                            <td class="text-muted small">@u.Email</td>
+                            <td><span class="badge bg-info">@u.Role?.Name</span></td>
+                            <td>
+                                @if (u.IsActive)
+                                { <span class="badge bg-success">Active</span> }
+                                else
+                                { <span class="badge bg-danger">Inactive</span> }
+                            </td>
+                            <td class="text-muted small">
+                                @(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm") ?? "Never")
+                            </td>
+                            <td class="text-end">
+                                @if (!u.IsSuperAdmin)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@u.Id"
+                                       class="btn btn-sm btn-outline-warning" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    @if (u.IsActive)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger deactivate-btn"
+                                                data-id="@u.Id" data-name="@u.Username" title="Deactivate">
+                                            <i class="bi bi-pause-circle"></i>
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-success activate-btn"
+                                                data-id="@u.Id" data-name="@u.Username" title="Activate">
+                                            <i class="bi bi-play-circle"></i>
+                                        </button>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="7" class="text-center py-5 text-muted">
+                            No users yet. <a asp-action="Add">Add one?</a>
+                        </td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const antiForgery = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+            async function toggleUser(id, action) {
+                const res = await fetch(`/Users/${action}/${id}`, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': antiForgery }
+                });
+                const data = await res.json();
+                if (data.success) {
+                    crmToast(data.message, 'success');
+                    setTimeout(() => location.reload(), 800);
+                } else {
+                    crmToast(data.message || 'Failed.', 'error');
+                }
+            }
+
+            document.querySelectorAll('.deactivate-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (confirm(`Deactivate '${btn.dataset.name}'? They won't be able to login.`))
+                        toggleUser(btn.dataset.id, 'Deactivate');
+                });
+            });
+
+            document.querySelectorAll('.activate-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (confirm(`Activate '${btn.dataset.name}'?`))
+                        toggleUser(btn.dataset.id, 'Activate');
+                });
+            });
+        })();
+    </script>
+}

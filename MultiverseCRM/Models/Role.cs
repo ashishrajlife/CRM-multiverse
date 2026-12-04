@@ -10,6 +10,9 @@ public class Role
 
     [Required, MaxLength(50)]
     public string Name { get; set; } = "Admin";   // Admin | Manager | Agent
+    
+    [MaxLength(200)]
+    public string? Description { get; set; } 
 
     public bool IsSystem { get; set; }             // true = can't delete
     public ICollection<RolePermission> Permissions { get; set; } = new List<RolePermission>();

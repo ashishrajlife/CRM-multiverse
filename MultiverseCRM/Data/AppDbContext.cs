@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<Property> Properties { get; set; } = null!;
     public DbSet<PropertyImage> PropertyImages { get; set; } = null!;
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+    public DbSet<Plan> Plans { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -261,6 +262,29 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<LookupOption>()
             .HasQueryFilter(o => !_tenant.HasTenant || o.TenantId == _tenant.TenantId);
+
+        // Plan
+        modelBuilder.Entity<Plan>(b =>
+        {
+            b.HasIndex(p => p.Name).IsUnique();
+            b.Property(p => p.Price).HasPrecision(18, 2);
+        });
+
+        // Plan seed
+        modelBuilder.Entity<Plan>().HasData(
+            new Plan { Id = 1, Name = "Trial",    Description = "14-day free trial",       Price = 0,    MaxUsers = 2,   MaxLeads = 50,     SortOrder = 1, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new Plan { Id = 2, Name = "Standard", Description = "For small teams",          Price = 999,  MaxUsers = 5,   MaxLeads = 500,    SortOrder = 2, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new Plan { Id = 3, Name = "Pro",      Description = "For growing businesses",   Price = 2999, MaxUsers = 20,  MaxLeads = 5000,   SortOrder = 3, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new Plan { Id = 4, Name = "Premium",  Description = "Unlimited everything",     Price = 9999, MaxUsers = 100, MaxLeads = 999999, SortOrder = 4, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
+        );
+
+        // Tenant → Plan FK
+        modelBuilder.Entity<Tenant>()
+            .HasOne(t => t.Plan)
+            .WithMany()
+            .HasForeignKey(t => t.PlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+
     }
 
     // ═══════════════════════════════════════════════════════

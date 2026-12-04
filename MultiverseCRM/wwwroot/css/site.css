@@ -142,7 +142,6 @@ a { text-underline-offset: 3px; }
 .app-shell { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 
 .sidebar {
-    display: flex;
     flex-direction: column;
     width: 16.5rem;
     flex-shrink: 0;
