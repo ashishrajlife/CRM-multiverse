@@ -11,6 +11,7 @@ namespace MultiverseCRM.Controllers;
 public class SuperAdminController : Controller
 {
     private readonly AppDbContext _context;
+    private const string DeletePassword = "1234";
 
     public SuperAdminController(AppDbContext context) => _context = context;
 
@@ -23,6 +24,20 @@ public class SuperAdminController : Controller
         .ThenBy(x => x.Name)
         .ToList();
 
+    private async Task<List<PlanOption>> GetPlanOptionsAsync() =>
+        await _context.Plans
+            .Where(p => p.IsActive)
+            .OrderBy(p => p.SortOrder)
+            .Select(p => new PlanOption
+            {
+                Id = p.Id,
+                Name = p.Name,
+                Price = p.Price,
+                MaxUsers = p.MaxUsers,
+                MaxLeads = p.MaxLeads
+            })
+            .ToListAsync();
+
     // ─── Dashboard with filters ────────────────────────
     public async Task<IActionResult> Index(
         string? search,
@@ -32,6 +47,7 @@ public class SuperAdminController : Controller
     {
         if (!IsSuperAdmin()) return Forbid();
 
+        if (page < 1) page = 1;
         const int pageSize = 20;
 
         var query = _context.Tenants
@@ -39,7 +55,6 @@ public class SuperAdminController : Controller
             .Include(t => t.Plan)
             .AsQueryable();
 
-        // Search
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToLower();
@@ -49,11 +64,9 @@ public class SuperAdminController : Controller
                 (t.ContactEmail != null && t.ContactEmail.ToLower().Contains(s)));
         }
 
-        // Plan filter
         if (planId.HasValue && planId > 0)
             query = query.Where(t => t.PlanId == planId.Value);
 
-        // Status filter
         if (status == "active")
             query = query.Where(t => t.IsActive);
         else if (status == "inactive")
@@ -67,7 +80,6 @@ public class SuperAdminController : Controller
             .Take(pageSize)
             .ToListAsync();
 
-        // Bulk counts (avoid N+1)
         var tenantIds = tenants.Select(t => t.Id).ToList();
 
         var userCounts = await _context.Users.IgnoreQueryFilters()
@@ -88,7 +100,6 @@ public class SuperAdminController : Controller
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count);
 
-        // Global stats
         var allTenants = await _context.Tenants.IgnoreQueryFilters()
             .Include(t => t.Plan)
             .ToListAsync();
@@ -103,12 +114,11 @@ public class SuperAdminController : Controller
             t.TrialEndsAt.Value <= DateTime.UtcNow.AddDays(7));
         ViewBag.MRR = allTenants.Where(t => t.IsActive).Sum(t => t.Plan?.Price ?? 0);
 
-        // Filter state
         ViewBag.Search = search;
         ViewBag.PlanId = planId;
         ViewBag.Status = status;
         ViewBag.Page = page;
-        ViewBag.TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        ViewBag.TotalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
         ViewBag.Plans = await _context.Plans.Where(p => p.IsActive)
             .OrderBy(p => p.SortOrder).ToListAsync();
 
@@ -128,15 +138,7 @@ public class SuperAdminController : Controller
         var vm = new AddTenantViewModel
         {
             AvailableRoles = GetRoleOptions(),
-            AvailablePlans = await _context.Plans
-                .Where(p => p.IsActive)
-                .OrderBy(p => p.SortOrder)
-                .Select(p => new PlanOption
-                {
-                    Id = p.Id, Name = p.Name, Price = p.Price,
-                    MaxUsers = p.MaxUsers, MaxLeads = p.MaxLeads
-                })
-                .ToListAsync()
+            AvailablePlans = await GetPlanOptionsAsync()
         };
 
         return View(vm);
@@ -156,17 +158,9 @@ public class SuperAdminController : Controller
         if (!vm.SelectedRoles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
             vm.SelectedRoles.Insert(0, "Admin");
 
-        vm.AvailablePlans = await _context.Plans
-            .Where(p => p.IsActive)
-            .OrderBy(p => p.SortOrder)
-            .Select(p => new PlanOption
-            {
-                Id = p.Id, Name = p.Name, Price = p.Price,
-                MaxUsers = p.MaxUsers, MaxLeads = p.MaxLeads
-            })
-            .ToListAsync();
+        vm.AvailablePlans = await GetPlanOptionsAsync();
 
-        var subLower = vm.Subdomain.ToLower().Trim();
+        var subLower = (vm.Subdomain ?? "").ToLower().Trim();
         if (await _context.Tenants.IgnoreQueryFilters().AnyAsync(t => t.Subdomain == subLower))
             ModelState.AddModelError(nameof(vm.Subdomain), "Subdomain already taken.");
 
@@ -180,7 +174,7 @@ public class SuperAdminController : Controller
         if (!ModelState.IsValid)
             return View(vm);
 
-        using var tx = await _context.Database.BeginTransactionAsync();
+        await using var tx = await _context.Database.BeginTransactionAsync();
         try
         {
             var tenant = new Tenant
@@ -191,15 +185,14 @@ public class SuperAdminController : Controller
                 IsActive = true,
                 TrialEndsAt = vm.TrialDays > 0 ? DateTime.UtcNow.AddDays(vm.TrialDays) : null,
                 CreatedAt = DateTime.UtcNow,
-                ContactEmail = vm.AdminEmail
+                ContactEmail = vm.AdminEmail.Trim()
             };
             _context.Tenants.Add(tenant);
             await _context.SaveChangesAsync();
 
-            var allPermissions = await _context.Permissions.ToListAsync();
-            var permMap = allPermissions.ToDictionary(p => p.Key, p => p.Id);
-
+            var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
             var createdRoles = new Dictionary<string, Role>();
+
             foreach (var roleName in vm.SelectedRoles.Distinct())
             {
                 if (!RoleTemplates.Templates.TryGetValue(roleName, out var template))
@@ -305,7 +298,6 @@ public class SuperAdminController : Controller
         ViewBag.LeadCount = await _context.Leads.IgnoreQueryFilters().CountAsync(l => l.TenantId == id);
         ViewBag.DealCount = await _context.Deals.IgnoreQueryFilters().CountAsync(d => d.TenantId == id);
         ViewBag.ProjectCount = await _context.Projects.IgnoreQueryFilters().CountAsync(p => p.TenantId == id);
-        ViewBag.PropertyCount = await _context.Properties.IgnoreQueryFilters().CountAsync(p => p.TenantId == id);
 
         return View();
     }
@@ -344,13 +336,7 @@ public class SuperAdminController : Controller
             AdminEmail = adminUser?.Email ?? tenant.ContactEmail ?? "",
             SelectedRoles = roles.Select(r => r.Name).ToList(),
             AvailableRoles = GetRoleOptions(),
-            AvailablePlans = await _context.Plans.Where(p => p.IsActive)
-                .OrderBy(p => p.SortOrder)
-                .Select(p => new PlanOption
-                {
-                    Id = p.Id, Name = p.Name, Price = p.Price,
-                    MaxUsers = p.MaxUsers, MaxLeads = p.MaxLeads
-                }).ToListAsync()
+            AvailablePlans = await GetPlanOptionsAsync()
         };
 
         return View(vm);
@@ -364,13 +350,7 @@ public class SuperAdminController : Controller
         if (!IsSuperAdmin()) return Forbid();
 
         vm.AvailableRoles = GetRoleOptions();
-        vm.AvailablePlans = await _context.Plans.Where(p => p.IsActive)
-            .OrderBy(p => p.SortOrder)
-            .Select(p => new PlanOption
-            {
-                Id = p.Id, Name = p.Name, Price = p.Price,
-                MaxUsers = p.MaxUsers, MaxLeads = p.MaxLeads
-            }).ToListAsync();
+        vm.AvailablePlans = await GetPlanOptionsAsync();
 
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == vm.Id);
@@ -503,13 +483,14 @@ public class SuperAdminController : Controller
 
     // ─── Deactivate ────────────────────────────────────
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Deactivate(int id)
     {
         if (!IsSuperAdmin()) return Forbid();
 
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == id);
-        if (tenant == null) return NotFound();
+        if (tenant == null) return Json(new { success = false, message = "Tenant not found." });
 
         tenant.IsActive = false;
         await _context.SaveChangesAsync();
@@ -519,17 +500,67 @@ public class SuperAdminController : Controller
 
     // ─── Activate ──────────────────────────────────────
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Activate(int id)
     {
         if (!IsSuperAdmin()) return Forbid();
 
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .FirstOrDefaultAsync(t => t.Id == id);
-        if (tenant == null) return NotFound();
+        if (tenant == null) return Json(new { success = false, message = "Tenant not found." });
 
         tenant.IsActive = true;
         await _context.SaveChangesAsync();
 
         return Json(new { success = true, message = $"'{tenant.Name}' activated." });
+    }
+
+    // ─── Delete (password protected: 1234) ─────────────
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, string? password)
+    {
+        if (!IsSuperAdmin()) return Forbid();
+
+        if ((password ?? "").Trim() != DeletePassword)
+            return Json(new { success = false, field = "password", message = "Incorrect password." });
+
+        var tenant = await _context.Tenants.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == id);
+        if (tenant == null)
+            return Json(new { success = false, message = "Tenant not found." });
+
+        var name = tenant.Name;
+
+        await using var tx = await _context.Database.BeginTransactionAsync();
+        try
+        {
+            var roleIds = await _context.Roles.IgnoreQueryFilters()
+                .Where(r => r.TenantId == id)
+                .Select(r => r.Id)
+                .ToListAsync();
+
+            await _context.Deals.IgnoreQueryFilters().Where(d => d.TenantId == id).ExecuteDeleteAsync();
+            await _context.Leads.IgnoreQueryFilters().Where(l => l.TenantId == id).ExecuteDeleteAsync();
+            await _context.Properties.IgnoreQueryFilters().Where(p => p.TenantId == id).ExecuteDeleteAsync();
+            await _context.Projects.IgnoreQueryFilters().Where(p => p.TenantId == id).ExecuteDeleteAsync();
+            await _context.Users.IgnoreQueryFilters().Where(u => u.TenantId == id).ExecuteDeleteAsync();
+            await _context.RolePermissions.Where(rp => roleIds.Contains(rp.RoleId)).ExecuteDeleteAsync();
+            await _context.Roles.IgnoreQueryFilters().Where(r => r.TenantId == id).ExecuteDeleteAsync();
+            await _context.Tenants.IgnoreQueryFilters().Where(t => t.Id == id).ExecuteDeleteAsync();
+
+            await tx.CommitAsync();
+
+            return Json(new { success = true, message = $"'{name}' deleted." });
+        }
+        catch (Exception)
+        {
+            await tx.RollbackAsync();
+            return Json(new
+            {
+                success = false,
+                message = $"Could not delete '{name}' because it still has linked data. Deactivate it instead."
+            });
+        }
     }
 }

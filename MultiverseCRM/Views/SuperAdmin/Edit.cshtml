@@ -4,101 +4,224 @@
     ViewData["Title"] = "Edit Tenant";
 }
 
-<div class="container py-4" style="max-width: 900px;">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>✏️ Edit Tenant</h2>
-        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">← Back</a>
+<div class="sa-page">
+    <div class="sa-head">
+        <h1 class="sa-title">✏️ Edit Tenant</h1>
+        <div class="sa-head-actions">
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">← Back</a>
+        </div>
     </div>
 
-    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="card border-0 shadow-sm">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post" class="sa-form" id="tenantForm" novalidate>
         @Html.AntiForgeryToken()
         <input asp-for="Id" type="hidden" />
-        <div class="card-body p-4">
-            <div asp-validation-summary="All" class="alert alert-danger"></div>
 
-            <h5 class="mb-3 border-bottom pb-2">Company Details</h5>
-            <div class="row g-3 mb-4">
-                <div class="col-md-6">
-                    <label asp-for="CompanyName" class="form-label">Company Name *</label>
-                    <input asp-for="CompanyName" class="form-control" />
-                    <span asp-validation-for="CompanyName" class="text-danger small"></span>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="Subdomain" class="form-label">Subdomain *</label>
-                    <input asp-for="Subdomain" class="form-control" />
-                    <span asp-validation-for="Subdomain" class="text-danger small"></span>
-                    <small class="text-muted">Changing this changes the tenant's login URL.</small>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="ContactEmail" class="form-label">Contact Email</label>
-                    <input asp-for="ContactEmail" type="email" class="form-control" />
-                    <span asp-validation-for="ContactEmail" class="text-danger small"></span>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="PlanId" class="form-label">Subscription Plan *</label>
-                    <select asp-for="PlanId" class="form-select">
-                        <option value="">-- Select plan --</option>
-                        @foreach (var plan in Model.AvailablePlans)
-                        {
-                            <option value="@plan.Id">@plan.Name — ₹@plan.Price (Max @plan.MaxUsers users)</option>
-                        }
-                    </select>
-                    <span asp-validation-for="PlanId" class="text-danger small"></span>
-                </div>
-                <div class="col-md-6">
-                    <label asp-for="TrialEndsAt" class="form-label">Trial Ends At</label>
-                    <input asp-for="TrialEndsAt" type="date" class="form-control" />
-                </div>
-                <div class="col-md-6 d-flex align-items-end">
-                    <div class="form-check form-switch mb-2">
-                        <input asp-for="IsActive" class="form-check-input" />
-                        <label asp-for="IsActive" class="form-check-label">Tenant Active</label>
-                    </div>
-                </div>
-            </div>
+        <div asp-validation-summary="All" class="sa-alert danger"></div>
 
-            <h5 class="mb-3 border-bottom pb-2">Tenant Admin Account</h5>
-            <div class="row g-3 mb-4">
-                <div class="col-md-4">
-                    <label asp-for="AdminFullName" class="form-label">Admin Full Name *</label>
-                    <input asp-for="AdminFullName" class="form-control" />
-                    <span asp-validation-for="AdminFullName" class="text-danger small"></span>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="AdminUsername" class="form-label">Admin Username *</label>
-                    <input asp-for="AdminUsername" class="form-control" />
-                    <span asp-validation-for="AdminUsername" class="text-danger small"></span>
-                </div>
-                <div class="col-md-4">
-                    <label asp-for="AdminEmail" class="form-label">Admin Email *</label>
-                    <input asp-for="AdminEmail" type="email" class="form-control" />
-                    <span asp-validation-for="AdminEmail" class="text-danger small"></span>
-                </div>
-            </div>
-
-            <h5 class="mb-3 border-bottom pb-2">Configure Tenant Roles</h5>
-            <div class="alert alert-info small">Admin is mandatory. A role assigned to existing users cannot be disabled until those users are reassigned.</div>
-            <div class="row g-2 mb-4">
-                @foreach (var role in Model.AvailableRoles)
-                {
-                    var isAdmin = role.Name == "Admin";
-                    var isChecked = Model.SelectedRoles.Contains(role.Name);
-                    var roleId = "edit_role_" + role.Name.Replace(" ", "");
-                    <div class="col-md-6">
-                        <div class="form-check border rounded p-3">
-                            <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@role.Name" id="@roleId" @(isChecked || isAdmin ? "checked" : null) @(isAdmin ? "disabled" : null) />
-                            @if (isAdmin) { <input type="hidden" name="SelectedRoles" value="Admin" /> }
-                            <label class="form-check-label" for="@roleId"><strong>@role.Name</strong><br /><small class="text-muted">@role.Description</small></label>
+        <div class="sa-form-grid">
+            <div class="sa-form-main">
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-building"></i> Company Details</div>
+                    <div class="sa-card-body">
+                        <div class="sa-fields">
+                            <div>
+                                <label asp-for="CompanyName" class="form-label">Company Name *</label>
+                                <input asp-for="CompanyName" class="form-control" />
+                                <span asp-validation-for="CompanyName" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="Subdomain" class="form-label">Subdomain *</label>
+                                <input asp-for="Subdomain" class="form-control" />
+                                <small class="sa-hint">Changing this changes the tenant's login URL.</small>
+                                <span asp-validation-for="Subdomain" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="ContactEmail" class="form-label">Contact Email</label>
+                                <input asp-for="ContactEmail" type="email" class="form-control" />
+                                <span asp-validation-for="ContactEmail" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="PlanId" class="form-label">Subscription Plan *</label>
+                                <select asp-for="PlanId" class="form-select">
+                                    <option value="">-- Select plan --</option>
+                                    @foreach (var plan in Model.AvailablePlans)
+                                    {
+                                        <option value="@plan.Id">@plan.Name — ₹@plan.Price (Max @plan.MaxUsers users)</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="PlanId" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="TrialEndsAt" class="form-label">Trial Ends At</label>
+                                <input asp-for="TrialEndsAt" type="date" class="form-control" />
+                            </div>
+                            <div>
+                                <label class="form-label d-block">&nbsp;</label>
+                                <div class="sa-switch form-check form-switch">
+                                    <input asp-for="IsActive" class="form-check-input" />
+                                    <label asp-for="IsActive" class="form-check-label mb-0">Tenant Active</label>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                }
+                </div>
+
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-person-badge"></i> Tenant Admin Account</div>
+                    <div class="sa-card-body">
+                        <div class="sa-fields">
+                            <div>
+                                <label asp-for="AdminFullName" class="form-label">Admin Full Name *</label>
+                                <input asp-for="AdminFullName" class="form-control" />
+                                <span asp-validation-for="AdminFullName" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="AdminUsername" class="form-label">Admin Username *</label>
+                                <input asp-for="AdminUsername" class="form-control" />
+                                <span asp-validation-for="AdminUsername" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="AdminEmail" class="form-label">Admin Email *</label>
+                                <input asp-for="AdminEmail" type="email" class="form-control" />
+                                <span asp-validation-for="AdminEmail" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label for="NewAdminPassword" class="form-label">New Admin Password</label>
+                                <div class="field-wrap">
+                                    <input type="password" id="NewAdminPassword" name="NewAdminPassword"
+                                           class="form-control" placeholder="Leave blank to keep current"
+                                           autocomplete="new-password" />
+                                    <button type="button" class="pw-toggle" id="pwEye" aria-label="Show password" aria-pressed="false">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <small class="sa-hint">Optional. Fill only if you want to change the admin password.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1"><i class="bi bi-check-lg"></i> Save Changes</button>
-                <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+            <div class="sa-side">
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-shield-check"></i> Configure Tenant Roles</div>
+                    <div class="sa-card-body">
+                        <div class="sa-alert info small mb-3">Admin is mandatory. A role assigned to existing users cannot be disabled until those users are reassigned.</div>
+                        <div class="sa-roles">
+                            @foreach (var role in Model.AvailableRoles)
+                            {
+                                var isAdmin = role.Name == "Admin";
+                                var isChecked = Model.SelectedRoles.Contains(role.Name);
+                                var roleId = "edit_role_" + role.Name.Replace(" ", "");
+                                <label class="sa-role" for="@roleId">
+                                    <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@role.Name" id="@roleId" @(isChecked || isAdmin ? "checked" : null) @(isAdmin ? "disabled" : null) />
+                                    @if (isAdmin) { <input type="hidden" name="SelectedRoles" value="Admin" /> }
+                                    <span><strong>@role.Name</strong><small>@role.Description</small></span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sa-submit">
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <span class="sa-label"><i class="bi bi-check-lg"></i> Save Changes</span>
+                        <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                    </button>
+                    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Cancel</a>
+                </div>
             </div>
         </div>
     </form>
 </div>
-@section Scripts { <partial name="_ValidationScriptsPartial" /> }
+
+<style>
+    .sa-page { width: 100%; padding: clamp(.85rem, 1.6vw, 1.75rem); }
+    .sa-page * { min-width: 0; }
+    .sa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1.15rem; }
+    .sa-title { margin: 0; font-family: var(--font-display); font-weight: 700; letter-spacing: -.02em; color: var(--ink); font-size: clamp(1.2rem, 1rem + .8vw, 1.7rem); }
+    .sa-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+    .sa-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: var(--shadow-glass); color: var(--ink); }
+    .sa-card-head { display: flex; align-items: center; gap: .6rem; padding: .95rem 1.25rem; border-bottom: 1px solid var(--glass-line); font-family: var(--font-display); font-weight: 700; font-size: .98rem; }
+    .sa-card-head i { color: var(--aqua); }
+    .sa-card-body { padding: clamp(1rem, 1.4vw, 1.4rem); }
+
+    .sa-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 1rem; align-items: start; }
+    .sa-form-main > .sa-card + .sa-card { margin-top: 1rem; }
+    .sa-side { position: sticky; top: .5rem; display: grid; gap: 1rem; }
+    .sa-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .sa-hint { display: block; margin-top: .3rem; font-size: .75rem; color: var(--ink-soft); }
+    .sa-form .form-label { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
+    .sa-form .form-control, .sa-form .form-select { min-height: 2.8rem; border-radius: .8rem; border: 1px solid var(--glass-border); background-color: var(--glass); color: var(--ink); font-size: .92rem; }
+    .sa-form .form-control:focus, .sa-form .form-select:focus { border-color: var(--aqua); box-shadow: 0 0 0 .25rem rgba(47, 91, 234, .16); }
+    .sa-form .text-danger { font-size: .78rem; }
+    .sa-switch { display: flex; align-items: center; gap: .75rem; min-height: 2.8rem; padding: 0 .9rem; border: 1px solid var(--glass-border); border-radius: .8rem; }
+    .sa-switch .form-check-input { margin: 0; width: 2.4rem; height: 1.3rem; cursor: pointer; }
+    .validation-summary-valid { display: none !important; }
+    .sa-alert { padding: .8rem 1rem; border-radius: .85rem; font-size: .88rem; margin-bottom: 1rem; }
+    .sa-alert.danger { background: rgba(220, 38, 38, .1); border: 1px solid rgba(220, 38, 38, .3); color: #B91C1C; }
+    .sa-alert.danger ul { margin: 0; padding-left: 1.1rem; }
+    .sa-alert.info { background: rgba(47, 91, 234, .08); border: 1px solid rgba(47, 91, 234, .22); color: var(--ink); }
+    [data-theme="dark"] .sa-alert.danger { color: #FCA5A5; }
+
+    .sa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .65rem; }
+    .sa-role { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem .9rem; border: 1px solid var(--glass-border); border-radius: .9rem; cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease); }
+    .sa-role:hover { border-color: rgba(47, 91, 234, .45); }
+    .sa-role:has(input:checked) { border-color: var(--aqua); background: rgba(47, 91, 234, .07); box-shadow: 0 0 0 .18rem rgba(47, 91, 234, .12); }
+    .sa-role input { margin-top: .2rem; flex: none; }
+    .sa-role strong { display: block; font-size: .9rem; color: var(--ink); }
+    .sa-role small { display: block; color: var(--ink-soft); font-size: .76rem; line-height: 1.35; }
+
+    .sa-submit { display: flex; gap: .6rem; }
+    .sa-submit .btn { min-height: 2.9rem; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
+    .sa-submit .btn-primary { flex: 1 1 auto; }
+
+    @@media (max-width: 1199.98px) {
+        .sa-form-grid { grid-template-columns: minmax(0, 1fr); }
+        .sa-side { position: static; }
+    }
+    @@media (max-width: 767.98px) {
+        .sa-fields { grid-template-columns: minmax(0, 1fr); }
+    }
+</style>
+
+@section Scripts {
+    @if (!ViewData.ModelState.IsValid)
+    {
+        var firstError = ViewData.ModelState.Values.SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+            ?? "Please fix the errors and try again.";
+        <script>
+            window.addEventListener('DOMContentLoaded', function () {
+                if (typeof crmToast === 'function') {
+                    crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(firstError)), 'error');
+                }
+            });
+        </script>
+    }
+
+    <script>
+        (function () {
+            const pw = document.getElementById('NewAdminPassword');
+            const eye = document.getElementById('pwEye');
+            if (pw && eye) {
+                eye.addEventListener('click', function () {
+                    const show = pw.type === 'password';
+                    pw.type = show ? 'text' : 'password';
+                    eye.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+                    eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+                    pw.focus();
+                });
+            }
+
+            const form = document.getElementById('tenantForm');
+            const btn = document.getElementById('submitBtn');
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.querySelector('.sa-label').classList.add('d-none');
+                btn.querySelector('.spinner-border').classList.remove('d-none');
+            });
+        })();
+    </script>
+}

@@ -76,7 +76,6 @@ public class AccountController : Controller
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("MyCookieAuth");
-        TempData["Toast"] = "You have been signed out.";
         TempData["ToastTone"] = "success";
         return RedirectToAction("Login", "Account");
     }

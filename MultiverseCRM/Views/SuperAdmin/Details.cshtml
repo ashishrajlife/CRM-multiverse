@@ -6,170 +6,400 @@
     var users = ViewBag.Users as System.Collections.IEnumerable;
 }
 
-<div class="container-fluid p-4">
+<div class="sa-page">
+    <div id="saAntiForgery">@Html.AntiForgeryToken()</div>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0">@tenant.Name</h2>
-            <small class="text-muted">@tenant.Subdomain</small>
+    <!-- Header -->
+    <div class="sa-head">
+        <div class="sa-head-main">
+            <div class="sa-avatar">@(string.IsNullOrWhiteSpace(tenant.Name) ? "?" : tenant.Name.Substring(0, 1).ToUpper())</div>
+            <div>
+                <h1 class="sa-title">@tenant.Name</h1>
+                <p class="sa-sub">@tenant.Subdomain</p>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a asp-action="Edit" asp-route-id="@tenant.Id" class="btn btn-warning">
+        <div class="sa-head-actions">
+            <a asp-action="Edit" asp-route-id="@tenant.Id" class="btn btn-warning d-inline-flex align-items-center justify-content-center gap-2">
                 <i class="bi bi-pencil"></i> Edit
             </a>
+            @if (tenant.IsActive)
+            {
+                <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-2"
+                        data-sa-action="deactivate" data-id="@tenant.Id" data-name="@tenant.Name">
+                    <i class="bi bi-pause-circle"></i> Deactivate
+                </button>
+            }
+            else
+            {
+                <button type="button" class="btn btn-outline-success d-inline-flex align-items-center justify-content-center gap-2"
+                        data-sa-action="activate" data-id="@tenant.Id" data-name="@tenant.Name">
+                    <i class="bi bi-play-circle"></i> Activate
+                </button>
+            }
+            <button type="button" class="btn btn-outline-danger d-inline-flex align-items-center justify-content-center gap-2"
+                    data-sa-action="delete" data-id="@tenant.Id" data-name="@tenant.Name"
+                    data-redirect="@Url.Action("Index")">
+                <i class="bi bi-trash3"></i> Delete
+            </button>
             <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
         </div>
     </div>
 
     <!-- Info cards -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Plan</div>
-                    <h4 class="mb-0">@tenant.Plan?.Name</h4>
-                    <small class="text-muted">₹@tenant.Plan?.Price.ToString("N0") /mo</small>
-                </div>
+    <div class="sa-stat-grid">
+        <div class="sa-card sa-stat">
+            <div class="sa-stat-label">Plan</div>
+            <div class="sa-stat-value">@tenant.Plan?.Name</div>
+            <div class="sa-stat-note">₹@tenant.Plan?.Price.ToString("N0") /mo</div>
+        </div>
+        <div class="sa-card sa-stat">
+            <div class="sa-stat-label">Status</div>
+            <div class="mt-2">
+                @if (tenant.IsActive)
+                { <span class="sa-pill ok">Active</span> }
+                else
+                { <span class="sa-pill off">Inactive</span> }
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Status</div>
-                    @if (tenant.IsActive)
-                    { <span class="badge bg-success fs-6">Active</span> }
-                    else
-                    { <span class="badge bg-danger fs-6">Inactive</span> }
-                </div>
-            </div>
+        <div class="sa-card sa-stat">
+            <div class="sa-stat-label">Trial Ends</div>
+            <div class="sa-stat-value" style="font-size: 1.1rem;">@(tenant.TrialEndsAt?.ToString("dd MMM yyyy") ?? "—")</div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Trial Ends</div>
-                    <h5 class="mb-0">
-                        @(tenant.TrialEndsAt?.ToString("dd MMM yyyy") ?? "—")
-                    </h5>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted small">Created</div>
-                    <h5 class="mb-0">@tenant.CreatedAt.ToString("dd MMM yyyy")</h5>
-                </div>
-            </div>
+        <div class="sa-card sa-stat">
+            <div class="sa-stat-label">Created</div>
+            <div class="sa-stat-value" style="font-size: 1.1rem;">@tenant.CreatedAt.ToString("dd MMM yyyy")</div>
         </div>
     </div>
 
     <!-- Data counts -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <h2 class="mb-0">@ViewBag.UserCount</h2>
-                    <div class="text-muted">Users</div>
-                </div>
-            </div>
+    <div class="sa-kpis">
+        <div class="sa-card sa-kpi">
+            <div class="sa-kpi-icon violet"><i class="bi bi-people"></i></div>
+            <div><div class="sa-kpi-label">Users</div><div class="sa-kpi-value">@ViewBag.UserCount</div></div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <h2 class="mb-0">@ViewBag.LeadCount</h2>
-                    <div class="text-muted">Leads</div>
-                </div>
-            </div>
+        <div class="sa-card sa-kpi">
+            <div class="sa-kpi-icon cyan"><i class="bi bi-funnel"></i></div>
+            <div><div class="sa-kpi-label">Leads</div><div class="sa-kpi-value">@ViewBag.LeadCount</div></div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <h2 class="mb-0">@ViewBag.DealCount</h2>
-                    <div class="text-muted">Deals</div>
-                </div>
-            </div>
+        <div class="sa-card sa-kpi">
+            <div class="sa-kpi-icon blue"><i class="bi bi-briefcase"></i></div>
+            <div><div class="sa-kpi-label">Deals</div><div class="sa-kpi-value">@ViewBag.DealCount</div></div>
         </div>
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body text-center">
-                    <h2 class="mb-0">@ViewBag.ProjectCount</h2>
-                    <div class="text-muted">Projects</div>
-                </div>
-            </div>
+        <div class="sa-card sa-kpi">
+            <div class="sa-kpi-icon gold"><i class="bi bi-folder2-open"></i></div>
+            <div><div class="sa-kpi-label">Projects</div><div class="sa-kpi-value">@ViewBag.ProjectCount</div></div>
         </div>
     </div>
 
-    <!-- Roles -->
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-header bg-white">
-            <h5 class="mb-0">🎭 Roles</h5>
-        </div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Name</th>
-                        <th>Description</th>
-                        <th class="text-center">Permissions</th>
-                        <th class="text-center">System</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (dynamic r in roles)
-                    {
+    <!-- Roles card followed by Users card below -->
+    <div class="sa-stack">
+        <div class="sa-card" style="overflow: hidden;">
+            <div class="sa-card-head">🎭 Roles</div>
+            <div class="table-responsive">
+                <table class="sa-table">
+                    <thead>
                         <tr>
-                            <td><strong>@r.Name</strong></td>
-                            <td class="text-muted small">@r.Description</td>
-                            <td class="text-center">@r.PermissionCount</td>
-                            <td class="text-center">
-                                @if (r.IsSystem)
-                                { <span class="badge bg-secondary">System</span> }
-                            </td>
+                            <th>Name</th>
+                            <th>Description</th>
+                            <th class="text-center">Permissions</th>
+                            <th class="text-center">System</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (dynamic r in roles)
+                        {
+                            <tr>
+                                <td class="sa-td-main"><strong>@r.Name</strong></td>
+                                <td data-label="Description" class="sa-muted">@r.Description</td>
+                                <td data-label="Permissions" class="text-md-center sa-num">@r.PermissionCount</td>
+                                <td data-label="System" class="text-md-center">
+                                    @if (r.IsSystem)
+                                    { <span class="sa-pill sys">System</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
 
-    <!-- Users -->
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white">
-            <h5 class="mb-0">👥 Users</h5>
-        </div>
-        <div class="table-responsive">
-            <table class="table mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Username</th>
-                        <th>Full Name</th>
-                        <th>Email</th>
-                        <th>Role</th>
-                        <th>Status</th>
-                        <th>Last Login</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (dynamic u in users)
-                    {
+        <div class="sa-card" style="overflow: hidden;">
+            <div class="sa-card-head">👥 Users</div>
+            <div class="table-responsive">
+                <table class="sa-table">
+                    <thead>
                         <tr>
-                            <td><strong>@u.Username</strong></td>
-                            <td>@u.FullName</td>
-                            <td class="text-muted small">@u.Email</td>
-                            <td><span class="badge bg-info">@u.RoleName</span></td>
-                            <td>
-                                @if (u.IsActive)
-                                { <span class="badge bg-success">Active</span> }
-                                else
-                                { <span class="badge bg-danger">Inactive</span> }
-                            </td>
-                            <td class="text-muted small">
-                                @(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm") ?? "Never")
-                            </td>
+                            <th>Username</th>
+                            <th>Full Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th>Last Login</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @foreach (dynamic u in users)
+                        {
+                            <tr>
+                                <td class="sa-td-main"><strong>@u.Username</strong></td>
+                                <td data-label="Full Name">@u.FullName</td>
+                                <td data-label="Email" class="sa-muted">@u.Email</td>
+                                <td data-label="Role"><span class="sa-pill role">@u.RoleName</span></td>
+                                <td data-label="Status">
+                                    @if (u.IsActive)
+                                    { <span class="sa-pill ok">Active</span> }
+                                    else
+                                    { <span class="sa-pill off">Inactive</span> }
+                                </td>
+                                <td data-label="Last Login" class="sa-muted">
+                                    @(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm") ?? "Never")
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
+
+<!-- Small Action / Delete Password Modal -->
+<div class="modal fade" id="saConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content sa-modal">
+            <div class="sa-modal-icon danger" id="saModalIcon"><i class="bi bi-trash3"></i></div>
+            <h5 id="saModalTitle">Delete Tenant?</h5>
+            <p id="saModalDesc">Enter password to confirm deletion.</p>
+            <div id="saPasswordBox" class="d-none">
+                <label class="form-label" for="saDeletePassword">Password</label>
+                <input type="password" id="saDeletePassword" class="form-control" placeholder="Enter password" autocomplete="off" />
+                <div class="sa-modal-err d-none" id="saPasswordErr"></div>
+            </div>
+            <div class="sa-modal-actions">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="saModalConfirmBtn">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .sa-page { width: 100%; padding: clamp(.85rem, 1.6vw, 1.75rem); }
+    .sa-page * { min-width: 0; }
+    .sa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1.15rem; }
+    .sa-head-main { display: flex; align-items: center; gap: .9rem; }
+    .sa-title { margin: 0; font-family: var(--font-display); font-weight: 700; letter-spacing: -.02em; color: var(--ink); font-size: clamp(1.2rem, 1rem + .8vw, 1.7rem); }
+    .sa-sub { margin: .15rem 0 0; color: var(--ink-soft); font-size: .85rem; }
+    .sa-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+    .sa-avatar { width: 3rem; height: 3rem; flex: none; display: grid; place-items: center; border-radius: .95rem; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: #fff; background: linear-gradient(135deg, #1E3A8A, #2F5BEA); box-shadow: 0 10px 22px -10px rgba(30, 58, 138, .6); }
+
+    .sa-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: var(--shadow-glass); color: var(--ink); }
+    .sa-card-head { display: flex; align-items: center; gap: .6rem; padding: .95rem 1.25rem; border-bottom: 1px solid var(--glass-line); font-family: var(--font-display); font-weight: 700; font-size: .98rem; }
+
+    .sa-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .85rem; margin-bottom: 1rem; }
+    .sa-stat { padding: 1rem 1.1rem; }
+    .sa-stat-label { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+    .sa-stat-value { margin-top: .2rem; font-family: var(--font-display); font-weight: 700; font-size: clamp(1.2rem, 1rem + .6vw, 1.55rem); letter-spacing: -.02em; color: var(--ink); }
+    .sa-stat-note { font-size: .78rem; color: var(--ink-soft); }
+
+    .sa-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .85rem; margin-bottom: 1.1rem; }
+    .sa-kpi { display: flex; align-items: center; gap: .85rem; padding: .95rem 1.05rem; }
+    .sa-kpi-icon { width: 2.7rem; height: 2.7rem; flex: none; display: grid; place-items: center; border-radius: .85rem; font-size: 1.15rem; }
+    .sa-kpi-icon.blue { background: rgba(47, 91, 234, .12); color: var(--aqua); }
+    .sa-kpi-icon.violet { background: rgba(124, 58, 237, .12); color: #7C3AED; }
+    .sa-kpi-icon.cyan { background: rgba(14, 165, 233, .13); color: #0EA5E9; }
+    .sa-kpi-icon.gold { background: rgba(176, 138, 74, .16); color: var(--gold); }
+    .sa-kpi-label { font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); line-height: 1.2; }
+    .sa-kpi-value { font-family: var(--font-display); font-weight: 700; font-size: clamp(1.25rem, 1rem + .5vw, 1.6rem); line-height: 1.15; letter-spacing: -.02em; color: var(--ink); }
+
+    .sa-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+
+    .sa-table { width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; color: var(--ink); }
+    .sa-table thead th { position: sticky; top: 0; z-index: 2; padding: .8rem 1rem; white-space: nowrap; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); background: var(--glass-faint); border-bottom: 1px solid var(--glass-line); }
+    .sa-table tbody td { padding: .85rem 1rem; vertical-align: middle; border-bottom: 1px solid var(--glass-line); background: transparent; color: var(--ink); font-size: .9rem; }
+    .sa-table tbody tr:last-child td { border-bottom: 0; }
+    .sa-num { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .sa-muted { color: var(--ink-soft); font-size: .82rem; }
+
+    .sa-pill { display: inline-flex; align-items: center; gap: .4rem; padding: .28rem .7rem; border-radius: 999px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+    .sa-pill::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+    .sa-pill.ok { color: #15803D; background: rgba(22, 163, 74, .13); }
+    .sa-pill.off { color: #DC2626; background: rgba(220, 38, 38, .12); }
+    .sa-pill.role { color: #0369A1; background: rgba(14, 165, 233, .13); }
+    .sa-pill.role::before { display: none; }
+    .sa-pill.sys { color: var(--ink-soft); background: rgba(100, 116, 139, .15); }
+    .sa-pill.sys::before { display: none; }
+    [data-theme="dark"] .sa-pill.ok { color: #4ADE80; }
+    [data-theme="dark"] .sa-pill.off { color: #F87171; }
+    [data-theme="dark"] .sa-pill.role { color: #7DD3FC; }
+
+    .sa-modal { border-radius: 1.25rem !important; padding: 1.5rem 1.35rem 1.25rem; text-align: center; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); }
+    .sa-modal-icon { width: 3.3rem; height: 3.3rem; margin: 0 auto .8rem; display: grid; place-items: center; border-radius: 50%; font-size: 1.4rem; }
+    .sa-modal-icon.danger { background: rgba(220, 38, 38, .12); color: #DC2626; }
+    .sa-modal-icon.warning { background: rgba(217, 119, 6, .14); color: #D97706; }
+    .sa-modal-icon.success { background: rgba(22, 163, 74, .13); color: #16A34A; }
+    .sa-modal h5 { font-family: var(--font-display); font-weight: 700; margin-bottom: .35rem; color: var(--ink); }
+    .sa-modal p { color: var(--ink-soft); font-size: .88rem; margin-bottom: .9rem; }
+    .sa-modal .form-label { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .3rem; display: block; text-align: left; }
+    .sa-modal .form-control { min-height: 2.75rem; border-radius: .8rem; }
+    .sa-modal .is-bad { border-color: #DC2626 !important; box-shadow: 0 0 0 .2rem rgba(220, 38, 38, .15) !important; }
+    .sa-modal-err { margin-top: .35rem; font-size: .78rem; font-weight: 600; color: #DC2626; text-align: left; }
+    .sa-modal-actions { display: flex; gap: .55rem; margin-top: 1.1rem; }
+    .sa-modal-actions .btn { flex: 1; min-height: 2.7rem; border-radius: .8rem; font-weight: 600; }
+
+    @@media (max-width: 767.98px) {
+        .sa-head-actions { width: 100%; }
+        .sa-head-actions .btn { flex: 1; }
+        .sa-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .sa-table thead { display: none; }
+        .sa-table, .sa-table tbody, .sa-table tr, .sa-table td { display: block; width: 100%; }
+        .sa-table tbody tr { padding: .8rem 1rem; border-bottom: 1px solid var(--glass-line); }
+        .sa-table tbody td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem 0; border: 0; text-align: right; }
+        .sa-table tbody td[data-label]::before { content: attr(data-label); flex: none; font-size: .68rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+        .sa-table tbody td.sa-td-main { padding-bottom: .55rem; text-align: left; justify-content: flex-start; }
+    }
+</style>
+
+@section Scripts {
+    <script>
+        (function () {
+            const modalEl = document.getElementById('saConfirmModal');
+            const bsModal = new bootstrap.Modal(modalEl);
+            const iconBox = document.getElementById('saModalIcon');
+            const titleEl = document.getElementById('saModalTitle');
+            const descEl = document.getElementById('saModalDesc');
+            const pwBox = document.getElementById('saPasswordBox');
+            const pwInput = document.getElementById('saDeletePassword');
+            const pwErr = document.getElementById('saPasswordErr');
+            const confirmBtn = document.getElementById('saModalConfirmBtn');
+            const token = document.querySelector('#saAntiForgery input[name="__RequestVerificationToken"]')?.value || '';
+
+            let current = null;
+
+            document.addEventListener('click', function (e) {
+                const btn = e.target.closest('[data-sa-action]');
+                if (!btn) return;
+
+                current = {
+                    action: btn.dataset.saAction,
+                    id: btn.dataset.id,
+                    name: btn.dataset.name,
+                    redirect: btn.dataset.redirect || ''
+                };
+
+                pwInput.value = '';
+                pwInput.classList.remove('is-bad');
+                pwErr.textContent = '';
+                pwErr.classList.add('d-none');
+                confirmBtn.disabled = false;
+
+                if (current.action === 'delete') {
+                    iconBox.className = 'sa-modal-icon danger';
+                    iconBox.innerHTML = '<i class="bi bi-trash3"></i>';
+                    titleEl.textContent = 'Delete ' + current.name + '?';
+                    descEl.textContent = 'This removes tenant data permanently. Enter password to confirm.';
+                    pwBox.classList.remove('d-none');
+                    confirmBtn.className = 'btn btn-danger';
+                    confirmBtn.textContent = 'Delete';
+                    bsModal.show();
+                    setTimeout(() => pwInput.focus(), 150);
+                } else if (current.action === 'deactivate') {
+                    iconBox.className = 'sa-modal-icon warning';
+                    iconBox.innerHTML = '<i class="bi bi-pause-circle"></i>';
+                    titleEl.textContent = 'Deactivate ' + current.name + '?';
+                    descEl.textContent = 'Users under this tenant will lose access until reactivated.';
+                    pwBox.classList.add('d-none');
+                    confirmBtn.className = 'btn btn-warning';
+                    confirmBtn.textContent = 'Deactivate';
+                    bsModal.show();
+                } else if (current.action === 'activate') {
+                    iconBox.className = 'sa-modal-icon success';
+                    iconBox.innerHTML = '<i class="bi bi-play-circle"></i>';
+                    titleEl.textContent = 'Activate ' + current.name + '?';
+                    descEl.textContent = 'Restore access for this tenant.';
+                    pwBox.classList.add('d-none');
+                    confirmBtn.className = 'btn btn-success';
+                    confirmBtn.textContent = 'Activate';
+                    bsModal.show();
+                }
+            });
+
+            confirmBtn.addEventListener('click', async function () {
+                if (!current) return;
+
+                if (current.action === 'delete' && !pwInput.value.trim()) {
+                    pwInput.classList.add('is-bad');
+                    pwErr.textContent = 'Password is required.';
+                    pwErr.classList.remove('d-none');
+                    pwInput.focus();
+                    return;
+                }
+
+                confirmBtn.disabled = true;
+
+                const body = new URLSearchParams();
+                body.append('id', current.id);
+                if (current.action === 'delete') {
+                    body.append('password', pwInput.value);
+                }
+
+                const endpointMap = {
+                    delete: '@Url.Action("Delete", "SuperAdmin")',
+                    deactivate: '@Url.Action("Deactivate", "SuperAdmin")',
+                    activate: '@Url.Action("Activate", "SuperAdmin")'
+                };
+
+                try {
+                    const res = await fetch(endpointMap[current.action], {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'RequestVerificationToken': token
+                        },
+                        body: body.toString()
+                    });
+                    const data = await res.json();
+
+                    if (!data.success) {
+                        confirmBtn.disabled = false;
+                        if (data.field === 'password') {
+                            pwInput.classList.add('is-bad');
+                            pwErr.textContent = data.message || 'Incorrect password.';
+                            pwErr.classList.remove('d-none');
+                            pwInput.focus();
+                        } else if (typeof crmToast === 'function') {
+                            crmToast(data.message || 'Action failed.', 'error');
+                        }
+                        return;
+                    }
+
+                    bsModal.hide();
+
+                    if (current.action === 'delete' && current.redirect) {
+                        if (typeof crmToast === 'function') {
+                            crmToast(data.message, 'success', 4000, true);
+                        }
+                        location.href = current.redirect;
+                    } else {
+                        if (typeof crmToast === 'function') {
+                            crmToast(data.message, 'success', 4000, true);
+                        }
+                        location.reload();
+                    }
+                } catch {
+                    confirmBtn.disabled = false;
+                    if (typeof crmToast === 'function') {
+                        crmToast('Something went wrong.', 'error');
+                    }
+                }
+            });
+
+            pwInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    confirmBtn.click();
+                }
+            });
+        })();
+    </script>
+}

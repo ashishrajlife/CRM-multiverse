@@ -1,15 +1,22 @@
 ﻿@{
     var cc = ViewContext.RouteData.Values["controller"]?.ToString();
-    var nav = new (string? Ctrl, string Icon, string Label)[] {
-        ("Dashboard", "bi-grid-1x2",     "Dashboard"),
-        ("Leads",     "bi-funnel",       "Leads"),
-        ("FollowUps", "bi-alarm",        "Follow-ups"), 
-        ("Ads",       "bi-megaphone",    "Marketing & Ads"),
-        ("Deals",        "bi-briefcase",    "Deals"),
-        ("Projects", "bi-folder2-open", "Projects"),
-        ("Properties", "bi-house",         "Properties"),
-        ("Users",     "bi-people",       "Users") 
-    };
+    var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
+
+    var nav = isSuperAdmin
+        ? new (string? Ctrl, string Action, string Icon, string Label)[] {
+            ("SuperAdmin", "Index", "bi-grid-1x2", "Dashboard")
+        }
+        : new (string? Ctrl, string Action, string Icon, string Label)[] {
+            ("Dashboard",  "Index", "bi-grid-1x2",     "Dashboard"),
+            ("Leads",      "Index", "bi-funnel",       "Leads"),
+            ("FollowUps",  "Index", "bi-alarm",        "Follow-ups"),
+            ("Ads",        "Index", "bi-megaphone",    "Marketing & Ads"),
+            ("Deals",      "Index", "bi-briefcase",    "Deals"),
+            ("Projects",   "Index", "bi-folder2-open", "Projects"),
+            ("Properties", "Index", "bi-house",        "Properties"),
+            ("Users",      "Index", "bi-people",       "Users")
+        };
+
     var overdueBadge = ViewBag.OverdueBadge as int?;
 }
 <!DOCTYPE html>
@@ -82,52 +89,51 @@
             border-color: rgba(92,209,255,.35);
             box-shadow: 0 10px 26px -12px rgba(92,209,255,.7);
         }
-        /* Footer */
-    .app-footer {
-        flex-shrink: 0;
-        margin: 0.75rem clamp(1rem, 2vw, 2.5rem) 0.75rem;
-        padding: 0.6rem 1rem;
-        padding-bottom: calc(0.6rem + env(safe-area-inset-bottom));
-        background: #ffffff;
-        border: 1px solid rgba(15,23,42,.08);
-        border-radius: 1rem;
-        box-shadow: 0 10px 28px -20px rgba(15,23,42,.22);
-        transition: box-shadow .25s var(--ease), background-color .25s var(--ease);
-    }
-    .app-footer-inner {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 0.35rem;
-        font-size: 0.78rem;
-        color: var(--ink-soft);
-        letter-spacing: 0.005em;
-    }
-    .app-footer-brand {
-        font-weight: 700;
-        color: var(--ink);
-        font-family: var(--font-display);
-        letter-spacing: -0.01em;
-    }
-    .app-footer-sep { opacity: 0.5; }
-    .app-footer-year {
-        margin-left: 0.25rem;
-        opacity: 0.75;
-        font-variant-numeric: tabular-nums;
-    }
+        .app-footer {
+            flex-shrink: 0;
+            margin: 0.75rem clamp(1rem, 2vw, 2.5rem) 0.75rem;
+            padding: 0.6rem 1rem;
+            padding-bottom: calc(0.6rem + env(safe-area-inset-bottom));
+            background: #ffffff;
+            border: 1px solid rgba(15,23,42,.08);
+            border-radius: 1rem;
+            box-shadow: 0 10px 28px -20px rgba(15,23,42,.22);
+            transition: box-shadow .25s var(--ease), background-color .25s var(--ease);
+        }
+        .app-footer-inner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 0.35rem;
+            font-size: 0.78rem;
+            color: var(--ink-soft);
+            letter-spacing: 0.005em;
+        }
+        .app-footer-brand {
+            font-weight: 700;
+            color: var(--ink);
+            font-family: var(--font-display);
+            letter-spacing: -0.01em;
+        }
+        .app-footer-sep { opacity: 0.5; }
+        .app-footer-year {
+            margin-left: 0.25rem;
+            opacity: 0.75;
+            font-variant-numeric: tabular-nums;
+        }
 
-    [data-theme="dark"] .app-footer {
-        background: #0E1A28;
-        border-top-color: rgba(255,255,255,.06);
-    }
-    [data-theme="dark"] .app-footer-inner { color: var(--ink-soft); }
-    [data-theme="dark"] .app-footer-brand { color: var(--ink); }
+        [data-theme="dark"] .app-footer {
+            background: #0E1A28;
+            border-top-color: rgba(255,255,255,.06);
+        }
+        [data-theme="dark"] .app-footer-inner { color: var(--ink-soft); }
+        [data-theme="dark"] .app-footer-brand { color: var(--ink); }
 
-    @@media (max-width: 575.98px) {
-        .app-footer { padding: 0.55rem 1rem calc(0.55rem + env(safe-area-inset-bottom)); }
-        .app-footer-inner { font-size: 0.72rem; }
-    }
+        @@media (max-width: 575.98px) {
+            .app-footer { padding: 0.55rem 1rem calc(0.55rem + env(safe-area-inset-bottom)); }
+            .app-footer-inner { font-size: 0.72rem; }
+        }
     </style>
 </head>
 <body>
@@ -137,13 +143,13 @@
 
         <aside class="sidebar" id="appSidebar">
             <div class="brand-logo">
-    <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24">
-            <path d="M5 19 V6.5 L12 14 L19 6.5 V19" />
-        </svg>
-    </span>
-    <span class="brand-text">Multiverse</span>
-</div>
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M5 19 V6.5 L12 14 L19 6.5 V19" />
+                    </svg>
+                </span>
+                <span class="brand-text">Multiverse</span>
+            </div>
 
             <ul class="nav flex-column sidebar-nav">
                 @foreach (var n in nav)
@@ -151,7 +157,7 @@
                     if (n.Ctrl != null)
                     {
                         <li class="nav-item">
-                            <a asp-controller="@n.Ctrl" asp-action="Index" title="@n.Label"
+                            <a asp-controller="@n.Ctrl" asp-action="@n.Action" title="@n.Label"
                                class="nav-link @(cc == n.Ctrl ? "active" : "")">
                                 <i class="bi @n.Icon"></i><span>@n.Label</span>
                             </a>
@@ -167,7 +173,7 @@
                     }
                 }
             </ul>
-    
+
             <div class="sidebar-footer">
                 <a asp-controller="Account" asp-action="Logout"
                    class="btn btn-outline-secondary btn-sm w-100">
@@ -213,7 +219,6 @@
                 </div>
             </header>
 
-            <!-- Notification popover lives OUTSIDE .top-header so backdrop-filter can't clip it -->
             <div class="notification-popover" id="notifPopover" hidden>
                 <div class="notification-menu" id="notifMenu" role="dialog" aria-label="Notifications">
                     <div class="notif-header">
@@ -258,436 +263,455 @@
         </div>
     </div>
 
-  <script>
-    // =========================================================
-    // 1. Shell (sidebar + theme)
-    // =========================================================
-    (function () {
-        'use strict';
+    <script>
+        // 1. Shell (sidebar + theme)
+        (function () {
+            'use strict';
 
-        function ready(fn) {
-            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
-            else fn();
-        }
-
-        ready(function () {
-            var root = document.documentElement;
-
-            function getStored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-            function setStored(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-
-            // Sidebar
-            var menuBtn  = document.getElementById('mobileMenuBtn');
-            var sidebar  = document.getElementById('appSidebar');
-            var backdrop = document.getElementById('sidebarBackdrop');
-
-            function closeSidebar() {
-                if (sidebar)  sidebar.classList.remove('show');
-                if (backdrop) backdrop.classList.remove('show');
+            function ready(fn) {
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+                else fn();
             }
-            if (menuBtn) {
-                menuBtn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    if (sidebar)  sidebar.classList.toggle('show');
-                    if (backdrop) backdrop.classList.toggle('show');
-                });
-            }
-            if (backdrop) backdrop.addEventListener('click', closeSidebar);
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape') closeSidebar();
-            });
 
-            // Theme
-            var toggle = document.getElementById('themeToggle');
-            var icon   = document.getElementById('themeIcon');
-            var meta   = document.getElementById('metaThemeColor');
+            ready(function () {
+                var root = document.documentElement;
 
-            function applyTheme(theme, persist) {
-                theme = (theme === 'dark') ? 'dark' : 'light';
-                var isDark = theme === 'dark';
+                function getStored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+                function setStored(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
-                root.setAttribute('data-theme', theme);
+                var menuBtn  = document.getElementById('mobileMenuBtn');
+                var sidebar  = document.getElementById('appSidebar');
+                var backdrop = document.getElementById('sidebarBackdrop');
 
-                if (icon) {
-                    icon.className = isDark
-                        ? 'bi bi-brightness-high theme-icon'
-                        : 'bi bi-moon-stars theme-icon';
+                function closeSidebar() {
+                    if (sidebar)  sidebar.classList.remove('show');
+                    if (backdrop) backdrop.classList.remove('show');
                 }
+                if (menuBtn) {
+                    menuBtn.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        if (sidebar)  sidebar.classList.toggle('show');
+                        if (backdrop) backdrop.classList.toggle('show');
+                    });
+                }
+                if (backdrop) backdrop.addEventListener('click', closeSidebar);
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape') closeSidebar();
+                });
+
+                var toggle = document.getElementById('themeToggle');
+                var icon   = document.getElementById('themeIcon');
+                var meta   = document.getElementById('metaThemeColor');
+
+                function applyTheme(theme, persist) {
+                    theme = (theme === 'dark') ? 'dark' : 'light';
+                    var isDark = theme === 'dark';
+
+                    root.setAttribute('data-theme', theme);
+
+                    if (icon) {
+                        icon.className = isDark
+                            ? 'bi bi-brightness-high theme-icon'
+                            : 'bi bi-moon-stars theme-icon';
+                    }
+                    if (toggle) {
+                        toggle.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+                        toggle.setAttribute('aria-label',  isDark ? 'Switch to light mode' : 'Switch to dark mode');
+                        toggle.setAttribute('title',       isDark ? 'Light mode' : 'Dark mode');
+                    }
+                    if (meta) meta.setAttribute('content', isDark ? '#0B1420' : '#E6F8FF');
+                    if (persist) setStored('mv-theme', theme);
+
+                    try { window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: theme } })); } catch (e) {}
+                }
+
+                applyTheme(root.getAttribute('data-theme') || 'light', false);
+
                 if (toggle) {
-                    toggle.setAttribute('aria-pressed', isDark ? 'true' : 'false');
-                    toggle.setAttribute('aria-label',  isDark ? 'Switch to light mode' : 'Switch to dark mode');
-                    toggle.setAttribute('title',       isDark ? 'Light mode' : 'Dark mode');
+                    toggle.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        var current = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+                        applyTheme(current === 'dark' ? 'light' : 'dark', true);
+                    });
                 }
-                if (meta) meta.setAttribute('content', isDark ? '#0B1420' : '#E6F8FF');
-                if (persist) setStored('mv-theme', theme);
 
-                try { window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: theme } })); } catch (e) {}
-            }
+                try {
+                    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+                    var handler = function (e) {
+                        if (!getStored('mv-theme')) applyTheme(e.matches ? 'dark' : 'light', false);
+                    };
+                    if (mq.addEventListener) mq.addEventListener('change', handler);
+                    else if (mq.addListener) mq.addListener(handler);
+                } catch (e) {}
 
-            applyTheme(root.getAttribute('data-theme') || 'light', false);
-
-            if (toggle) {
-                toggle.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    var current = root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
-                    applyTheme(current === 'dark' ? 'light' : 'dark', true);
-                });
-            }
-
-            try {
-                var mq = window.matchMedia('(prefers-color-scheme: dark)');
-                var handler = function (e) {
-                    if (!getStored('mv-theme')) applyTheme(e.matches ? 'dark' : 'light', false);
+                window.mvTheme = {
+                    set: applyTheme,
+                    get: function () { return root.getAttribute('data-theme'); }
                 };
-                if (mq.addEventListener) mq.addEventListener('change', handler);
-                else if (mq.addListener) mq.addListener(handler);
-            } catch (e) {}
+            });
+        })();
 
-            window.mvTheme = {
-                set: applyTheme,
-                get: function () { return root.getAttribute('data-theme'); }
-            };
-        });
-    })();
+        // 2. Notifications
+        (function initNotifications() {
+            'use strict';
 
-    // =========================================================
-    // 2. Notifications (genuine, per-user)
-    // =========================================================
-    (function initNotifications() {
-        'use strict';
-
-        function ready(fn) {
-            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
-            else fn();
-        }
-
-        ready(function () {
-            const bell    = document.getElementById('bellBtn');
-            const badge   = document.getElementById('bellDot');
-            const pill    = document.getElementById('notifUnreadPill');
-            const list    = document.getElementById('notifList');
-            const menu    = document.getElementById('notifMenu');
-            const popover = document.getElementById('notifPopover');
-            const markAll = document.getElementById('notifMarkAll');
-            const refresh = document.getElementById('notifRefresh');
-            const footer  = document.getElementById('notifFooterText');
-
-            if (!bell || !menu || !list || !popover) return;
-
-            const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-            let isOpen = false;
-            let lastKnownId = 0;
-
-            function setUnread(n) {
-                if (badge) {
-                    badge.textContent = n > 99 ? '99+' : String(n);
-                    badge.hidden = n === 0;
-                }
-                if (pill) {
-                    pill.textContent = n > 99 ? '99+ new' : String(n) + ' new';
-                    pill.hidden = n === 0;
-                }
-                if (markAll) markAll.disabled = n === 0;
-                menu.classList.toggle('has-unread', n > 0);
+            function ready(fn) {
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn);
+                else fn();
             }
 
-            function escapeHtml(s) {
-                if (s == null) return '';
-                return String(s)
-                    .replace(/&/g, '\u0026amp;')
-                    .replace(/</g, '\u0026lt;')
-                    .replace(/>/g, '\u0026gt;')
-                    .replace(/"/g, '\u0026quot;');
-            }
+            ready(function () {
+                const bell    = document.getElementById('bellBtn');
+                const badge   = document.getElementById('bellDot');
+                const pill    = document.getElementById('notifUnreadPill');
+                const list    = document.getElementById('notifList');
+                const menu    = document.getElementById('notifMenu');
+                const popover = document.getElementById('notifPopover');
+                const markAll = document.getElementById('notifMarkAll');
+                const refresh = document.getElementById('notifRefresh');
+                const footer  = document.getElementById('notifFooterText');
 
-            function typeLabel(t) {
-                switch (t) {
-                    case 0: return 'Lead created';
-                    case 1: return 'Lead updated';
-                    case 2: return 'Lead deleted';
-                    case 3: return 'Assigned';
-                    case 4: return 'Follow-up due';
-                    case 5: return 'Follow-up overdue';
-                    case 6: return 'Import';
-                    case 7: return 'Mention';
-                    case 8: return 'System';
-                    default: return '';
+                if (!bell || !menu || !list || !popover) return;
+
+                const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+                let isOpen = false;
+                let lastKnownId = 0;
+
+                function setUnread(n) {
+                    if (badge) {
+                        badge.textContent = n > 99 ? '99+' : String(n);
+                        badge.hidden = n === 0;
+                    }
+                    if (pill) {
+                        pill.textContent = n > 99 ? '99+ new' : String(n) + ' new';
+                        pill.hidden = n === 0;
+                    }
+                    if (markAll) markAll.disabled = n === 0;
+                    menu.classList.toggle('has-unread', n > 0);
                 }
-            }
 
-            function render(data) {
-                setUnread(data.unreadCount || 0);
+                function escapeHtml(s) {
+                    if (s == null) return '';
+                    return String(s)
+                        .replace(/&/g, '\u0026amp;')
+                        .replace(/</g, '\u0026lt;')
+                        .replace(/>/g, '\u0026gt;')
+                        .replace(/"/g, '\u0026quot;');
+                }
 
-                if (!data.items || !data.items.length) {
-                    list.innerHTML = '<div class="notif-empty"><i class="bi bi-bell-slash"></i><span>You are all caught up</span></div>';
-                    if (footer) footer.textContent = 'No notifications';
+                function typeLabel(t) {
+                    switch (t) {
+                        case 0: return 'Lead created';
+                        case 1: return 'Lead updated';
+                        case 2: return 'Lead deleted';
+                        case 3: return 'Assigned';
+                        case 4: return 'Follow-up due';
+                        case 5: return 'Follow-up overdue';
+                        case 6: return 'Import';
+                        case 7: return 'Mention';
+                        case 8: return 'System';
+                        default: return '';
+                    }
+                }
+
+                function render(data) {
+                    setUnread(data.unreadCount || 0);
+
+                    if (!data.items || !data.items.length) {
+                        list.innerHTML = '<div class="notif-empty"><i class="bi bi-bell-slash"></i><span>You are all caught up</span></div>';
+                        if (footer) footer.textContent = 'No notifications';
+                        return;
+                    }
+
+                    if (data.items.length && data.items[0].id > lastKnownId)
+                        lastKnownId = data.items[0].id;
+
+                    list.innerHTML = data.items.map(function (it) {
+                        var unreadClass = it.isRead ? '' : 'is-unread';
+                        var url = escapeHtml(it.url || '#');
+                        var title = escapeHtml(it.title);
+                        var message = escapeHtml(it.message || typeLabel(it.type));
+                        var actorPart = it.actorName ? '<strong>' + escapeHtml(it.actorName) + '</strong> \u00B7 ' : '';
+                        var age = escapeHtml(it.age);
+                        var tone = escapeHtml(it.tone || 'info');
+                        var iconCls = escapeHtml(it.icon || 'bi-dot');
+
+                        return '<a class="notif-item ' + unreadClass + '" href="' + url + '" data-id="' + it.id + '">' +
+                               '<span class="notif-ico ' + tone + '"><i class="bi ' + iconCls + '"></i></span>' +
+                               '<div class="notif-body">' +
+                                   '<p class="notif-title">' + title + '</p>' +
+                                   '<p class="notif-detail">' + message + '</p>' +
+                                   '<p class="notif-meta">' + actorPart + age + '</p>' +
+                               '</div>' +
+                               '</a>';
+                    }).join('');
+
+                    if (footer)
+                        footer.textContent = data.items.length + ' notification' + (data.items.length === 1 ? '' : 's');
+                }
+
+                async function load(silent) {
+                    try {
+                        const res = await fetch('/Notifications/Recent?take=20', {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (!res.ok) return;
+                        render(await res.json());
+                    } catch (_) {
+                        if (!silent)
+                            list.innerHTML = '<div class="notif-empty">Could not load notifications</div>';
+                    }
+                }
+
+                function positionPopover() {
+                    const rect = bell.getBoundingClientRect();
+                    popover.style.top   = (rect.bottom + 8) + 'px';
+                    popover.style.right = (window.innerWidth - rect.right) + 'px';
+                    popover.style.left  = 'auto';
+                }
+
+                function openMenu() {
+                    isOpen = true;
+                    bell.setAttribute('aria-expanded', 'true');
+                    positionPopover();
+                    popover.hidden = false;
+                    requestAnimationFrame(function () { popover.classList.add('show'); });
+                }
+
+                function closeMenu() {
+                    isOpen = false;
+                    bell.setAttribute('aria-expanded', 'false');
+                    popover.classList.remove('show');
+                    setTimeout(function () { popover.hidden = true; }, 200);
+                }
+
+                bell.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (isOpen) { closeMenu(); return; }
+                    openMenu();
+                    load();
+                });
+
+                document.addEventListener('click', function (e) {
+                    if (!isOpen) return;
+                    if (popover.contains(e.target) || bell.contains(e.target)) return;
+                    closeMenu();
+                });
+
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && isOpen) closeMenu();
+                });
+
+                list.addEventListener('click', async function (e) {
+                    const item = e.target.closest('.notif-item');
+                    if (!item) return;
+                    const id = item.dataset.id;
+                    if (id) {
+                        try {
+                            await fetch('/Notifications/MarkRead/' + id, {
+                                method: 'POST',
+                                headers: { 'RequestVerificationToken': csrf }
+                            });
+                        } catch (_) {}
+                    }
+                });
+
+                window.addEventListener('resize', function () {
+                    if (isOpen) positionPopover();
+                });
+
+                if (markAll) {
+                    markAll.addEventListener('click', async function (e) {
+                        e.preventDefault();
+                        try {
+                            const res = await fetch('/Notifications/MarkAllRead', {
+                                method: 'POST',
+                                headers: {
+                                    'RequestVerificationToken': csrf,
+                                    'X-Requested-With': 'XMLHttpRequest'
+                                }
+                            });
+                            if (!res.ok) return;
+                            list.querySelectorAll('.notif-item.is-unread').forEach(function (el) {
+                                el.classList.remove('is-unread');
+                            });
+                            setUnread(0);
+                        } catch (_) {}
+                    });
+                }
+
+                if (refresh) {
+                    refresh.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        load();
+                    });
+                }
+
+                load();
+
+                setInterval(async function () {
+                    if (document.hidden) return;
+                    try {
+                        const res = await fetch('/Notifications/Poll?since=' + lastKnownId, {
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                        });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        setUnread(data.unreadCount || 0);
+                        if (data.hasNew) {
+                            bell.classList.add('vibrate');
+                            setTimeout(function () { bell.classList.remove('vibrate'); }, 1000);
+                            if (isOpen) load(true);
+                        }
+                    } catch (_) {}
+                }, 20000);
+            });
+        })();
+
+        // 3. Table row height cap
+        (function () {
+            const VISIBLE_ROWS = window.matchMedia('(max-width: 767.98px)').matches ? 3 : 5;
+
+            function fit(wrap) {
+                const scroller = wrap.querySelector('.table-scroll-area, .fu-table-scroll');
+                const table = scroller && scroller.querySelector('table');
+                if (!table || !table.tBodies[0]) return;
+
+                if (window.matchMedia('(max-width: 767.98px)').matches && wrap.closest('.leads-page')) {
+                    scroller.style.maxHeight = '';
                     return;
                 }
 
-                if (data.items.length && data.items[0].id > lastKnownId)
-                    lastKnownId = data.items[0].id;
-
-                list.innerHTML = data.items.map(function (it) {
-                    var unreadClass = it.isRead ? '' : 'is-unread';
-                    var url = escapeHtml(it.url || '#');
-                    var title = escapeHtml(it.title);
-                    var message = escapeHtml(it.message || typeLabel(it.type));
-                    var actorPart = it.actorName ? '<strong>' + escapeHtml(it.actorName) + '</strong> \u00B7 ' : '';
-                    var age = escapeHtml(it.age);
-                    var tone = escapeHtml(it.tone || 'info');
-                    var iconCls = escapeHtml(it.icon || 'bi-dot');
-
-                    return '<a class="notif-item ' + unreadClass + '" href="' + url + '" data-id="' + it.id + '">' +
-                           '<span class="notif-ico ' + tone + '"><i class="bi ' + iconCls + '"></i></span>' +
-                           '<div class="notif-body">' +
-                               '<p class="notif-title">' + title + '</p>' +
-                               '<p class="notif-detail">' + message + '</p>' +
-                               '<p class="notif-meta">' + actorPart + age + '</p>' +
-                           '</div>' +
-                           '</a>';
-                }).join('');
-
-                if (footer)
-                    footer.textContent = data.items.length + ' notification' + (data.items.length === 1 ? '' : 's');
-            }
-
-            async function load(silent) {
-                try {
-                    const res = await fetch('/Notifications/Recent?take=20', {
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                    });
-                    if (!res.ok) return;
-                    render(await res.json());
-                } catch (_) {
-                    if (!silent)
-                        list.innerHTML = '<div class="notif-empty">Could not load notifications</div>';
+                const rows = Array.from(table.tBodies[0].rows).filter(r => r.offsetHeight > 0);
+                if (rows.length <= VISIBLE_ROWS) {
+                    scroller.style.maxHeight = '';
+                    return;
                 }
+
+                let h = table.tHead ? table.tHead.offsetHeight : 0;
+                for (let i = 0; i < VISIBLE_ROWS; i++) h += rows[i].offsetHeight;
+
+                const bar = scroller.offsetHeight - scroller.clientHeight;
+                scroller.style.maxHeight = (h + bar + 1) + 'px';
             }
 
-            function positionPopover() {
-                const rect = bell.getBoundingClientRect();
-                popover.style.top   = (rect.bottom + 8) + 'px';
-                popover.style.right = (window.innerWidth - rect.right) + 'px';
-                popover.style.left  = 'auto';
-            }
-
-            function openMenu() {
-                isOpen = true;
-                bell.setAttribute('aria-expanded', 'true');
-                positionPopover();
-                popover.hidden = false;
-                requestAnimationFrame(function () { popover.classList.add('show'); });
-            }
-
-            function closeMenu() {
-                isOpen = false;
-                bell.setAttribute('aria-expanded', 'false');
-                popover.classList.remove('show');
-                setTimeout(function () { popover.hidden = true; }, 200);
-            }
-
-            bell.addEventListener('click', function (e) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (isOpen) { closeMenu(); return; }
-                openMenu();
-                load();
-            });
-
-            document.addEventListener('click', function (e) {
-                if (!isOpen) return;
-                if (popover.contains(e.target) || bell.contains(e.target)) return;
-                closeMenu();
-            });
-
-            document.addEventListener('keydown', function (e) {
-                if (e.key === 'Escape' && isOpen) closeMenu();
-            });
-
-            list.addEventListener('click', async function (e) {
-                const item = e.target.closest('.notif-item');
-                if (!item) return;
-                const id = item.dataset.id;
-                if (id) {
-                    try {
-                        await fetch('/Notifications/MarkRead/' + id, {
-                            method: 'POST',
-                            headers: { 'RequestVerificationToken': csrf }
-                        });
-                    } catch (_) {}
-                }
-            });
-
-            window.addEventListener('resize', function () {
-                if (isOpen) positionPopover();
-            });
-
-            if (markAll) {
-                markAll.addEventListener('click', async function (e) {
-                    e.preventDefault();
-                    try {
-                        const res = await fetch('/Notifications/MarkAllRead', {
-                            method: 'POST',
-                            headers: {
-                                'RequestVerificationToken': csrf,
-                                'X-Requested-With': 'XMLHttpRequest'
-                            }
-                        });
-                        if (!res.ok) return;
-                        list.querySelectorAll('.notif-item.is-unread').forEach(function (el) {
-                            el.classList.remove('is-unread');
-                        });
-                        setUnread(0);
-                    } catch (_) {}
+            function init() {
+                document.querySelectorAll('.table-container, .fu-table-wrap').forEach(function (wrap) {
+                    fit(wrap);
+                    const table = wrap.querySelector('table');
+                    if (table && 'ResizeObserver' in window) {
+                        new ResizeObserver(function () { fit(wrap); }).observe(table);
+                    }
                 });
             }
 
-            if (refresh) {
-                refresh.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    load();
-                });
+            document.addEventListener('DOMContentLoaded', init);
+            window.addEventListener('load', init);
+            window.addEventListener('resize', init);
+        })();
+    </script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const PENDING_TOAST_KEY = 'mv_pending_toast';
+
+            function renderToast(msg, type = 'success', ms = 4000) {
+                let stack = document.getElementById('crmToastStack');
+                if (!stack) {
+                    stack = document.createElement('div');
+                    stack.id = 'crmToastStack';
+                    stack.className = 'crm-toast-stack';
+                    stack.setAttribute('aria-live', 'polite');
+                    document.body.appendChild(stack);
+                }
+                const isErr = type === 'error';
+                const el = document.createElement('div');
+                el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+                el.setAttribute('role', isErr ? 'alert' : 'status');
+                el.style.setProperty('--t-ms', ms + 'ms');
+                el.innerHTML =
+                    '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+                    (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+                    '<div class="crm-toast__body"></div>' +
+                    '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+                    '<span class="crm-toast__bar"></span>';
+                el.querySelector('.crm-toast__body').textContent = msg;
+
+                const close = () => {
+                    if (el.classList.contains('is-leaving')) return;
+                    el.classList.add('is-leaving');
+                    el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+                };
+                el.querySelector('.crm-toast__close').addEventListener('click', close);
+                el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+                stack.appendChild(el);
             }
 
-            load();
+            window.crmToast = function (msg, type = 'success', ms = 4000, persistAcrossReload = false) {
+                if (persistAcrossReload) {
+                    try {
+                        sessionStorage.setItem(PENDING_TOAST_KEY, JSON.stringify({ msg, type, ms }));
+                        return;
+                    } catch (_) {}
+                }
+                renderToast(msg, type, ms);
+            };
 
-            setInterval(async function () {
-                if (document.hidden) return;
+            document.addEventListener('DOMContentLoaded', function () {
+                // Server TempData toast
+                @if (TempData["Toast"] != null)
+                {
+                    var toastMsg = System.Text.Json.JsonSerializer.Serialize(TempData["Toast"]!.ToString());
+                    var toastType = System.Text.Json.JsonSerializer.Serialize((TempData["ToastTone"]?.ToString() ?? "success"));
+                    <text>renderToast(@Html.Raw(toastMsg), @Html.Raw(toastType), 4000);</text>
+                }
+
+                // Post-reload toast from sessionStorage
                 try {
-                    const res = await fetch('/Notifications/Poll?since=' + lastKnownId, {
-                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                    });
-                    if (!res.ok) return;
-                    const data = await res.json();
-                    setUnread(data.unreadCount || 0);
-                    if (data.hasNew) {
-                        bell.classList.add('vibrate');
-                        setTimeout(function () { bell.classList.remove('vibrate'); }, 1000);
-                        if (isOpen) load(true);
+                    const raw = sessionStorage.getItem(PENDING_TOAST_KEY);
+                    if (raw) {
+                        sessionStorage.removeItem(PENDING_TOAST_KEY);
+                        const saved = JSON.parse(raw);
+                        if (saved && saved.msg) {
+                            renderToast(saved.msg, saved.type || 'success', saved.ms || 4000);
+                        }
                     }
                 } catch (_) {}
-            }, 20000);
-        });
-    })();
+            });
 
-(function () {
-    // Ek baar me kitni rows dikhni chahiye (baaki scroll hongi)
-   const VISIBLE_ROWS = window.matchMedia('(max-width: 767.98px)').matches ? 3 : 5;
+            // Logout interceptor
+            document.addEventListener('click', function (e) {
+                const a = e.target.closest('a[href*="Logout" i], a[href*="SignOut" i]');
+                if (!a || a.dataset.logoutConfirmed === '1') return;
 
-    function fit(wrap) {
-        const scroller = wrap.querySelector('.table-scroll-area, .fu-table-scroll');
-        const table = scroller && scroller.querySelector('table');
-        if (!table || !table.tBodies[0]) return;
+                e.preventDefault();
+                renderToast('Logging out…', 'success', 1800);
 
-        // Leads ka mobile card view: yahan max-height mat lagao
-        if (window.matchMedia('(max-width: 767.98px)').matches && wrap.closest('.leads-page')) {
-            scroller.style.maxHeight = '';
-            return;
-        }
+                setTimeout(function () {
+                    if (a.tagName === 'A' && a.href) {
+                        window.location.href = a.href;
+                    }
+                }, 1500);
+            }, true);
 
-        const rows = Array.from(table.tBodies[0].rows).filter(r => r.offsetHeight > 0);
+            document.addEventListener('submit', function (e) {
+                const f = e.target;
+                if (!f || f.dataset.logoutConfirmed === '1') return;
+                const action = (f.getAttribute('action') || '').toLowerCase();
+                if (!action.includes('logout') && !action.includes('signout')) return;
 
-        // 5 ya kam rows: table apni height khud le, scroll nahi
-        if (rows.length <= VISIBLE_ROWS) {
-            scroller.style.maxHeight = '';
-            return;
-        }
-
-        // header + pehli 5 rows ki height
-        let h = table.tHead ? table.tHead.offsetHeight : 0;
-        for (let i = 0; i < VISIBLE_ROWS; i++) h += rows[i].offsetHeight;
-
-        // neeche ke horizontal scrollbar ki jagah bhi jodo
-        const bar = scroller.offsetHeight - scroller.clientHeight;
-        scroller.style.maxHeight = (h + bar + 1) + 'px';
-    }
-
-    function init() {
-        document.querySelectorAll('.table-container, .fu-table-wrap').forEach(function (wrap) {
-            fit(wrap);
-            const table = wrap.querySelector('table');
-            if (table && 'ResizeObserver' in window) {
-                new ResizeObserver(function () { fit(wrap); }).observe(table);
-            }
-        });
-    }
-
-    document.addEventListener('DOMContentLoaded', init);
-    window.addEventListener('load', init);
-    window.addEventListener('resize', init);
-})();
-</script>
-<script>
-(function () {
-    'use strict';
-
-    // Universal crmToast — used by Leads page + login + logout
-    window.crmToast = function (msg, type = 'success', ms = 4000) {
-        let stack = document.getElementById('crmToastStack');
-        if (!stack) {
-            stack = document.createElement('div');
-            stack.id = 'crmToastStack';
-            stack.className = 'crm-toast-stack';
-            stack.setAttribute('aria-live', 'polite');
-            document.body.appendChild(stack);
-        }
-        const isErr = type === 'error';
-        const el = document.createElement('div');
-        el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
-        el.setAttribute('role', isErr ? 'alert' : 'status');
-        el.style.setProperty('--t-ms', ms + 'ms');
-        el.innerHTML =
-            '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-            (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
-            '<div class="crm-toast__body"></div>' +
-            '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
-            '<span class="crm-toast__bar"></span>';
-        el.querySelector('.crm-toast__body').textContent = msg;
-
-        const close = () => {
-            if (el.classList.contains('is-leaving')) return;
-            el.classList.add('is-leaving');
-            el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
-        };
-        el.querySelector('.crm-toast__close').addEventListener('click', close);
-        el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
-        stack.appendChild(el);
-    };
-
-    // ── Logout interceptor ──
-    // Kisi bhi link/form ko pakdo jiska href/action me "Logout" ho
-    // 1.5s "Logging out…" toast dikhao, phir hi redirect/POST karo.
-    document.addEventListener('click', function (e) {
-        const a = e.target.closest('a[href*="Logout" i], a[href*="SignOut" i]');
-        if (!a || a.dataset.logoutConfirmed === '1') return;
-
-        // form submit / normal link — dono handle
-        e.preventDefault();
-        window.crmToast('Logging out…', 'success', 1800);
-
-        setTimeout(function () {
-            if (a.tagName === 'A' && a.href) {
-                window.location.href = a.href;
-            }
-        }, 1500);
-    }, true);
-
-    // Form-based logout (POST) ke liye
-    document.addEventListener('submit', function (e) {
-        const f = e.target;
-        if (!f || f.dataset.logoutConfirmed === '1') return;
-        const action = (f.getAttribute('action') || '').toLowerCase();
-        if (!action.includes('logout') && !action.includes('signout')) return;
-
-        e.preventDefault();
-        window.crmToast('Logging out…', 'success', 1800);
-        setTimeout(function () {
-            f.dataset.logoutConfirmed = '1';
-            f.submit();
-        }, 1500);
-    }, true);
-})();
-</script>
+                e.preventDefault();
+                renderToast('Logging out…', 'success', 1800);
+                setTimeout(function () {
+                    f.dataset.logoutConfirmed = '1';
+                    f.submit();
+                }, 1500);
+            }, true);
+        })();
+    </script>
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
