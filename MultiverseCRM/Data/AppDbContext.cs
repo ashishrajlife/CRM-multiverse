@@ -36,6 +36,8 @@ public class AppDbContext : DbContext
     public DbSet<PropertyImage> PropertyImages { get; set; } = null!;
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
     public DbSet<Plan> Plans { get; set; } = null!;
+    public DbSet<DealProject> DealProjects { get; set; } = null!;
+    public DbSet<DealProperty> DealProperties { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -154,6 +156,34 @@ public class AppDbContext : DbContext
 
             b.HasIndex(d => d.ApprovalStatus);
             b.Property(d => d.ApprovalStatus).HasMaxLength(20);
+
+            b.HasMany(d => d.DealProjects)
+            .WithOne(dp => dp.Deal)
+            .HasForeignKey(dp => dp.DealId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasMany(d => d.DealProperties)
+            .WithOne(dp => dp.Deal)
+            .HasForeignKey(dp => dp.DealId)
+            .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DealProject>(b =>
+        {
+            b.HasIndex(dp => new { dp.DealId, dp.ProjectId }).IsUnique();
+            b.HasOne(dp => dp.Project)
+            .WithMany()
+            .HasForeignKey(dp => dp.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DealProperty>(b =>
+        {
+            b.HasIndex(dp => new { dp.DealId, dp.PropertyId }).IsUnique();
+            b.HasOne(dp => dp.Property)
+            .WithMany()
+            .HasForeignKey(dp => dp.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Notification>(b =>

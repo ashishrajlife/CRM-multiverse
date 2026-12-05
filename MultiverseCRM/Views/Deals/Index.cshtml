@@ -9,10 +9,14 @@
     var firstRow = Model.FilteredCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
     var lastRow = Math.Min(Model.Page * Model.PageSize, Model.FilteredCount);
 
+    var canApprove = ViewBag.CanApprove as bool? ?? false;
+    var pendingApprovals = ViewBag.PendingApprovals as int? ?? 0;
+
     Dictionary<string, string> Rd(int p) => new()
     {
         ["stage"] = Model.ActiveStage,
         ["status"] = Model.ActiveStatus,
+        ["approvalStatus"] = Model.ActiveApprovalStatus ?? "All",
         ["search"] = Model.SearchTerm ?? "",
         ["owner"] = Model.OwnerFilter ?? "",
         ["sortBy"] = Model.SortBy,
@@ -26,7 +30,14 @@
         d.Id, d.LeadId, d.Stage, d.Project, d.BHK, d.Location, d.City, d.AreaSqft,
         d.Value, d.BookingAmount, d.ReceivedAmount,
         ExpectedCloseDateStr = d.ExpectedCloseDate?.ToString("yyyy-MM-dd"),
-        d.Status, d.Notes, d.Tags, d.OwnerDisplayName, d.OwnerUserName, d.ProjectId, d.PropertyId
+        ClosedAt = d.ClosedAt?.ToString("o"),
+        d.Status, d.Notes, d.Tags, d.OwnerDisplayName, d.OwnerUserName, d.ProjectId, d.PropertyId,
+        LeadName = d.Lead?.FullName,
+        d.CreatedByDisplayName, d.CreatedByUserName,
+        d.ApprovalStatus, d.ApprovedBy, d.ApprovedAt, d.RejectionReason,
+        d.BrokerName, d.BrokerMobile, d.BrokerPercent, d.BrokerAmount,
+        ProjectIds = d.DealProjects?.Select(x => x.ProjectId).ToList() ?? new List<int>(),
+        PropertyIds = d.DealProperties?.Select(x => x.PropertyId).ToList() ?? new List<int>()
     });
 
     string SortIcon(string col) => Model.SortBy != col ? "bi-arrow-down-up"
@@ -55,6 +66,12 @@
             <div><div>Won</div><div class="fs-2">@app.CurrencySymbol @Model.TotalWonValue.ToString("N0")</div></div>
         </div>
     </div>
+    <div class="kpi-card">
+        <div class="card-body">
+            <div class="kpi-icon" style="--c:#f59e0b"><i class="bi bi-clock-history"></i></div>
+            <div><div>Pending Approvals</div><div class="fs-2">@pendingApprovals</div></div>
+        </div>
+    </div>
 </div>
 
 <form method="get" asp-action="Index" class="deals-filters" id="dealFilterForm">
@@ -72,6 +89,13 @@
             @foreach (var s in stageOpts) {
                 <option value="@s.Value" selected="@(Model.ActiveStage == s.Value)">@(s.Label ?? s.Value)</option>
             }
+        </select>
+
+        <select name="approvalStatus" class="form-select form-select-sm" style="max-width: 160px;">
+            <option value="All" selected="@((Model.ActiveApprovalStatus ?? "All") == "All")">All approvals</option>
+            <option value="Pending" selected="@(Model.ActiveApprovalStatus == "Pending")">Pending</option>
+            <option value="Approved" selected="@(Model.ActiveApprovalStatus == "Approved")">Approved</option>
+            <option value="Rejected" selected="@(Model.ActiveApprovalStatus == "Rejected")">Rejected</option>
         </select>
 
         <select name="owner" class="form-select form-select-sm" style="max-width: 145px;">
@@ -103,13 +127,11 @@
     </div>
 </form>
 
-
 <!-- MOBILE DEAL CARDS -->
 <div class="mobile-deal-cards">
     @foreach (var d in Model.Deals)
     {
         var balance = d.Value - (d.ReceivedAmount ?? 0);
-        var isClosed = d.ClosedAt.HasValue || d.Status == "Won" || d.Status == "Lost";
         var property = Model.AllProperties.FirstOrDefault(p => p.Id == d.PropertyId);
 
         <div class="mobile-deal-card">
@@ -136,25 +158,29 @@
                 <div><small>Area</small><strong>@(d.AreaSqft.HasValue ? d.AreaSqft.Value.ToString("N0") + " sqft" : property?.CarpetArea != null ? property.CarpetArea.Value.ToString("N0") + " sqft" : "—")</strong></div>
                 <div><small>City</small><strong>@(d.City ?? property?.City ?? "—")</strong></div>
                 <div><small>Owner</small><strong>@(d.OwnerDisplayName ?? "—")</strong></div>
+                <div><small>Created By</small><strong>@(d.CreatedByDisplayName ?? "—")</strong></div>
                 <div><small>Expected Close</small><strong>@(d.ExpectedCloseDate?.ToString("dd MMM yyyy") ?? "—")</strong></div>
                 <div><small>Status</small><strong class="@(d.Status == "Won" ? "text-success" : d.Status == "Lost" ? "text-danger" : "text-primary")">@d.Status</strong></div>
+                <div><small>Approval</small><strong class="@(d.ApprovalStatus == "Approved" ? "text-success" : d.ApprovalStatus == "Rejected" ? "text-danger" : "text-warning")">@(d.ApprovalStatus ?? "Pending")</strong></div>
             </div>
             <div class="mobile-card-footer">
+                <button type="button" class="btn btn-sm btn-outline-info btn-view-deal"
+                        data-deal='@DealJson(d)' data-bs-toggle="modal" data-bs-target="#viewDealModal">
+                    <img src="~/logos/eye.png" alt="View" style="width:14px;height:14px;" /> View
+                </button>
+
                 <button type="button" class="btn btn-sm btn-outline-primary btn-edit-deal"
                         data-deal='@DealJson(d)' data-bs-toggle="modal" data-bs-target="#editDealModal">
                     <i class="bi bi-pencil"></i> Edit
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-success btn-toggle-deal"
-                        data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
-                        data-closed="@isClosed.ToString().ToLowerInvariant()">
-                    <i class="bi @(isClosed ? "bi-arrow-counterclockwise" : "bi-check-circle")"></i>
-                    @(isClosed ? "Reopen" : "Close")
-                </button>
-                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-deal"
-                        data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
-                        data-bs-toggle="modal" data-bs-target="#deleteDealModal">
-                    <i class="bi bi-trash"></i> Delete
-                </button>
+                @if (d.ApprovalStatus != "Approved")
+                {
+                    <button type="button" class="btn btn-sm btn-outline-danger btn-delete-deal"
+                            data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
+                            data-bs-toggle="modal" data-bs-target="#deleteDealModal">
+                        <i class="bi bi-trash"></i> Delete
+                    </button>
+                }
             </div>
         </div>
     }
@@ -170,41 +196,41 @@
             <span id="selectedDealCount">0</span> deals selected
         </span>
     </div>
-
     <div class="d-flex gap-2 ms-auto">
-        <button type="button" class="btn btn-outline-secondary btn-sm"
-                id="clearDealSelection">
-            Clear
-        </button>
-
-        <button type="button" class="btn btn-danger btn-sm"
-                id="bulkDeleteDeals">
-            <i class="bi bi-trash me-1"></i>
-            Delete Selected
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="clearDealSelection">Clear</button>
+        <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteDeals">
+            <i class="bi bi-trash me-1"></i> Delete Selected
         </button>
     </div>
 </div>
 
-<!-- TABLE — leads jaisa exact, bas first sticky col wide -->
+<!-- TABLE -->
 <div class="deals-page">
     <div class="table-container">
         <div class="table-scroll-area">
             <table class="premium-table">
                 <thead>
                     <tr>
-                        <!-- Select All -->
-            <th class="sticky-col-left text-center">
-                <input type="checkbox"
-                       class="form-check-input"
-                       id="selectAllDeals"
-                       aria-label="Select all deals" />
-                </th>
+                        <th class="sticky-col-left text-center">
+                            <input type="checkbox" class="form-check-input" id="selectAllDeals" aria-label="Select all deals" />
+                        </th>
                         <th class="sticky-col-left">Deal / Lead</th>
                         <th>Stage</th>
+                        <th class="text-center" style="min-width: 140px;">Approvals</th>
+                        <th>
+                            <a class="sort-header" asp-action="Index"
+                               asp-route-sortBy="BrokerAmount" asp-route-sortOrder="@NextOrder("BrokerAmount")"
+                               asp-route-stage="@Model.ActiveStage" asp-route-status="@Model.ActiveStatus"
+                               asp-route-approvalStatus="@(Model.ActiveApprovalStatus ?? "All")"
+                               asp-route-search="@Model.SearchTerm" asp-route-owner="@Model.OwnerFilter">
+                                Broker <i class="bi @SortIcon("BrokerAmount")"></i>
+                            </a>
+                        </th>
                         <th>
                             <a class="sort-header" asp-action="Index"
                                asp-route-sortBy="Value" asp-route-sortOrder="@NextOrder("Value")"
                                asp-route-stage="@Model.ActiveStage" asp-route-status="@Model.ActiveStatus"
+                               asp-route-approvalStatus="@(Model.ActiveApprovalStatus ?? "All")"
                                asp-route-search="@Model.SearchTerm" asp-route-owner="@Model.OwnerFilter">
                                 Value <i class="bi @SortIcon("Value")"></i>
                             </a>
@@ -222,18 +248,21 @@
                             <a class="sort-header" asp-action="Index"
                                asp-route-sortBy="ExpectedCloseDate" asp-route-sortOrder="@NextOrder("ExpectedCloseDate")"
                                asp-route-stage="@Model.ActiveStage" asp-route-status="@Model.ActiveStatus"
+                               asp-route-approvalStatus="@(Model.ActiveApprovalStatus ?? "All")"
                                asp-route-search="@Model.SearchTerm" asp-route-owner="@Model.OwnerFilter">
                                 Expected Close <i class="bi @SortIcon("ExpectedCloseDate")"></i>
                             </a>
                         </th>
                         <th>Closed At</th>
                         <th>Owner</th>
+                        <th>Created By</th>
                         <th>Status</th>
-                       <th class="text-center notes-column">Notes</th>
+                        <th class="text-center notes-column">Notes</th>
                         <th style="min-width: 11rem;">
                             <a class="sort-header" asp-action="Index"
                                asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
                                asp-route-stage="@Model.ActiveStage" asp-route-status="@Model.ActiveStatus"
+                               asp-route-approvalStatus="@(Model.ActiveApprovalStatus ?? "All")"
                                asp-route-search="@Model.SearchTerm" asp-route-owner="@Model.OwnerFilter">
                                 Created <i class="bi @SortIcon("CreatedAt")"></i>
                             </a>
@@ -242,6 +271,7 @@
                             <a class="sort-header" asp-action="Index"
                                asp-route-sortBy="UpdatedAt" asp-route-sortOrder="@NextOrder("UpdatedAt")"
                                asp-route-stage="@Model.ActiveStage" asp-route-status="@Model.ActiveStatus"
+                               asp-route-approvalStatus="@(Model.ActiveApprovalStatus ?? "All")"
                                asp-route-search="@Model.SearchTerm" asp-route-owner="@Model.OwnerFilter">
                                 Updated <i class="bi @SortIcon("UpdatedAt")"></i>
                             </a>
@@ -254,11 +284,8 @@
                     {
                         var balance = d.Value - (d.ReceivedAmount ?? 0);
                         <tr>
-                             <td class="sticky-col-left text-center">
-                                <input type="checkbox"
-                                    class="form-check-input deal-checkbox"
-                                    value="@d.Id"
-                                    aria-label="Select deal @d.Id" />
+                            <td class="sticky-col-left text-center">
+                                <input type="checkbox" class="form-check-input deal-checkbox" value="@d.Id" aria-label="Select deal @d.Id" />
                             </td>
                             <td class="sticky-col-left">
                                 <div class="d-flex align-items-center gap-2">
@@ -274,30 +301,93 @@
                                 </div>
                             </td>
                             <td><span class="pill" style="--pill:@stageColor.GetValueOrDefault(d.Stage, "#64748b")">@d.Stage</span></td>
+                            <td class="text-center">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                   @{
+                                            var currentUserFullName = User.FindFirst("FullName")?.Value;
+                                            var isOwnDeal = d.OwnerDisplayName == currentUserFullName;
+                                        }
+
+                                        @if (d.ApprovalStatus == "Pending" && canApprove && !isOwnDeal)
+                                        {
+                                        <button class="btn btn-sm btn-link p-1 btn-approve-deal"
+                                                data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
+                                                title="Approve">
+                                            <img src="~/logos/approve.png" alt="Approve" style="width:20px;height:20px;" />
+                                        </button>
+                                        <button class="btn btn-sm btn-link p-1 btn-reject-deal"
+                                                data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
+                                                data-bs-toggle="modal" data-bs-target="#rejectDealModal"
+                                                title="Reject">
+                                            <img src="~/logos/reject.png" alt="Reject" style="width:20px;height:20px;" />
+                                        </button>
+                                         }
+                                    
+                                    else if (d.ApprovalStatus == "Pending" && isOwnDeal)
+                                    {
+                                        <span class="badge-soft-warning">Pending (your deal)</span>
+                                    }
+                                    else if (d.ApprovalStatus == "Approved")
+                                    {
+                                        <img src="~/logos/approve.png" alt="Approved"
+                                             style="width:20px;height:20px;opacity:0.6;"
+                                             title="Approved by @d.ApprovedBy on @(d.ApprovedAt?.ToString("dd MMM yy"))" />
+                                        <span class="badge-soft-success ms-1">Approved</span>
+                                    }
+                                    else if (d.ApprovalStatus == "Rejected")
+                                    {
+                                        <img src="~/logos/reject.png" alt="Rejected"
+                                             style="width:20px;height:20px;opacity:0.6;"
+                                             title="@d.RejectionReason" />
+                                        <span class="badge-soft-danger ms-1">Rejected</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge-soft-warning">Pending</span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                @if (d.BrokerAmount.HasValue && d.BrokerAmount > 0)
+                                {
+                                    <span title="@(d.BrokerName ?? "") @(d.BrokerMobile != null ? "· " + d.BrokerMobile : "") (@d.BrokerPercent?.ToString("0.##")%)">
+                                        @app.CurrencySymbol @d.BrokerAmount.Value.ToString("N0")
+                                    </span>
+                                }
+                                else if (!string.IsNullOrWhiteSpace(d.BrokerName) || !string.IsNullOrWhiteSpace(d.BrokerMobile))
+                                {
+                                    <span class="text-muted small" title="@(d.BrokerName ?? "") @(d.BrokerMobile != null ? "· " + d.BrokerMobile : "")">
+                                        <i class="bi bi-person-badge"></i> @d.BrokerName
+                                    </span>
+                                }
+                                else { <span class="text-muted">—</span> }
+                            </td>
                             <td class="fw-medium">@app.CurrencySymbol @d.Value.ToString("N0")</td>
                             <td>@(d.BookingAmount.HasValue ? app.CurrencySymbol + " " + d.BookingAmount.Value.ToString("N0") : "—")</td>
                             <td>@(d.ReceivedAmount.HasValue ? app.CurrencySymbol + " " + d.ReceivedAmount.Value.ToString("N0") : "—")</td>
                             <td class="@(balance > 0 ? "text-danger fw-medium" : "text-success fw-medium")">@app.CurrencySymbol @balance.ToString("N0")</td>
                             <td>
-                                @if (d.ProjectEntity != null) { <span class="badge-soft-primary">@d.ProjectEntity.Name</span> }
+                                @if (d.DealProjects?.Any() == true)
+                                {
+                                    <span>@string.Join(", ", d.DealProjects.Select(x => x.Project.Name))</span>
+                                }
+                                else if (d.ProjectEntity != null) { <span class="badge-soft-primary">@d.ProjectEntity.Name</span> }
                                 else if (!string.IsNullOrWhiteSpace(d.Project)) { <span>@d.Project</span> }
                                 else { <span>—</span> }
                             </td>
                             <td>
-                                @{ var propertyOption = Model.AllProperties.FirstOrDefault(p => p.Id == d.PropertyId); }
-                                @if (d.PropertyEntity != null) {
+                                @if (d.DealProperties?.Any() == true)
+                                {
+                                    <span>@string.Join(", ", d.DealProperties.Select(x => x.Property.UnitNumber))</span>
+                                }
+                                else if (d.PropertyEntity != null) {
                                     <div class="d-flex flex-column">
                                         <span class="fw-semibold">Unit @d.PropertyEntity.UnitNumber</span>
                                         @if (!string.IsNullOrWhiteSpace(d.PropertyEntity.Title)) { <small>@d.PropertyEntity.Title</small> }
                                     </div>
-                                } else if (propertyOption != null) {
-                                    <div class="d-flex flex-column">
-                                        <span class="fw-semibold">Unit @propertyOption.UnitNumber</span>
-                                        @if (!string.IsNullOrWhiteSpace(propertyOption.Title)) { <small>@propertyOption.Title</small> }
-                                    </div>
-                                } else if (d.PropertyId.HasValue) {
-                                    <span>Property #@d.PropertyId</span>
-                                } else { <span>—</span> }
+                                }
+                                else if (d.PropertyId.HasValue) { <span>Property #@d.PropertyId</span> }
+                                else { <span>—</span> }
                             </td>
                             <td>@(d.BHK ?? d.PropertyEntity?.BHK ?? "—")</td>
                             <td>@(d.Location ?? d.PropertyEntity?.Location ?? "—")</td>
@@ -310,20 +400,19 @@
                             <td>
                                 @if (d.ClosedAt.HasValue) {
                                     <div class="cell-datetime">
-                                        <span class="dt-date">@d.ClosedAt.Value.ToString("dd MMM yy")</span>
-                                        <span class="dt-time">@d.ClosedAt.Value.ToString("hh:mm tt")</span>
+                                        <span class="dt-date">@Format.Stamp(d.ClosedAt.Value, app.TimeZone, "dd MMM yyyy")</span>
+                                        <span class="dt-time">@Format.Stamp(d.ClosedAt.Value, app.TimeZone, "hh:mm tt")</span>
                                     </div>
-                                } else {
-                                    <span>—</span>
-                                }
+                                } else { <span>—</span> }
                             </td>
                             <td>@(d.OwnerDisplayName ?? "—")</td>
+                            <td>@(d.CreatedByDisplayName ?? "—")</td>
                             <td>
                                 @if (d.Status == "Won") { <span class="badge-soft-success">Won</span> }
                                 else if (d.Status == "Lost") { <span class="badge-soft-warning">Lost</span> }
                                 else { <span class="badge-soft-primary">Open</span> }
                             </td>
-                          <td class="notes-column" data-notes="@d.Notes">
+                            <td class="notes-column" data-notes="@d.Notes">
                                 <div class="deal-notes-content">
                                     @(string.IsNullOrWhiteSpace(d.Notes) ? "—" : d.Notes)
                                 </div>
@@ -341,30 +430,30 @@
                                 </div>
                             </td>
                             <td class="text-center">
+                                <button class="btn btn-sm btn-link text-info p-1 btn-view-deal"
+                                        data-deal='@DealJson(d)' data-bs-toggle="modal" data-bs-target="#viewDealModal"
+                                        title="View details">
+                                    <img src="~/logos/eye.png" alt="View" style="width:18px;height:18px;object-fit:contain;" />
+                                </button>
                                 <button class="btn btn-sm btn-link text-primary p-1 btn-edit-deal"
-                                        data-deal='@DealJson(d)' data-bs-toggle="modal" data-bs-target="#editDealModal">
+                                        data-deal='@DealJson(d)' data-bs-toggle="modal" data-bs-target="#editDealModal"
+                                        title="Edit">
                                     <i class="bi bi-pencil"></i>
                                 </button>
-                                <button type="button" class="btn btn-sm btn-link p-1 btn-toggle-deal"
-                                        title="@(d.ClosedAt.HasValue || d.Status == "Won" || d.Status == "Lost" ? "Reopen deal" : "Close deal")"
-                                        data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
-                                        data-closed="@((d.ClosedAt.HasValue || d.Status == "Won" || d.Status == "Lost").ToString().ToLowerInvariant())">
-                                    @if (d.ClosedAt.HasValue || d.Status == "Won" || d.Status == "Lost") {
-                                        <i class="bi bi-arrow-counterclockwise text-success"></i>
-                                    } else {
-                                        <i class="bi bi-check-circle text-success"></i>
-                                    }
-                                </button>
-                                <button class="btn btn-sm btn-link text-danger p-1 btn-delete-deal"
-                                        data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
-                                        data-bs-toggle="modal" data-bs-target="#deleteDealModal">
-                                    <i class="bi bi-trash"></i>
-                                </button>
+                                @if (d.ApprovalStatus != "Approved")
+                                {
+                                    <button class="btn btn-sm btn-link text-danger p-1 btn-delete-deal"
+                                            data-id="@d.Id" data-title="@(d.Project ?? $"Deal #{d.Id}")"
+                                            data-bs-toggle="modal" data-bs-target="#deleteDealModal"
+                                            title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                }
                             </td>
                         </tr>
                     }
                     @if (!Model.Deals.Any()) {
-                        <tr><td colspan="22" class="text-center py-5">
+                        <tr><td colspan="24" class="text-center py-5">
                             <i class="bi bi-briefcase fs-2 d-block mb-2"></i>No deals found.
                         </td></tr>
                     }
@@ -388,187 +477,139 @@
 <partial name="_CreateDealModal" />
 <partial name="_EditDealModal" />
 <partial name="_DeleteDealModal" />
+<partial name="_ViewDealModal" />
+<partial name="_RejectDealModal" />
+
 <style>
     .mobile-deal-cards { display: none; }
-
     @@media (max-width: 767px) {
         .mobile-deal-cards { display: flex; flex-direction: column; gap: 14px; margin-top: 15px; }
         .table-container .table-scroll-area { display: none; }
-
-        .mobile-deal-card {
-            background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
-            padding: 15px; box-shadow: 0 2px 8px rgba(15,23,42,.05);
-        }
-        .mobile-card-header {
-            display: flex; justify-content: space-between; align-items: center;
-            gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0;
-        }
+        .mobile-deal-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 15px; box-shadow: 0 2px 8px rgba(15,23,42,.05); }
+        .mobile-card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid #e2e8f0; }
         .mobile-card-header .pill { font-size: 11px; white-space: nowrap; }
         .mobile-card-value { padding: 13px 0; border-bottom: 1px solid #e2e8f0; }
-        .mobile-card-grid {
-            display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 15px 10px; padding: 14px 0;
-        }
+        .mobile-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 10px; padding: 14px 0; }
         .mobile-card-grid div { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
         .mobile-card-grid small { color: #64748b; font-size: 11px; }
         .mobile-card-grid strong { font-size: 13px; color: #1e293b; overflow-wrap: anywhere; }
         .mobile-card-footer { display: flex; gap: 7px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
         .mobile-card-footer button { flex: 1; font-size: 12px; padding: 7px 4px; }
     }
-    /* Notes gets the space previously used by Tags */
-.deals-page .premium-table th.notes-column,
-.deals-page .premium-table td.notes-column {
-    min-width: 300px !important;
-    width: 300px !important;
-    max-width: 380px;
-    text-align: center !important;
-}
-.deal-notes-content {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.5;
-    text-align: left;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-/* Checkbox column - first sticky column */
-.deals-page .premium-table th.sticky-col-left:first-child,
-.deals-page .premium-table td.sticky-col-left:first-child {
-    width: 48px !important;
-    min-width: 48px !important;
-    max-width: 48px !important;
-    left: 0 !important;
-    text-align: center !important;
-    z-index: 25 !important;
-    background: #fff;
-}
-
-/* Deal / Lead - second sticky column */
-.deals-page .premium-table th.sticky-col-left:nth-child(2),
-.deals-page .premium-table td.sticky-col-left:nth-child(2) {
-    min-width: 240px !important;
-    width: 240px !important;
-    left: 48px !important;
-    font-size:1rem;
-    z-index: 20 !important;
-    background: #fff;
-}
-
-/* Keep sticky header above body */
-.deals-page .premium-table thead th.sticky-col-left {
-    z-index: 35 !important;
-}
-
-/* Center all table headings */
-.deals-page .premium-table thead th {
-    text-align: center !important;
-    vertical-align: middle !important;
-    font-size: 14.4px !important;
-    font-family: 'Roboto', sans-serif;
-    font-weight:700;
-}
-
-/* Center sort links too */
-.deals-page .premium-table thead th .sort-header {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-}
-
-/* Locked (auto-filled) fields */
-.deal-form .form-control.is-locked { background: #f1f5f9; cursor: not-allowed; }
-[data-theme="dark"] .deal-form .form-control.is-locked { background: rgba(255,255,255,.06); }
-.deal-lock-badge {
-    font-size: .72rem; font-weight: 600; padding: .25rem .6rem; border-radius: 999px;
-    background: #E6F8FF; color: #0b6b94; border: 1px solid #bae6fd;
-}
-
-/* Notes tooltip */
-.deals-page .premium-table td.notes-column[data-notes]:not([data-notes=""]) { cursor: help; }
-.deal-notes-tip {
-    position: fixed; z-index: 3500; display: none;
-    min-width: 220px; max-width: min(420px, calc(100vw - 16px));
-    background: #fff; color: #1e293b;
-    border: 1px solid #cbd5e1; border-radius: 12px;
-    box-shadow: 0 18px 40px -12px rgba(15,23,42,.35);
-    font-size: .88rem; line-height: 1.55;
-}
-.deal-notes-tip.show { display: block; }
-.deal-notes-tip__head {
-    padding: 8px 14px; font-size: .75rem; font-weight: 700;
-    letter-spacing: .06em; text-transform: uppercase; color: #0f172a;
-    background: #E6F8FF; border-bottom: 1px solid #bae6fd; border-radius: 12px 12px 0 0;
-}
-.deal-notes-tip__body {
-    padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
-    max-height: min(50vh, 320px); overflow-y: auto;
-}
-[data-theme="dark"] .deal-notes-tip { background: #0f1c2e; color: #e2e8f0; border-color: rgba(255,255,255,.16); }
-[data-theme="dark"] .deal-notes-tip__head { background: rgba(92,209,255,.14); color: #e2e8f0; border-bottom-color: rgba(255,255,255,.12); }
+    .deals-page .premium-table th.notes-column,
+    .deals-page .premium-table td.notes-column {
+        min-width: 300px !important; width: 300px !important; max-width: 380px;
+        text-align: center !important;
+    }
+    .deal-notes-content {
+        white-space: normal; overflow-wrap: anywhere; line-height: 1.5; text-align: left;
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .deals-page .premium-table th.sticky-col-left:first-child,
+    .deals-page .premium-table td.sticky-col-left:first-child {
+        width: 48px !important; min-width: 48px !important; max-width: 48px !important;
+        left: 0 !important; text-align: center !important; z-index: 25 !important; background: #fff;
+    }
+    .deals-page .premium-table th.sticky-col-left:nth-child(2),
+    .deals-page .premium-table td.sticky-col-left:nth-child(2) {
+        min-width: 240px !important; width: 240px !important; left: 48px !important;
+        font-size: 1rem; z-index: 20 !important; background: #fff;
+    }
+    .deals-page .premium-table thead th.sticky-col-left { z-index: 35 !important; }
+    .deals-page .premium-table thead th {
+        text-align: center !important; vertical-align: middle !important;
+        font-size: 14.4px !important; font-family: 'Roboto', sans-serif; font-weight: 700;
+    }
+    .deals-page .premium-table thead th .sort-header {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .deal-form .form-control.is-locked { background: #f1f5f9; cursor: not-allowed; }
+    [data-theme="dark"] .deal-form .form-control.is-locked { background: rgba(255,255,255,.06); }
+    .deal-lock-badge {
+        font-size: .72rem; font-weight: 600; padding: .25rem .6rem; border-radius: 999px;
+        background: #E6F8FF; color: #0b6b94; border: 1px solid #bae6fd;
+    }
+    .deals-page .premium-table td.notes-column[data-notes]:not([data-notes=""]) { cursor: help; }
+    .deal-notes-tip {
+        position: fixed; z-index: 3500; display: none;
+        min-width: 220px; max-width: min(420px, calc(100vw - 16px));
+        background: #fff; color: #1e293b;
+        border: 1px solid #cbd5e1; border-radius: 12px;
+        box-shadow: 0 18px 40px -12px rgba(15,23,42,.35);
+        font-size: .88rem; line-height: 1.55;
+    }
+    .deal-notes-tip.show { display: block; }
+    .deal-notes-tip__head {
+        padding: 8px 14px; font-size: .75rem; font-weight: 700;
+        letter-spacing: .06em; text-transform: uppercase; color: #0f172a;
+        background: #E6F8FF; border-bottom: 1px solid #bae6fd; border-radius: 12px 12px 0 0;
+    }
+    .deal-notes-tip__body {
+        padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
+        max-height: min(50vh, 320px); overflow-y: auto;
+    }
+    [data-theme="dark"] .deal-notes-tip { background: #0f1c2e; color: #e2e8f0; border-color: rgba(255,255,255,.16); }
+    [data-theme="dark"] .deal-notes-tip__head { background: rgba(92,209,255,.14); color: #e2e8f0; border-bottom-color: rgba(255,255,255,.12); }
+    .badge-soft-danger { background: #fee2e2; color: #991b1b; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+    .badge-soft-warning { background: #fef3c7; color: #92400e; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
 </style>
+
 @section Scripts {
     <script>
-
         const crmToast = (msg, type = 'success', ms = 4000) => {
-    let stack = document.getElementById('crmToastStack');
-    if (!stack) {
-        stack = document.createElement('div');
-        stack.id = 'crmToastStack';
-        stack.className = 'crm-toast-stack';
-        stack.setAttribute('aria-live', 'polite');
-        document.body.appendChild(stack);
-    }
-    const isErr = type === 'error';
-    const el = document.createElement('div');
-    el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
-    el.setAttribute('role', isErr ? 'alert' : 'status');
-    el.style.setProperty('--t-ms', ms + 'ms');
-    el.innerHTML =
-        '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-        (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
-        '<div class="crm-toast__body"></div>' +
-        '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
-        '<span class="crm-toast__bar"></span>';
-    el.querySelector('.crm-toast__body').textContent = msg;
+            let stack = document.getElementById('crmToastStack');
+            if (!stack) {
+                stack = document.createElement('div');
+                stack.id = 'crmToastStack';
+                stack.className = 'crm-toast-stack';
+                stack.setAttribute('aria-live', 'polite');
+                document.body.appendChild(stack);
+            }
+            const isErr = type === 'error';
+            const el = document.createElement('div');
+            el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+            el.setAttribute('role', isErr ? 'alert' : 'status');
+            el.style.setProperty('--t-ms', ms + 'ms');
+            el.innerHTML =
+                '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+                (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+                '<div class="crm-toast__body"></div>' +
+                '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+                '<span class="crm-toast__bar"></span>';
+            el.querySelector('.crm-toast__body').textContent = msg;
+            const close = () => {
+                if (el.classList.contains('is-leaving')) return;
+                el.classList.add('is-leaving');
+                el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+            };
+            el.querySelector('.crm-toast__close').addEventListener('click', close);
+            el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+            stack.appendChild(el);
+        };
 
-    const close = () => {
-        if (el.classList.contains('is-leaving')) return;
-        el.classList.add('is-leaving');
-        el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
-    };
-    el.querySelector('.crm-toast__close').addEventListener('click', close);
-    el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
-    stack.appendChild(el);
-};
+        function notifyDeal(message, type = 'success') { crmToast(message, type); }
 
-function notifyDeal(message, type = 'success') { crmToast(message, type); }
+        @if (TempData["Success"] is string okMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+        }
+        @if (TempData["Error"] is string errMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+        }
 
-// Server messages (TempData) after Create / Edit / Delete
-@if (TempData["Success"] is string okMsg)
-{
-    <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
-}
-@if (TempData["Error"] is string errMsg)
-{
-    <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
-}
-
-// Reload ke baad toast dikhao (same as Leads)
-(function () {
-    try {
-        const raw = sessionStorage.getItem('crmFlash');
-        if (!raw) return;
-        sessionStorage.removeItem('crmFlash');
-        const f = JSON.parse(raw);
-        crmToast(f.msg, f.type || 'success');
-    } catch (e) { }
-})();
+        (function () {
+            try {
+                const raw = sessionStorage.getItem('crmFlash');
+                if (!raw) return;
+                sessionStorage.removeItem('crmFlash');
+                const f = JSON.parse(raw);
+                crmToast(f.msg, f.type || 'success');
+            } catch (e) { }
+        })();
 
         document.addEventListener('click', async (e) => {
+            // ═══ DELETE ═══
             const del = e.target.closest('.btn-delete-deal');
             if (del) {
                 const idInput = document.getElementById('delete-deal-id');
@@ -578,61 +619,100 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 return;
             }
 
-            const toggleBtn = e.target.closest('.btn-toggle-deal');
-            if (toggleBtn) {
-                const isClosed = toggleBtn.dataset.closed === 'true';
-                const actionText = isClosed ? 'reopen' : 'close';
-                const password = window.prompt(`Enter password to ${actionText} this deal:`);
-                if (password === null) return;
-
-                const token = document.querySelector('#editDealModal input[name="__RequestVerificationToken"]')?.value
-                    || document.querySelector('#deleteDealModal input[name="__RequestVerificationToken"]')?.value;
-
-                const body = new URLSearchParams({
-                    id: toggleBtn.dataset.id,
-                    password,
-                    __RequestVerificationToken: token || ''
-                });
-
-                const originalHtml = toggleBtn.innerHTML;
-                toggleBtn.disabled = true;
-
+            // ═══ APPROVE ═══
+            const approveBtn = e.target.closest('.btn-approve-deal');
+            if (approveBtn) {
+                if (!confirm(`Approve and close "${approveBtn.dataset.title}"? This will mark it as Won.`)) return;
+                const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value;
                 try {
-                    const response = await fetch('@Url.Action("ToggleClose", "Deals")', {
+                    const res = await fetch('@Url.Action("Approve", "Deals")', {
                         method: 'POST',
                         headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'Content-Type': 'application/x-www-form-urlencoded',
                             'RequestVerificationToken': token || ''
                         },
-                        body: body.toString()
+                        body: new URLSearchParams({ id: approveBtn.dataset.id, __RequestVerificationToken: token || '' })
                     });
-                    const result = await response.json().catch(() => ({}));
-
-                    if (!response.ok || !result.ok) {
-                        throw new Error(result.message || `Unable to ${actionText} this deal.`);
+                    const data = await res.json();
+                    if (data.ok) {
+                        crmToast(data.message, 'success');
+                        setTimeout(() => location.reload(), 800);
+                    } else {
+                        crmToast(data.message || 'Failed.', 'error');
                     }
-                    sessionStorage.setItem('crmFlash', JSON.stringify({
-                        msg: result.message || 'Deal updated successfully.', type: 'success' }));
-                    window.location.reload();
-
-                } catch (error) {
-                    notifyDeal(error.message || 'Something went wrong. Please try again.', 'error');
-                    toggleBtn.disabled = false;
-                    toggleBtn.innerHTML = originalHtml;
-                }
+                } catch { crmToast('Network error', 'error'); }
                 return;
             }
 
+            // ═══ REJECT (modal open) ═══
+            const rejectBtn = e.target.closest('.btn-reject-deal');
+            if (rejectBtn) {
+                document.getElementById('reject-deal-id').value = rejectBtn.dataset.id;
+                document.getElementById('reject-deal-title').textContent = rejectBtn.dataset.title || 'this deal';
+                return;
+            }
+
+            // ═══ VIEW ═══
+            const viewBtn = e.target.closest('.btn-view-deal');
+            if (viewBtn) {
+                let d;
+                try { d = JSON.parse(viewBtn.dataset.deal); }
+                catch { return; }
+
+                const cur = '₹';
+                const fmt = (v) => (v == null || v === '') ? '—' : cur + ' ' + Number(v).toLocaleString('en-IN', {maximumFractionDigits: 0});
+                const txt = (v) => (v == null || v === '') ? '—' : v;
+                const dt  = (v) => {
+                    if (!v) return '—';
+                    try {
+                        const dt = new Date(v);
+                        return dt.toLocaleString('en-IN', {timeZone: 'Asia/Kolkata', day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit', hour12:true});
+                    } catch { return v; }
+                };
+
+                document.getElementById('vdTitle').textContent = d.Project || `Deal #${d.Id}`;
+                document.getElementById('vdSubtitle').textContent = d.Stage ? `${d.Stage} · ${d.Status}` : '';
+
+                const balance = (d.Value || 0) - (d.ReceivedAmount || 0);
+                document.getElementById('vdValue').textContent = fmt(d.Value);
+                document.getElementById('vdReceived').textContent = fmt(d.ReceivedAmount || 0);
+                document.getElementById('vdBalance').textContent = fmt(balance);
+
+                document.getElementById('vdLead').textContent = txt(d.LeadName);
+                document.getElementById('vdProjects').textContent = (d.ProjectIds && d.ProjectIds.length) ? d.Project : txt(d.Project);
+                document.getElementById('vdProperties').textContent = (d.PropertyIds && d.PropertyIds.length) ? 'Unit #' + d.PropertyIds.join(', #') : (d.PropertyId ? '#' + d.PropertyId : '—');
+                document.getElementById('vdBHK').textContent = txt(d.BHK);
+                document.getElementById('vdArea').textContent = d.AreaSqft ? d.AreaSqft + ' sqft' : '—';
+                document.getElementById('vdCity').textContent = txt(d.City);
+                document.getElementById('vdLocation').textContent = txt(d.Location);
+
+                document.getElementById('vdBooking').textContent = fmt(d.BookingAmount);
+                document.getElementById('vdReceivedDetail').textContent = fmt(d.ReceivedAmount);
+                document.getElementById('vdExpectedClose').textContent = d.ExpectedCloseDateStr ? new Date(d.ExpectedCloseDateStr).toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'}) : '—';
+
+                document.getElementById('vdBrokerName').textContent = txt(d.BrokerName);
+                document.getElementById('vdBrokerMobile').textContent = txt(d.BrokerMobile);
+                document.getElementById('vdBrokerPercent').textContent = d.BrokerPercent != null ? d.BrokerPercent + '%' : '—';
+                document.getElementById('vdBrokerAmount').textContent = fmt(d.BrokerAmount);
+
+                document.getElementById('vdStage').textContent = txt(d.Stage);
+                document.getElementById('vdStatus').textContent = txt(d.Status);
+                document.getElementById('vdOwner').textContent = txt(d.OwnerDisplayName);
+                document.getElementById('vdCreatedBy').textContent = txt(d.CreatedByDisplayName);
+                document.getElementById('vdApproval').textContent = txt(d.ApprovalStatus);
+                document.getElementById('vdClosedAt').textContent = d.ClosedAt ? dt(d.ClosedAt) : '—';
+
+                document.getElementById('vdNotes').textContent = d.Notes || '—';
+                return;
+            }
+
+            // ═══ EDIT ═══
             const btn = e.target.closest('.btn-edit-deal');
             if (!btn) return;
 
             let d;
-            try {
-                d = JSON.parse(btn.dataset.deal);
-            } catch {
-                notifyDeal('Unable to load deal details.', 'error');
-                return;
-            }
+            try { d = JSON.parse(btn.dataset.deal); }
+            catch { notifyDeal('Unable to load deal details.', 'error'); return; }
 
             const form = document.querySelector('#editDealModal form');
             if (!form) return;
@@ -641,7 +721,8 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 Id: 'Id', LeadId: 'LeadId', Stage: 'Stage', Value: 'Value',
                 BookingAmount: 'BookingAmount', ReceivedAmount: 'ReceivedAmount',
                 ExpectedCloseDateStr: 'ExpectedCloseDate', Status: 'Status',
-                OwnerDisplayName: 'OwnerDisplayName', Tags: 'Tags', Notes: 'Notes',BHK: 'BHK', Location: 'Location', City: 'City', AreaSqft: 'AreaSqft'
+                OwnerDisplayName: 'OwnerDisplayName', Tags: 'Tags', Notes: 'Notes',
+                BHK: 'BHK', Location: 'Location', City: 'City', AreaSqft: 'AreaSqft'
             };
 
             Object.entries(fieldMap).forEach(([jsonKey, fieldName]) => {
@@ -652,19 +733,79 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 field.dispatchEvent(new Event('change', { bubbles: true }));
             });
 
-            const editProjectPicker = form.querySelector('[name="ProjectId"]');
-            const editPropertyPicker = form.querySelector('[name="PropertyId"]');
-            if (editProjectPicker) {
-                editProjectPicker.value = d.ProjectId == null ? '' : String(d.ProjectId);
-                editProjectPicker.dispatchEvent(new Event('change', { bubbles: true }));
+            // Broker populate
+            const brokerNameEl = document.getElementById('editBrokerName');
+            const brokerPercentEl = document.getElementById('editBrokerPercent');
+            const brokerMobileEl = document.getElementById('editBrokerMobile');
+            if (brokerNameEl) brokerNameEl.value = d.BrokerName || '';
+            if (brokerPercentEl) brokerPercentEl.value = d.BrokerPercent ?? '';
+            if (brokerMobileEl) brokerMobileEl.value = d.BrokerMobile || '';
+
+            // Multi project/property
+            if (window.editProjectTS) window.editProjectTS.setValue(d.ProjectIds || []);
+            if (window.editPropertyTS) window.editPropertyTS.setValue(d.PropertyIds || []);
+
+            document.getElementById('editBrokerPercent')?.dispatchEvent(new Event('input'));
+
+            // ═══ APPROVED LOCK ═══ (yahan — d set hone ke baad)
+            const approvalStatus = d.ApprovalStatus || 'Pending';
+            const approvalEl = document.getElementById('editApprovalStatus');
+            if (approvalEl) approvalEl.value = approvalStatus;
+
+            const lockBanner = document.getElementById('editApprovedLockBanner');
+            const editForm = document.getElementById('editDealForm');
+            const isApproved = approvalStatus === 'Approved';
+
+            if (isApproved) {
+                lockBanner?.classList.remove('d-none');
+                editForm?.querySelectorAll('input, select, textarea').forEach(el => {
+                    if (el.type === 'hidden') return;
+                    if (el.name === 'Notes') return;
+                    el.disabled = true;
+                    el.classList.add('is-locked');
+                });
+            } else {
+                lockBanner?.classList.add('d-none');
+                editForm?.querySelectorAll('input, select, textarea').forEach(el => {
+                    if (el.type === 'hidden') return;
+                    el.disabled = false;
+                    el.classList.remove('is-locked');
+                });
             }
-            if (editPropertyPicker) {
-                editPropertyPicker.value = d.PropertyId == null ? '' : String(d.PropertyId);
-                editPropertyPicker.dispatchEvent(new Event('change', { bubbles: true }));
-            }
+
+            return;
         });
 
-            function initPropertyPicker(cfg) {
+        // Reject form submit
+        document.getElementById('rejectDealForm')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.target;
+            const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+            const id = form.querySelector('[name="id"]').value;
+            const reason = form.querySelector('[name="reason"]').value;
+
+            try {
+                const res = await fetch('@Url.Action("Reject", "Deals")', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'RequestVerificationToken': token
+                    },
+                    body: new URLSearchParams({ id, reason, __RequestVerificationToken: token })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    crmToast(data.message, 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('rejectDealModal'))?.hide();
+                    setTimeout(() => location.reload(), 800);
+                } else {
+                    crmToast(data.message || 'Failed.', 'error');
+                }
+            } catch { crmToast('Network error', 'error'); }
+        });
+
+        // Init property pickers
+        function initPropertyPicker(cfg) {
             const picker   = document.getElementById(cfg.pickerId);
             const preview  = document.getElementById(cfg.previewId);
             const clearBtn = document.getElementById(cfg.clearId);
@@ -686,13 +827,9 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 const n = Number(v);
                 return Number.isNaN(n) ? '—' : '₹' + n.toLocaleString('en-IN');
             }
-
             function showPropertyPreview() {
                 const opt = picker.selectedOptions[0];
-                if (!opt || !opt.value) {
-                    preview.classList.add('d-none');
-                    return;
-                }
+                if (!opt || !opt.value) { preview.classList.add('d-none'); return; }
                 const d = opt.dataset;
                 setText(cfg.fieldPrefix + 'Title', d.title || opt.textContent.trim());
                 setText(cfg.fieldPrefix + 'Sub', (d.unit ? 'Unit ' + d.unit : '') + (d.type ? ' · ' + d.type : ''));
@@ -706,8 +843,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 setText(cfg.fieldPrefix + 'Price', fmtMoney(d.price));
                 preview.classList.remove('d-none');
             }
-
-            // Values of the currently selected property (null if none)
             function propVals() {
                 const o = picker.selectedOptions[0];
                 if (!o || !o.value) return null;
@@ -718,8 +853,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 if (name === 'AreaSqft') return Number(a) === Number(b);
                 return String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
             }
-
-            // Lock = fields disabled (server fills them from the property); unlock = manual entry
             function setLocked(on) {
                 locked = on;
                 FIELDS.forEach(n => {
@@ -734,7 +867,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                     lockToggle.textContent = on ? 'Edit manually' : 'Reset to property values';
                 }
             }
-
             function fillFromProperty() {
                 const p = propVals();
                 if (!p) return;
@@ -746,8 +878,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 const price = picker.selectedOptions[0]?.dataset.price;
                 if (valueInput && price && !valueInput.value) valueInput.value = price;
             }
-
-            // Property removed: clear only what was auto-filled, keep anything typed manually
             function onPropertyRemoved() {
                 FIELDS.forEach(n => {
                     const el = field(n);
@@ -755,10 +885,7 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 });
                 setLocked(false);
             }
-
-            // Any manual typing means the value is no longer "auto"
             FIELDS.forEach(n => field(n)?.addEventListener('input', e => { delete e.target.dataset.auto; }));
-
             function filterPropertiesByProject() {
                 const pid = projSel?.value || '';
                 [...picker.options].forEach(o => {
@@ -768,16 +895,12 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                     o.disabled = hide;
                 });
             }
-
             picker.addEventListener('change', e => {
                 showPropertyPreview();
                 filterPropertiesByProject();
-
                 const p = propVals();
                 if (!p) { onPropertyRemoved(); return; }
-
                 if (e.isTrusted) {
-                    // User picked a property: sync project, fill details and lock them
                     const opt = picker.selectedOptions[0];
                     if (projSel && !projSel.value && opt.dataset.projectId) {
                         projSel.value = opt.dataset.projectId;
@@ -786,7 +909,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                     fillFromProperty();
                     setLocked(true);
                 } else {
-                    // Edit modal load: lock only if saved values match the property (no manual override)
                     const manual = FIELDS.some(n => {
                         const v = field(n)?.value ?? '';
                         return v !== '' && !same(v, p[n], n);
@@ -795,19 +917,16 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                     else { fillFromProperty(); setLocked(true); }
                 }
             });
-
             clearBtn?.addEventListener('click', () => {
                 picker.value = '';
                 preview.classList.add('d-none');
                 onPropertyRemoved();
                 filterPropertiesByProject();
             });
-
             lockToggle?.addEventListener('click', () => {
                 if (locked) { setLocked(false); }
                 else { fillFromProperty(); setLocked(true); }
             });
-
             projSel?.addEventListener('change', e => {
                 const opt = picker.selectedOptions[0];
                 if (e.isTrusted && opt?.value && projSel.value && opt.dataset.projectId !== projSel.value) {
@@ -817,9 +936,7 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 }
                 filterPropertiesByProject();
             });
-
             cfg.modal?.addEventListener('shown.bs.modal', () => { showPropertyPreview(); filterPropertiesByProject(); });
-
             if (cfg.resetOnHide) {
                 cfg.modal?.addEventListener('hidden.bs.modal', () => {
                     FIELDS.forEach(n => { const el = field(n); if (el) delete el.dataset.auto; });
@@ -838,7 +955,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
             modal: document.getElementById('addDealModal'),
             resetOnHide: true
         });
-
         initPropertyPicker({
             pickerId: 'editPropertyPicker', projectPickerId: 'editProjectPicker',
             previewId: 'editPropertyPreview', clearId: 'eppcClear', fieldPrefix: 'eppc',
@@ -846,7 +962,7 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
             modal: document.getElementById('editDealModal')
         });
 
-        // Single source of truth for selection + bulk delete.
+        // Bulk selection
         (() => {
             const selectAll = document.getElementById('selectAllDeals');
             const bulkBar = document.getElementById('dealBulkBar');
@@ -856,7 +972,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
             if (!selectAll || !bulkBar || !countLabel || !clearButton || !deleteButton) return;
 
             const checkboxes = () => [...document.querySelectorAll('.deal-checkbox')];
-
             function updateSelection() {
                 const boxes = checkboxes();
                 const selected = boxes.filter(cb => cb.checked);
@@ -866,43 +981,32 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
                 boxes.forEach(cb => cb.closest('tr')?.classList.toggle('is-selected', cb.checked));
             }
-
             selectAll.addEventListener('change', () => {
                 checkboxes().forEach(cb => { cb.checked = selectAll.checked; });
                 updateSelection();
             });
-
             document.addEventListener('change', event => {
                 if (event.target.matches('.deal-checkbox')) updateSelection();
             });
-
             clearButton.addEventListener('click', () => {
                 checkboxes().forEach(cb => { cb.checked = false; });
                 selectAll.checked = false;
                 selectAll.indeterminate = false;
                 updateSelection();
             });
-
             deleteButton.addEventListener('click', async () => {
                 const ids = [...new Set(checkboxes().filter(cb => cb.checked).map(cb => cb.value))];
                 if (!ids.length) return;
                 if (!window.confirm(`Delete ${ids.length} selected deal(s)? This action cannot be undone.`)) return;
-
                 const token = document.querySelector('#deleteDealModal input[name="__RequestVerificationToken"]')?.value
                     || document.querySelector('#editDealModal input[name="__RequestVerificationToken"]')?.value;
-                if (!token) {
-                    notifyDeal('Security token missing. Please refresh the page.', 'error');
-                    return;
-                }
-
+                if (!token) { notifyDeal('Security token missing.', 'error'); return; }
                 const formData = new FormData();
                 ids.forEach(id => formData.append('ids', id));
                 formData.append('__RequestVerificationToken', token);
-
                 const originalHtml = deleteButton.innerHTML;
                 deleteButton.disabled = true;
                 deleteButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Deleting...';
-
                 try {
                     const response = await fetch('@Url.Action("BulkDelete", "Deals")', {
                         method: 'POST',
@@ -910,44 +1014,37 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                         body: formData
                     });
                     const result = await response.json().catch(() => ({}));
-                    if (!response.ok || !result.ok) {
-                        throw new Error(result.message || 'Unable to delete selected deals.');
-                    }
+                    if (!response.ok || !result.ok) throw new Error(result.message || 'Unable to delete.');
                     sessionStorage.setItem('crmFlash', JSON.stringify({
-                        msg: result.message || 'Deal updated successfully.', type: 'success' }));
+                        msg: result.message || 'Deal deleted.', type: 'success' }));
                     window.location.reload();
                 } catch (error) {
-                    notifyDeal(error.message || 'Something went wrong while deleting deals.', 'error');
+                    notifyDeal(error.message, 'error');
                     deleteButton.disabled = false;
                     deleteButton.innerHTML = originalHtml;
                 }
             });
-
             updateSelection();
         })();
 
-                // ── Notes hover tooltip: poora note dikhata hai ──
+        // Notes tooltip
         (() => {
             let tip = null, hideTimer = null, current = null;
-
             const ensure = () => {
                 if (tip) return tip;
                 tip = document.createElement('div');
                 tip.className = 'deal-notes-tip';
                 tip.setAttribute('role', 'tooltip');
-                tip.innerHTML = '<div class="deal-notes-tip__head"><i class="bi bi-journal-text"></i> Notes</div>' +
-                                '<div class="deal-notes-tip__body"></div>';
+                tip.innerHTML = '<div class="deal-notes-tip__head"><i class="bi bi-journal-text"></i> Notes</div><div class="deal-notes-tip__body"></div>';
                 tip.addEventListener('mouseenter', () => clearTimeout(hideTimer));
                 tip.addEventListener('mouseleave', () => scheduleHide());
                 document.body.appendChild(tip);
                 return tip;
             };
-
             const scheduleHide = () => {
                 clearTimeout(hideTimer);
                 hideTimer = setTimeout(() => { tip?.classList.remove('show'); current = null; }, 120);
             };
-
             const place = cell => {
                 const t = ensure();
                 const r = cell.getBoundingClientRect();
@@ -957,11 +1054,9 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
                 let top = r.bottom + 8;
                 if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
-                t.style.left = left + 'px';
-                t.style.top = top + 'px';
+                t.style.left = left + 'px'; t.style.top = top + 'px';
                 t.style.visibility = '';
             };
-
             document.addEventListener('mouseover', e => {
                 const cell = e.target.closest?.('td.notes-column');
                 if (!cell) return;
@@ -973,7 +1068,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 ensure().querySelector('.deal-notes-tip__body').textContent = text;
                 place(cell);
             });
-
             document.addEventListener('mouseout', e => {
                 const cell = e.target.closest?.('td.notes-column');
                 if (!cell) return;
@@ -981,8 +1075,6 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
                 if (to && (cell.contains(to) || tip?.contains(to))) return;
                 scheduleHide();
             });
-
-            // page/table scroll hone par band (tooltip ke andar scroll par nahi)
             window.addEventListener('scroll', e => {
                 if (tip && tip.contains(e.target)) return;
                 tip?.classList.remove('show');
@@ -990,96 +1082,4 @@ function notifyDeal(message, type = 'success') { crmToast(message, type); }
             }, true);
         })();
     </script>
-
-    <style>
-        /* Deals table: checkbox column + sticky Deal/Lead column */
-        .deals-page .table-scroll-area {
-            width: 100%;
-            overflow: auto;
-            position: relative;
-        }
-
-        .deals-page .premium-table {
-            width: max-content;
-            min-width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
-        }
-
-        .deals-page .premium-table th:first-child,
-        .deals-page .premium-table td:first-child {
-            position: sticky;
-            left: 0;
-            width: 48px;
-            min-width: 48px;
-            max-width: 48px;
-            text-align: center;
-            z-index: 5;
-            background: #fff;
-        }
-
-        .deals-page .premium-table thead th:first-child {
-            z-index: 15;
-            background: #f8fafc;
-        }
-
-        .deals-page .premium-table th:nth-child(2),
-        .deals-page .premium-table td:nth-child(2) {
-            position: sticky;
-            left: 48px;
-            width: 240px;
-            min-width: 240px;
-            max-width: 240px;
-            z-index: 4;
-            background: #fff;
-        }
-
-        .deals-page .premium-table thead th:nth-child(2) {
-            z-index: 14;
-            background: #f8fafc;
-        }
-
-        .deals-page .premium-table tbody tr:hover td:first-child,
-        .deals-page .premium-table tbody tr:hover td:nth-child(2) {
-            background: #f8fafc;
-        }
-
-        .deals-page .premium-table tbody tr.is-selected td {
-            background: #eff6ff;
-        }
-
-        .deals-page .premium-table tbody tr.is-selected td:first-child,
-        .deals-page .premium-table tbody tr.is-selected td:nth-child(2) {
-            background: #eff6ff;
-        }
-
-        .deals-page .premium-table input[type="checkbox"] {
-            cursor: pointer;
-            width: 16px;
-            height: 16px;
-            vertical-align: middle;
-        }
-
-        @@media (max-width: 767px) {
-            .deals-page .table-scroll-area { display: none; }
-        }
-
-        /* Deals bulk bar */
-        #dealBulkBar { display: none; }
-        #dealBulkBar:not(.d-none) {
-            display: flex !important;
-            align-items: center;
-            gap: 12px;
-            position: sticky;
-            top: 8px;
-            z-index: 50;
-            margin: 0 0 12px;
-            padding: 10px 16px;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-radius: 12px;
-            box-shadow: 0 4px 14px rgba(15,23,42,.08);
-        }
-        #dealBulkBar .bulk-count { font-weight: 600; color: #1e3a8a; }
-    </style>
 }

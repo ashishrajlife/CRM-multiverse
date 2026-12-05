@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -93,12 +94,16 @@ public class DealsController : Controller
     public async Task<IActionResult> Index(
         string? stage, string? search, string? owner,
         string? status = "All",
+        string? approvalStatus = "All",
         string sortBy = "UpdatedAt", string sortOrder = "desc",
         int page = 1, int pageSize = 10)
     {
         pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 10;
 
         var query = FilteredQuery(stage, status, search, owner, sortBy, sortOrder);
+
+         if (!string.IsNullOrWhiteSpace(approvalStatus) && approvalStatus != "All")
+        query = query.Where(d => d.ApprovalStatus == approvalStatus);
 
         var filteredCount = await query.CountAsync();
         var totalPages = Math.Max(1, (int)Math.Ceiling(filteredCount / (double)pageSize));
@@ -107,8 +112,9 @@ public class DealsController : Controller
         var pageDeals = await query
             .Include(d => d.Lead)
             .Include(d => d.ProjectEntity)
-            .Include(d => d.PropertyEntity)
-                .ThenInclude(p => p.Project)
+            .Include(d => d.PropertyEntity).ThenInclude(p => p.Project)
+            .Include(d => d.DealProjects).ThenInclude(dp => dp.Project)      // ← ADD
+            .Include(d => d.DealProperties).ThenInclude(dp => dp.Property)   // ← ADD
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -168,7 +174,18 @@ public class DealsController : Controller
             .ToList();
         
         var projectOptions = await LoadProjectOptionsAsync();
-        var propertyOptions = await LoadPropertyOptionsAsync();    
+        var propertyOptions = await LoadPropertyOptionsAsync(); 
+
+        // Permission + hierarchy info for UI
+        var canApprove = User.HasClaim("permission", "deals.approve")
+                        || User.FindFirst("IsSuperAdmin")?.Value == "true";
+        ViewBag.CanApprove = canApprove;
+        ViewBag.CurrentUserFullName = User.FindFirst("FullName")?.Value;
+        ViewBag.CurrentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
+        
+        // Pending count
+        ViewBag.PendingApprovals = await _context.Deals
+            .CountAsync(d => d.ApprovalStatus == "Pending");   
 
         var vm = new DealListViewModel
         {
@@ -236,8 +253,8 @@ public class DealsController : Controller
     // ---- CREATE ----
     [HttpPost]
     [ValidateAntiForgeryToken]
-     [RequirePermission("deals.manage")]
-    public async Task<IActionResult> Create(Deal deal, int? ProjectId, int? PropertyId)
+    [RequirePermission("deals.manage")]
+    public async Task<IActionResult> Create(Deal deal, List<int>? ProjectIds, List<int>? PropertyIds)
     {
         if (!ModelState.IsValid)
         {
@@ -245,45 +262,85 @@ public class DealsController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // BHK / Location / City / AreaSqft come from the form inputs; the Property only fills blanks.
-        var selectionError = await ApplyProjectPropertySelectionsAsync(
-            deal, ProjectId, PropertyId, usePropertyPriceWhenValueMissing: true);
-        if (selectionError != null)
+        if (deal.Value <= 0)
         {
-            TempData["Error"] = selectionError;
+            TempData["Error"] = "Deal value must be greater than zero.";
             return RedirectToAction(nameof(Index));
         }
 
-        var amountError = ValidateDealAmounts(deal);
-        if (amountError != null)
+        // Broker amount server-side calculate
+        if (deal.BrokerPercent.HasValue && deal.BrokerPercent > 0)
+            deal.BrokerAmount = Math.Round(deal.Value * deal.BrokerPercent.Value / 100m, 2);
+        else
         {
-            TempData["Error"] = amountError;
-            return RedirectToAction(nameof(Index));
+            deal.BrokerPercent = null;
+            deal.BrokerAmount = null;
+        }
+
+        // Multi project/property — legacy sync
+        if (ProjectIds?.Any() == true)
+        {
+            deal.ProjectId = ProjectIds.First();
+            var projectNames = await _context.Projects
+                .Where(p => ProjectIds.Contains(p.Id))
+                .Select(p => p.Name).ToListAsync();
+            deal.Project = string.Join(", ", projectNames);
+        }
+
+        if (PropertyIds?.Any() == true)
+        {
+            deal.PropertyId = PropertyIds.First();
+            var propNames = await _context.Properties
+                .Where(p => PropertyIds.Contains(p.Id))
+                .Select(p => p.Title != null ? $"{p.UnitNumber} — {p.Title}" : p.UnitNumber)
+                .ToListAsync();
+            if (propNames.Any())
+            {
+                // First property se details fill karo
+                var firstProp = await _context.Properties.FindAsync(PropertyIds.First());
+                if (firstProp != null)
+                {
+                    deal.BHK ??= firstProp.BHK;
+                    deal.Location ??= firstProp.Location;
+                    deal.City ??= firstProp.City;
+                    if (deal.AreaSqft is null or <= 0)
+                        deal.AreaSqft = firstProp.CarpetArea ?? firstProp.BuiltUpArea;
+                }
+            }
         }
 
         deal.CreatedAt = DateTime.UtcNow;
         deal.UpdatedAt = DateTime.UtcNow;
         deal.OwnerUserName ??= User.Identity?.Name;
         deal.OwnerDisplayName ??= ActorDisplayName(User);
+        deal.Stage ??= "New";
+        deal.Status ??= "Open";
+        deal.CreatedByUserName = User.Identity?.Name;
+        deal.CreatedByDisplayName = ActorDisplayName(User);
 
         _context.Deals.Add(deal);
         await _context.SaveChangesAsync();
 
+        // Junction tables
+        if (ProjectIds?.Any() == true)
+        {
+            foreach (var pid in ProjectIds.Distinct())
+                _context.DealProjects.Add(new DealProject { DealId = deal.Id, ProjectId = pid });
+        }
+        if (PropertyIds?.Any() == true)
+        {
+            foreach (var pid in PropertyIds.Distinct())
+                _context.DealProperties.Add(new DealProperty { DealId = deal.Id, PropertyId = pid });
+        }
+        await _context.SaveChangesAsync();
+
         var dealTitle = deal.Project ?? $"Deal #{deal.Id}";
 
-        await _activity.LogAsync(
-            entity: "Deal",
-            action: "Created",
-            title: dealTitle,
-            detail: $"₹{deal.Value:N0} · {deal.Stage}",
-            url: Url.Action("Index", "Deals"),
-            entityId: deal.Id);
+        await _activity.LogAsync("Deal", "Created", dealTitle,
+            $"₹{deal.Value:N0} · {deal.Stage}", Url.Action("Index", "Deals"), deal.Id);
 
-        await PushDealNotificationAsync(
-            NotificationType.Created,
-            $"New deal: {dealTitle}",
-            $"₹{deal.Value:N0} · {deal.Stage}",
-            deal.Id);
+        await PushDealNotificationAsync(NotificationType.Created,
+            $"New deal: {dealTitle}", $"₹{deal.Value:N0} · {deal.Stage}", deal.Id);
 
         TempData["Success"] = "Deal created successfully!";
         return RedirectToAction(nameof(Index));
@@ -291,85 +348,133 @@ public class DealsController : Controller
 
     // ---- EDIT ----
     [HttpPost]
-    [ValidateAntiForgeryToken]
-     [RequirePermission("deals.manage")]
-    public async Task<IActionResult> Edit(Deal deal, int? ProjectId, int? PropertyId)
+[ValidateAntiForgeryToken]
+[RequirePermission("deals.manage")]
+public async Task<IActionResult> Edit(Deal deal, List<int>? ProjectIds, List<int>? PropertyIds)
+{
+    var existing = await _context.Deals
+        .Include(d => d.DealProjects)
+        .Include(d => d.DealProperties)
+        .FirstOrDefaultAsync(d => d.Id == deal.Id);
+
+    if (existing == null)
     {
-        if (!ModelState.IsValid)
+        TempData["Error"] = "Deal not found.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    // ═══ APPROVED LOCK ═══
+    if (existing.ApprovalStatus == "Approved")
+    {
+        // Sirf Status update karo
+        if (!string.IsNullOrWhiteSpace(deal.Status) && deal.Status != existing.Status)
         {
-            TempData["Error"] = ModelErrors("Please check the submitted deal details and try again.");
-            return RedirectToAction(nameof(Index));
+            existing.Status = deal.Status;
+            existing.ClosedAt = deal.Status is "Won" or "Lost" ? DateTime.UtcNow : null;
+            existing.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            
+            await _activity.LogAsync("Deal", "StatusChanged", 
+                existing.Project ?? $"Deal #{existing.Id}",
+                $"Status: → {existing.Status} (approved deal)", 
+                Url.Action("Index", "Deals"), existing.Id);
+            
+            TempData["Success"] = "Status updated. Other fields are locked because deal is approved.";
         }
-
-        var existing = await _context.Deals
-            .FirstOrDefaultAsync(d => d.Id == deal.Id);
-
-        if (existing == null)
+        else
         {
-            TempData["Error"] = "Deal not found.";
-            return RedirectToAction(nameof(Index));
+            TempData["Success"] = "No changes. Approved deal is locked.";
         }
+        return RedirectToAction(nameof(Index));
+    }
 
-        // Manual property details come from the form
+
         existing.BHK = deal.BHK;
         existing.Location = deal.Location;
         existing.City = deal.City;
         existing.AreaSqft = deal.AreaSqft;
-
-        var selectionError = await ApplyProjectPropertySelectionsAsync(existing, ProjectId, PropertyId);
-        if (selectionError != null)
-        {
-            TempData["Error"] = selectionError;
-            return RedirectToAction(nameof(Index));
-        }
-
         existing.LeadId = deal.LeadId;
-        existing.Stage = deal.Stage;
         existing.Value = deal.Value;
         existing.BookingAmount = deal.BookingAmount;
         existing.ReceivedAmount = deal.ReceivedAmount;
         existing.ExpectedCloseDate = deal.ExpectedCloseDate;
-
-        // Keep ClosedAt in sync with Status
-        if (existing.Status != deal.Status)
-            existing.ClosedAt = deal.Status is "Won" or "Lost" ? DateTime.UtcNow : null;
-        existing.Status = deal.Status;
-
-        existing.OwnerUserName = deal.OwnerUserName ?? existing.OwnerUserName;
-        existing.OwnerDisplayName = deal.OwnerDisplayName ?? existing.OwnerDisplayName;
         existing.Notes = deal.Notes;
         existing.Tags = deal.Tags;
+        existing.BrokerName = deal.BrokerName;
+        existing.BrokerMobile = deal.BrokerMobile;
+        existing.BrokerPercent = deal.BrokerPercent;
+        existing.ApprovalStatus = "Pending";
+        existing.ApprovedBy = null;
+        existing.ApprovedAt = null;
+        existing.RejectionReason = null;
+
+        // Broker amount server-side calculate
+        if (deal.BrokerPercent.HasValue && deal.BrokerPercent > 0)
+            existing.BrokerAmount = Math.Round(deal.Value * deal.BrokerPercent.Value / 100m, 2);
+        else
+            existing.BrokerAmount = null;
+
+        // Stage/Status/Owner — inline se aayega, agar diya
+        if (!string.IsNullOrWhiteSpace(deal.Stage)) existing.Stage = deal.Stage;
+        if (!string.IsNullOrWhiteSpace(deal.Status))
+        {
+            if (existing.Status != deal.Status)
+                existing.ClosedAt = deal.Status is "Won" or "Lost" ? DateTime.UtcNow : null;
+            existing.Status = deal.Status;
+        }
+        if (!string.IsNullOrWhiteSpace(deal.OwnerDisplayName))
+            existing.OwnerDisplayName = deal.OwnerDisplayName;
+
+        // Multi project/property — junction tables rebuild
+        existing.DealProjects.Clear();
+        existing.DealProperties.Clear();
+        if (ProjectIds?.Any() == true)
+        {
+            foreach (var pid in ProjectIds.Distinct())
+                existing.DealProjects.Add(new DealProject { ProjectId = pid });
+        }
+        if (PropertyIds?.Any() == true)
+        {
+            foreach (var pid in PropertyIds.Distinct())
+                existing.DealProperties.Add(new DealProperty { PropertyId = pid });
+        }
+
+        // Legacy sync
+        if (ProjectIds?.Any() == true)
+        {
+            existing.ProjectId = ProjectIds.First();
+            var names = await _context.Projects.Where(p => ProjectIds.Contains(p.Id))
+                .Select(p => p.Name).ToListAsync();
+            existing.Project = string.Join(", ", names);
+        }
+        else { existing.ProjectId = null; existing.Project = null; }
+
+        if (PropertyIds?.Any() == true)
+            existing.PropertyId = PropertyIds.First();
+        else
+            existing.PropertyId = null;
+
         existing.UpdatedAt = DateTime.UtcNow;
 
-        var amountError = ValidateDealAmounts(existing);
-        if (amountError != null)
+        if (existing.Value <= 0)
         {
-            TempData["Error"] = amountError;
+            TempData["Error"] = "Deal value must be greater than zero.";
             return RedirectToAction(nameof(Index));
         }
 
         await _context.SaveChangesAsync();
 
         var dealTitle = existing.Project ?? $"Deal #{existing.Id}";
+        await _activity.LogAsync("Deal", "Updated", dealTitle,
+            $"₹{existing.Value:N0} · {existing.Stage}", Url.Action("Index", "Deals"), existing.Id);
 
-        await _activity.LogAsync(
-            entity: "Deal",
-            action: "Updated",
-            title: dealTitle,
-            detail: $"₹{existing.Value:N0} · {existing.Stage}",
-            url: Url.Action("Index", "Deals"),
-            entityId: existing.Id);
-
-        await PushDealNotificationAsync(
-            NotificationType.Updated,
-            $"Deal updated: {dealTitle}",
-            $"₹{existing.Value:N0} · {existing.Stage}",
-            existing.Id);
+        await PushDealNotificationAsync(NotificationType.Updated,
+            $"Deal updated: {dealTitle}", $"₹{existing.Value:N0} · {existing.Stage}", existing.Id);
 
         TempData["Success"] = "Deal updated successfully!";
         return RedirectToAction(nameof(Index));
     }
-
+ 
     /// <summary>
     /// Applies Project and Property to a Deal. Returns an error message, or null when OK.
     /// BHK / Location / City / Area typed by the user always win; the Property's values
@@ -464,18 +569,30 @@ public class DealsController : Controller
 
     // ---- DELETE ----
     [HttpPost]
-    [ValidateAntiForgeryToken]
-    [RequirePermission("deals.manage")]
-    public async Task<IActionResult> Delete(int id)
+[ValidateAntiForgeryToken]
+[RequirePermission("deals.manage")]
+public async Task<IActionResult> Delete(int id)
+{
+    var deal = await _context.Deals.FindAsync(id);
+    if (deal == null)
     {
-        var d = await _context.Deals.FindAsync(id);
-        if (d != null)
+        TempData["Error"] = "Deal not found.";
+        return RedirectToAction(nameof(Index));
+    }
+    
+    // Approved deal delete mat karo
+    if (deal.ApprovalStatus == "Approved")
+    {
+        TempData["Error"] = "Approved deals cannot be deleted. Please contact admin.";
+        return RedirectToAction(nameof(Index));
+    }
+        if (deal != null)
         {
-            var dealTitle = d.Project ?? $"Deal #{d.Id}";
-            var dealValue = d.Value;
-            var dealId = d.Id;
+            var dealTitle = deal.Project ?? $"Deal #{deal.Id}";
+            var dealValue = deal.Value;
+            var dealId = deal.Id;
 
-            _context.Deals.Remove(d);
+            _context.Deals.Remove(deal);
             await _context.SaveChangesAsync();
 
             await _activity.LogAsync(
@@ -720,6 +837,22 @@ public class DealsController : Controller
             .Where(d => ids.Contains(d.Id))
             .ToListAsync();
 
+            // Approved deals skip karo
+            var deletable = deals.Where(d => d.ApprovalStatus != "Approved").ToList();
+            var skipped = deals.Count - deletable.Count;
+
+            if (deletable.Count == 0)
+            {
+                return BadRequest(new { ok = false, message = "All selected deals are approved — cannot delete." });
+            }
+
+            _context.Deals.RemoveRange(deletable);
+            await _context.SaveChangesAsync();
+
+            var msg = skipped > 0 
+                ? $"{deletable.Count} deal(s) deleted. {skipped} approved deal(s) were skipped." 
+                : $"{deletable.Count} deal(s) deleted successfully.";
+
         if (deals.Count == 0)
         {
             return NotFound(new { ok = false, message = "No matching deals found." });
@@ -756,4 +889,94 @@ public class DealsController : Controller
             message = $"{deals.Count} deal(s) deleted successfully."
         });
     }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequirePermission("deals.approve")]
+        public async Task<IActionResult> Approve(int id)
+        {
+            var deal = await _context.Deals.FindAsync(id);
+            if (deal == null)
+                return Json(new { ok = false, message = "Deal not found." });
+
+            if (deal.ApprovalStatus == "Approved")
+                return Json(new { ok = false, message = "Already approved." });
+
+            // ═══ SEPARATION OF DUTIES ═══
+            var currentUserFullName = User.FindFirst("FullName")?.Value;
+            if (deal.OwnerDisplayName == currentUserFullName)
+                return Json(new { ok = false, message = "You cannot approve your own deal." });
+
+        deal.ApprovalStatus = "Approved";
+        deal.ApprovedBy = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
+        deal.ApprovedAt = DateTime.UtcNow;
+        deal.RejectionReason = null;
+
+        // Approve = Close (Won)
+        deal.Status = "Won";
+        deal.Stage = "Closed Won";
+        deal.ClosedAt = DateTime.UtcNow;
+
+        deal.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        await _activity.LogAsync("Deal", "Approved", deal.Project ?? $"Deal #{deal.Id}",
+            $"Approved by {deal.ApprovedBy} · Closed Won", Url.Action("Index", "Deals"), deal.Id);
+
+        await PushDealNotificationAsync(NotificationType.Updated,
+            $"Deal approved & closed: {deal.Project ?? $"Deal #{deal.Id}"}",
+            $"By {deal.ApprovedBy}", deal.Id);
+
+        return Json(new { ok = true, message = "Deal approved and closed (Won)." });
+    }
+
+   [HttpPost]
+[ValidateAntiForgeryToken]
+[RequirePermission("deals.approve")]
+public async Task<IActionResult> Reject(int id, string reason)
+{
+        if (string.IsNullOrWhiteSpace(reason))
+            return Json(new { ok = false, message = "Rejection reason is required." });
+        
+        var deal = await _context.Deals.FindAsync(id);
+        if (deal == null)
+            return Json(new { ok = false, message = "Deal not found." });
+        
+
+    var currentUserFullName = User.FindFirst("FullName")?.Value;
+    if (deal.OwnerDisplayName == currentUserFullName)
+        return Json(new { ok = false, message = "You cannot reject your own deal." });
+
+        // Hierarchy check (same as Approve)
+        var currentRole = User.FindFirst(ClaimTypes.Role)?.Value;
+        if (currentRole == "Manager")
+        {
+            var isTeamMember = await _context.Users
+                .Include(u => u.ReportsTo)
+                .AnyAsync(u => u.FullName == deal.OwnerDisplayName
+                            && u.ReportsTo != null
+                            && u.ReportsTo.FullName == currentUserFullName);
+            if (!isTeamMember)
+                return Json(new { ok = false, message = "You can only reject your team's deals." });
+        }
+        
+        deal.ApprovalStatus = "Rejected";
+        deal.ApprovedBy = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
+        deal.ApprovedAt = DateTime.UtcNow;
+        deal.RejectionReason = reason.Trim();
+        deal.UpdatedAt = DateTime.UtcNow;
+        
+        await _context.SaveChangesAsync();
+        
+        await _activity.LogAsync("Deal", "Rejected", deal.Project ?? $"Deal #{deal.Id}",
+            $"Rejected by {deal.ApprovedBy}: {reason}", Url.Action("Index", "Deals"), deal.Id);
+        
+        await PushDealNotificationAsync(NotificationType.Updated,
+            $"Deal rejected: {deal.Project ?? $"Deal #{deal.Id}"}",
+            reason, deal.Id);
+        
+        return Json(new { ok = true, message = "Deal rejected." });
+    }
+
+
 }

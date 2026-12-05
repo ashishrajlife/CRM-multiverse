@@ -1,0 +1,118 @@
+<div class="modal fade" id="viewDealModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style="max-width: 800px;">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-bottom" style="background:linear-gradient(135deg,#E6F8FF,#f0f9ff);">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center rounded-3"
+                         style="width:44px;height:44px;background:#0b6b94;color:#fff;">
+                        <i class="bi bi-briefcase-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-0 fw-bold" id="vdTitle">Deal Details</h6>
+                        <small class="text-muted" id="vdSubtitle">—</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body p-4">
+
+                <!-- KPI cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="p-3 rounded-3" style="background:#eff6ff;border:1px solid #bfdbfe;">
+                            <small class="text-muted d-block">Deal Value</small>
+                            <strong class="fs-5 text-primary" id="vdValue">—</strong>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded-3" style="background:#ecfdf5;border:1px solid #a7f3d0;">
+                            <small class="text-muted d-block">Received</small>
+                            <strong class="fs-5 text-success" id="vdReceived">—</strong>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded-3" style="background:#fef3c7;border:1px solid #fde68a;">
+                            <small class="text-muted d-block">Balance</small>
+                            <strong class="fs-5 text-warning" id="vdBalance">—</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sections -->
+                <div class="vd-section">
+                    <h6 class="vd-section-title"><i class="bi bi-person-badge me-2"></i>Lead & Project</h6>
+                    <div class="vd-grid">
+                        <div><small>Lead</small><b id="vdLead">—</b></div>
+                        <div><small>Project(s)</small><b id="vdProjects">—</b></div>
+                        <div><small>Property(s)</small><b id="vdProperties">—</b></div>
+                        <div><small>BHK</small><b id="vdBHK">—</b></div>
+                        <div><small>Area</small><b id="vdArea">—</b></div>
+                        <div><small>City</small><b id="vdCity">—</b></div>
+                        <div><small>Location</small><b id="vdLocation">—</b></div>
+                    </div>
+                </div>
+
+                <div class="vd-section">
+                    <h6 class="vd-section-title"><i class="bi bi-cash-stack me-2"></i>Commercials</h6>
+                    <div class="vd-grid">
+                        <div><small>Booking Amount</small><b id="vdBooking">—</b></div>
+                        <div><small>Received Amount</small><b id="vdReceivedDetail">—</b></div>
+                        <div><small>Expected Close</small><b id="vdExpectedClose">—</b></div>
+                    </div>
+                </div>
+
+                <div class="vd-section">
+                    <h6 class="vd-section-title"><i class="bi bi-person-lines-fill me-2"></i>Broker</h6>
+                    <div class="vd-grid">
+                        <div><small>Name</small><b id="vdBrokerName">—</b></div>
+                        <div><small>Mobile</small><b id="vdBrokerMobile">—</b></div>
+                        <div><small>Percentage</small><b id="vdBrokerPercent">—</b></div>
+                        <div><small>Amount</small><b id="vdBrokerAmount">—</b></div>
+                    </div>
+                </div>
+
+                <div class="vd-section">
+                    <h6 class="vd-section-title"><i class="bi bi-info-circle me-2"></i>Status & Meta</h6>
+                    <div class="vd-grid">
+                        <div><small>Stage</small><b id="vdStage">—</b></div>
+                        <div><small>Status</small><b id="vdStatus">—</b></div>
+                        <div><small>Owner</small><b id="vdOwner">—</b></div>
+                        <div><small>Created By</small><b id="vdCreatedBy">—</b></div>
+                        <div><small>Approval</small><b id="vdApproval">—</b></div>
+                        <div><small>Closed At (IST)</small><b id="vdClosedAt">—</b></div>
+                    </div>
+                </div>
+
+                <div class="vd-section">
+                    <h6 class="vd-section-title"><i class="bi bi-journal-text me-2"></i>Notes</h6>
+                    <div class="p-3 rounded-3" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <div id="vdNotes" class="small" style="white-space:pre-wrap;">—</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .vd-section { margin-bottom: 20px; }
+    .vd-section-title {
+        font-size: .82rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .06em; color: #0b6b94;
+        padding-bottom: 6px; margin-bottom: 12px;
+        border-bottom: 2px solid #e0f2fe;
+    }
+    .vd-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px 20px;
+    }
+    .vd-grid > div { display: flex; flex-direction: column; gap: 3px; }
+    .vd-grid small { color: #64748b; font-size: .72rem; }
+    .vd-grid b { color: #1e293b; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+</style>
