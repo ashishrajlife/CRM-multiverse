@@ -70,9 +70,10 @@ public class UsersController : Controller
         if (tenant == null) return NotFound();
 
         var currentCount = await _context.Users.CountAsync();
-        if (currentCount >= (tenant.Plan?.MaxUsers ?? 0))
+        var limit = await _limits.CheckUsersAsync();
+        if (limit.Reached)
         {
-            TempData["LimitReached"] = $"Users limit reached ({currentCount}/{tenant.Plan?.MaxUsers ?? 0}).";
+            TempData["LimitReached"] = limit.Message;
             return RedirectToAction(nameof(Index));
         }
 

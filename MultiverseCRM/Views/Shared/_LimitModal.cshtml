@@ -1,5 +1,7 @@
 @using MultiverseCRM.Services
 @inject IPlanLimitService Limits
+@using MultiverseCRM.Services
+@inject IPlanLimitService Limits
 @{
     var limitMsg = TempData["LimitReached"] as string;
     var showWarn = TempData["ShowPlanWarning"] != null;
@@ -9,30 +11,34 @@
         plan = await Limits.GetSummaryAsync();
 
     var autoOpen = !string.IsNullOrEmpty(limitMsg) || (plan?.NeedsAttention ?? false);
+    var isExpired = plan?.Expired ?? false;
 
     string MaxText(int v) => v >= 999999 ? "Unlimited" : v.ToString();
     int Pct(int cur, int max) => max <= 0 ? 100 : Math.Min(100, (int)Math.Round(cur * 100.0 / max));
     string Tone(int cur, int max) => cur >= max ? "lm-danger" : (Pct(cur, max) >= 80 ? "lm-warn" : "");
 
     var parts = new List<string>();
-    if (!string.IsNullOrEmpty(limitMsg)) parts.Add(limitMsg);
-    else if (plan != null)
+    if (isExpired)
     {
-        if (plan.UsersReached) parts.Add($"Users limit reached ({plan.Users}/{plan.MaxUsers}).");
-        if (plan.LeadsReached) parts.Add($"Leads limit reached ({plan.Leads}/{plan.MaxLeads}).");
+        parts.Add("Your plan has expired. You can no longer add users or leads.");
     }
-    if (plan != null)
+    else
     {
-        if (plan.Expired) parts.Add("Your plan has expired.");
-        else if (plan.Expiring)
+        if (!string.IsNullOrEmpty(limitMsg)) parts.Add(limitMsg);
+        else if (plan != null)
+        {
+            if (plan.UsersReached) parts.Add($"Users limit reached ({plan.Users}/{plan.MaxUsers}).");
+            if (plan.LeadsReached) parts.Add($"Leads limit reached ({plan.Leads}/{plan.MaxLeads}).");
+        }
+        if (plan != null && plan.Expiring)
             parts.Add(plan.DaysLeft == 1 ? "Your plan expires tomorrow." : $"Your plan expires in {plan.DaysLeft} days.");
     }
     var msgText = string.Join(" ", parts);
 
-    var limitHit = plan == null || !string.IsNullOrEmpty(limitMsg) || plan.UsersReached || plan.LeadsReached;
-    var title = limitHit ? "Plan limit reached" : (plan!.Expired ? "Plan expired" : "Plan expiring soon");
+    var limitHit = !isExpired && (plan == null || !string.IsNullOrEmpty(limitMsg) || plan.UsersReached || plan.LeadsReached);
+    var title = isExpired ? "Plan expired" : (limitHit ? "Plan limit reached" : "Plan expiring soon");
     var badge = limitHit ? "Usage Quota" : "Plan Expiry";
-    var boxTone = (limitHit || plan!.Expired) ? "lm-tone-danger" : "lm-tone-warn";
+    var boxTone = (limitHit || isExpired) ? "lm-tone-danger" : "lm-tone-warn";
 
     var expiryText = "";
     if (plan?.ExpiresAt is DateTime exp)
@@ -111,6 +117,14 @@
         display: flex;
         align-items: center;
         justify-content: center;
+    }
+    .lm-icon-wrap { width: 72px; height: 72px; background: none; border: 0; padding: 0; }
+    .lm-icon-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .lm-msg   { margin-left: 86px; }
+    .lm-error { margin-left: 86px; }
+
+    @@media (max-width: 480px) {
+        .lm-icon-wrap { width: 52px; height: 52px; }
     }
 
     .lm-badge {
@@ -347,11 +361,7 @@
         <div class="lm-body">
             <div class="lm-header">
                 <div class="lm-icon-wrap" aria-hidden="true">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 20V10" />
-                        <path d="M18 20V4" />
-                        <path d="M6 20v-4" />
-                    </svg>
+                    <img src="@Url.Content("~/logos/warning.png")" alt="" width="72" height="72" />
                 </div>
                 <div>
                     <div class="lm-badge">
@@ -414,7 +424,8 @@
     var spinner = document.getElementById('lmSpinner');
     var requestLabel = document.getElementById('lmRequestLabel');
     var requestUrl = '@Url.Action("RequestUpgrade", "Account")';
-
+var logoutUrl = '@Url.Action("Logout", "Account")';
+var isExpired = @(isExpired ? "true" : "false");
     function notify(text, type) {
         if (typeof window.crmToast === 'function') {
             window.crmToast(text, type || 'success');
@@ -453,13 +464,21 @@
     };
 
     cancelBtn.addEventListener('click', function () {
-        if (requestBtn.disabled) return;
-        hideLimitModal();
-    });
+    if (requestBtn.disabled) return;
+    if (isExpired) {
+        window.location.href = logoutUrl;
+        return;
+    }
+    hideLimitModal();
+});
 
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && !modal.hidden && !requestBtn.disabled) {
-            hideLimitModal();
+           hideLimitModal();
+            notify('Upgrade Requested.!', 'success');
+            if (isExpired) {
+                setTimeout(function () { window.location.href = logoutUrl; }, 2000);
+            }
         }
     });
 

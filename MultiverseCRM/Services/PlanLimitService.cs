@@ -41,20 +41,30 @@ public class PlanLimitService : IPlanLimitService
         _tenant = tenant;
     }
 
-    private async Task<int> GetPlanAsync(Func<MultiverseCRM.Models.Plan, int> pick)
+    private async Task<(int Max, bool Expired)> GetLimitAsync(Func<MultiverseCRM.Models.Plan, int> pick)
     {
-        var plan = await _db.Tenants.IgnoreQueryFilters()
-            .Where(t => t.Id == _tenant.TenantId)
-            .Select(t => t.Plan)
+        var t = await _db.Tenants.IgnoreQueryFilters()
+            .Where(x => x.Id == _tenant.TenantId)
+            .Select(x => new { x.TrialEndsAt, x.Plan })
             .FirstOrDefaultAsync();
-        return plan == null ? 0 : pick(plan);
+
+        if (t == null) return (0, false);
+
+        var expired = t.TrialEndsAt.HasValue && t.TrialEndsAt.Value <= DateTime.UtcNow;
+        return (pick(t.Plan), expired);
     }
 
-    public async Task<LimitResult> CheckUsersAsync() =>
-        new("Users", await _db.Users.CountAsync(), await GetPlanAsync(p => p.MaxUsers));
+    public async Task<LimitResult> CheckUsersAsync()
+    {
+        var (max, expired) = await GetLimitAsync(p => p.MaxUsers);
+        return new("Users", await _db.Users.CountAsync(), max, expired);
+    }
 
-    public async Task<LimitResult> CheckLeadsAsync() =>
-        new("Leads", await _db.Leads.CountAsync(), await GetPlanAsync(p => p.MaxLeads));
+    public async Task<LimitResult> CheckLeadsAsync()
+    {
+        var (max, expired) = await GetLimitAsync(p => p.MaxLeads);
+        return new("Leads", await _db.Leads.CountAsync(), max, expired);
+    }
 
     public async Task<PlanSummary> GetSummaryAsync()
     {
