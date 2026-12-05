@@ -6,16 +6,20 @@
     var currentCount = (int)ViewBag.CurrentCount;
     var maxUsers = (int)ViewBag.MaxUsers;
     var canAddMore = (bool)ViewBag.CanAddMore;
+    var usedPct = maxUsers <= 0 ? 100 : Math.Min(100, (int)Math.Round(currentCount * 100.0 / maxUsers));
 }
-
 <div class="container-fluid p-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="mb-0">👥 Users</h2>
+    <div class="usr-head">
+        <div class="usr-head-info">
+            <h2 class="mb-1">👥 Users</h2>
             <small class="text-muted">
                 Plan: <strong>@tenant?.Plan?.Name</strong> · @currentCount of @maxUsers users used
             </small>
+            <div class="usr-meter @(!canAddMore ? "full" : (usedPct >= 80 ? "warn" : ""))" role="progressbar"
+                 aria-valuenow="@currentCount" aria-valuemin="0" aria-valuemax="@maxUsers">
+                <span style="width:@(usedPct)%"></span>
+            </div>
         </div>
         @if (canAddMore)
         {
@@ -33,7 +37,7 @@
 
     @if (!canAddMore)
     {
-        <div class="alert alert-warning d-flex align-items-center">
+        <div class="alert alert-warning usr-alert d-flex align-items-center">
             <i class="bi bi-exclamation-triangle me-2"></i>
             <div>
                 You've reached your plan's user limit (@maxUsers). Contact support to upgrade.
@@ -41,9 +45,9 @@
         </div>
     }
 
-    <div class="card border-0 shadow-sm">
+    <div class="card border-0 shadow-sm usr-card">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table table-hover align-middle mb-0 usr-table">
                 <thead class="table-light">
                     <tr>
                         <th>Username</th>
@@ -58,43 +62,53 @@
                 <tbody>
                     @foreach (var u in Model)
                     {
-                        <tr id="user-row-@u.Id">
-                            <td>
-                                <strong>@u.Username</strong>
-                                @if (u.IsSuperAdmin)
-                                {
-                                    <span class="badge bg-warning text-dark ms-1">Super</span>
-                                }
+                        var initials = string.Concat((u.FullName ?? "")
+                            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                            .Take(2).Select(w => char.ToUpper(w[0])));
+                        if (initials == "") initials = string.IsNullOrEmpty(u.Username) ? "?" : u.Username.Substring(0, 1).ToUpper();
+
+                        <tr id="user-row-@u.Id" class="@(u.IsActive ? "" : "usr-off")">
+                            <td data-label="Username">
+                                <div class="usr-user">
+                                    <span class="usr-avatar">@initials</span>
+                                    <div class="usr-user-text">
+                                        <strong>@u.Username</strong>
+                                        @if (u.IsSuperAdmin)
+                                        {
+                                            <span class="usr-pill usr-pill-super">Super</span>
+                                        }
+                                    </div>
+                                </div>
                             </td>
-                            <td>@u.FullName</td>
-                            <td class="text-muted small">@u.Email</td>
-                            <td><span class="badge bg-info">@u.Role?.Name</span></td>
-                            <td>
+                            <td data-label="Full Name">@u.FullName</td>
+                            <td data-label="Email" class="text-muted small">@u.Email</td>
+                            <td data-label="Role"><span class="usr-pill usr-pill-role">@u.Role?.Name</span></td>
+                            <td data-label="Status">
                                 @if (u.IsActive)
-                                { <span class="badge bg-success">Active</span> }
+                                { <span class="usr-pill usr-pill-on">Active</span> }
                                 else
-                                { <span class="badge bg-danger">Inactive</span> }
+                                { <span class="usr-pill usr-pill-off">Inactive</span> }
                             </td>
-                            <td class="text-muted small">
+                            <td data-label="Last Login" class="text-muted small">
                                 @(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm") ?? "Never")
                             </td>
-                            <td class="text-end">
+                            <td data-label="Actions" class="text-end usr-actions">
                                 @if (!u.IsSuperAdmin)
                                 {
                                     <a asp-action="Edit" asp-route-id="@u.Id"
-                                       class="btn btn-sm btn-outline-warning" title="Edit">
+                                       class="btn btn-sm btn-outline-warning usr-icon-btn" title="Edit">
                                         <i class="bi bi-pencil"></i>
                                     </a>
                                     @if (u.IsActive)
                                     {
-                                        <button class="btn btn-sm btn-outline-danger deactivate-btn"
+                                        <button class="btn btn-sm btn-outline-danger usr-icon-btn deactivate-btn"
                                                 data-id="@u.Id" data-name="@u.Username" title="Deactivate">
                                             <i class="bi bi-pause-circle"></i>
                                         </button>
                                     }
                                     else
                                     {
-                                        <button class="btn btn-sm btn-outline-success activate-btn"
+                                        <button class="btn btn-sm btn-outline-success usr-icon-btn activate-btn"
                                                 data-id="@u.Id" data-name="@u.Username" title="Activate">
                                             <i class="bi bi-play-circle"></i>
                                         </button>
@@ -105,7 +119,7 @@
                     }
                     @if (!Model.Any())
                     {
-                        <tr><td colspan="7" class="text-center py-5 text-muted">
+                        <tr><td colspan="7" class="usr-empty text-muted">
                             No users yet. <a asp-action="Add">Add one?</a>
                         </td></tr>
                     }
@@ -114,7 +128,6 @@
         </div>
     </div>
 </div>
-
 @section Scripts {
     <script>
         (function () {

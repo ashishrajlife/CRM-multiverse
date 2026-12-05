@@ -28,6 +28,7 @@ public interface IPlanLimitService
     Task<LimitResult> CheckUsersAsync();
     Task<LimitResult> CheckLeadsAsync();
     Task<PlanSummary> GetSummaryAsync();
+    Task<bool> IsExpiryWarningAsync();
 }
 
 public class PlanLimitService : IPlanLimitService
@@ -79,5 +80,15 @@ public class PlanLimitService : IPlanLimitService
         return t == null
             ? new PlanSummary("-", 0, users, 0, leads, 0, null, null)
            : new PlanSummary(t.Name, t.Price, users, t.MaxUsers, leads, t.MaxLeads, t.TrialEndsAt, t.PlanStartedAt ?? t.CreatedAt);
+    }
+
+    public async Task<bool> IsExpiryWarningAsync()
+    {
+        var ends = await _db.Tenants.IgnoreQueryFilters()
+            .Where(t => t.Id == _tenant.TenantId)
+            .Select(t => t.TrialEndsAt)
+            .FirstOrDefaultAsync();
+
+        return ends.HasValue && ends.Value <= DateTime.UtcNow.AddDays(3);
     }
 }

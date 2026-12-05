@@ -5,10 +5,18 @@
     ViewData["Title"] = "Super Admin";
     var userCounts = ViewBag.UserCounts as Dictionary<int, int> ?? new();
     var leadCounts = ViewBag.LeadCounts as Dictionary<int, int> ?? new();
-    var dealCounts = ViewBag.DealCounts as Dictionary<int, int> ?? new();
+    @* var dealCounts = ViewBag.DealCounts as Dictionary<int, int> ?? new(); *@
     var plans = ViewBag.Plans as List<MultiverseCRM.Models.Plan> ?? new();
     int currentPage = ViewBag.Page ?? 1;
     int totalPages = ViewBag.TotalPages ?? 1;
+    var istZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
+
+    DateTime ToIst(DateTime value)
+    {
+        // Database values UTC mein stored hain.
+        var utcValue = DateTime.SpecifyKind(value, DateTimeKind.Utc);
+        return TimeZoneInfo.ConvertTimeFromUtc(utcValue, istZone);
+    }
 }
 
 <div class="sa-page">
@@ -89,137 +97,211 @@
         </div>
     </form>
 
-    <!-- Table -->
-    <div class="sa-card" style="overflow: hidden;">
-        <div class="table-responsive">
-            <table class="sa-table">
-                <thead>
-                    <tr>
-                        <th>Company</th>
-                        <th>Plan</th>
-                        <th class="text-center">Users</th>
-                        <th class="text-center">Leads</th>
-                        <th class="text-center">Deals</th>
-                        <th>Status</th>
-                        <th>Trial Ends</th>
-                        <th>Created</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var t in Model)
-                    {
-                        <tr id="tenant-row-@t.Id">
-                            <td class="sa-td-main">
-                                <div class="sa-co">
-                                    <div class="sa-avatar sa-avatar--sm">@(string.IsNullOrWhiteSpace(t.Name) ? "?" : t.Name.Substring(0, 1).ToUpper())</div>
-                                    <div>
-                                        <div class="sa-co-name">@t.Name</div>
-                                        <div class="sa-co-sub">@t.Subdomain</div>
-                                    </div>
+      <!-- Table -->
+<div class="sa-card sa-table-card">
+    <div class="table-responsive sa-table-wrap">
+        <table class="sa-table">
+            <thead>
+                <tr>
+                    <th class="col-company">Company</th>
+                    <th class="col-plan">Plan</th>
+                    <th class="col-count text-center">Users</th>
+                    <th class="col-count text-center">Leads</th>
+                    <th class="col-status">Status</th>
+                    <th class="col-date">Trial Ends</th>
+                    <th class="col-date">Created</th>
+                    <th class="col-actions text-end">Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var t in Model)
+                {
+                    <tr id="tenant-row-@t.Id">
+                        <td class="sa-td-main">
+                            <div class="sa-co">
+                                <div class="sa-avatar sa-avatar--sm">
+                                    @(string.IsNullOrWhiteSpace(t.Name)
+                                        ? "?"
+                                        : t.Name.Substring(0, 1).ToUpper())
                                 </div>
-                            </td>
-                            <td data-label="Plan"><span class="sa-pill plan">@t.Plan?.Name</span></td>
-                            <td data-label="Users" class="text-md-center sa-num">@userCounts.GetValueOrDefault(t.Id)</td>
-                            <td data-label="Leads" class="text-md-center sa-num">@leadCounts.GetValueOrDefault(t.Id)</td>
-                            <td data-label="Deals" class="text-md-center sa-num">@dealCounts.GetValueOrDefault(t.Id)</td>
-                            <td data-label="Status" class="sa-status-cell">
-                                @if (t.IsActive)
-                                { <span class="sa-pill ok">Active</span> }
-                                else
-                                { <span class="sa-pill off">Inactive</span> }
-                            </td>
-                            <td data-label="Trial Ends">
-                                @if (t.TrialEndsAt.HasValue)
+                                <div class="sa-co-info">
+                                    <div class="sa-co-name">@t.Name</div>
+                                    <div class="sa-co-sub">@t.Subdomain</div>
+                                </div>
+                            </div>
+                        </td>
+
+                        <td data-label="Plan">
+                            <span class="sa-pill plan">@t.Plan?.Name</span>
+                        </td>
+
+                        <td data-label="Users" class="text-center sa-num">
+                            @userCounts.GetValueOrDefault(t.Id)
+                        </td>
+
+                        <td data-label="Leads" class="text-center sa-num">
+                            @leadCounts.GetValueOrDefault(t.Id)
+                        </td>
+
+                        <td data-label="Status" class="sa-status-cell">
+                            @if (t.IsActive)
+                            {
+                                <span class="sa-pill ok">Active</span>
+                            }
+                            else
+                            {
+                                <span class="sa-pill off">Inactive</span>
+                            }
+                        </td>
+
+                        <td data-label="Trial Ends" class="sa-date-cell">
+                            @if (t.TrialEndsAt.HasValue)
+                            {
+                               var trialUtc = DateTime.SpecifyKind(
+                                t.TrialEndsAt.Value, DateTimeKind.Utc);
+
+                            var trialIst = ToIst(trialUtc);
+
+                            var nowUtc = DateTime.UtcNow;
+                            var remaining = trialUtc - nowUtc;
+
+                            // Remaining time ke according days calculate honge
+                            var days = remaining > TimeSpan.Zero
+                                ? (int)Math.Ceiling(remaining.TotalDays)
+                                : 0;
+
+                               <div class="sa-date">
+                                <span class="sa-date-main @(remaining.TotalDays <= 3 ? "text-danger fw-bold" : "")">
+                                    @trialIst.ToString("dd MMM yyyy")
+                                </span>
+
+                                <span class="sa-date-time">
+                                    @trialIst.ToString("hh:mm tt") IST
+                                </span>
+
+                                @if (remaining > TimeSpan.Zero && remaining.TotalDays <= 7)
                                 {
-                                    var days = (t.TrialEndsAt.Value - DateTime.UtcNow).Days;
-                                    <span class="@(days <= 3 ? "text-danger fw-bold" : "sa-muted")">
-                                        @t.TrialEndsAt.Value.ToString("dd MMM yyyy")
-                                        @if (days >= 0 && days <= 7) { <span>(@days d)</span> }
+                                    <span class="sa-days-left">
+                                        (@days @(days == 1 ? "day" : "days") left)
                                     </span>
                                 }
-                                else
-                                { <span class="sa-muted">—</span> }
-                            </td>
-                            <td data-label="Created"><span class="sa-muted">@t.CreatedAt.ToString("dd MMM yyyy")</span></td>
-                            <td class="text-end sa-td-actions">
-                                <div class="sa-actions">
-                                    <a asp-action="Details" asp-route-id="@t.Id" class="sa-icon-btn view" title="View">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a asp-action="Edit" asp-route-id="@t.Id" class="sa-icon-btn edit" title="Edit">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    @if (t.IsActive)
-                                    {
-                                        <button type="button" class="sa-icon-btn pause" data-sa-action="deactivate"
-                                                data-id="@t.Id" data-name="@t.Name" title="Deactivate">
-                                            <i class="bi bi-pause-circle"></i>
-                                        </button>
-                                    }
-                                    else
-                                    {
-                                        <button type="button" class="sa-icon-btn play" data-sa-action="activate"
-                                                data-id="@t.Id" data-name="@t.Name" title="Activate">
-                                            <i class="bi bi-play-circle"></i>
-                                        </button>
-                                    }
-                                    <button type="button" class="sa-icon-btn trash" data-sa-action="delete"
-                                            data-id="@t.Id" data-name="@t.Name" title="Delete">
-                                        <i class="bi bi-trash3"></i>
+                                else if (remaining <= TimeSpan.Zero)
+                                {
+                                    <span class="sa-days-left text-danger">
+                                        (Expired)
+                                    </span>
+                                }
+                            </div>
+                            }
+                            else
+                            {
+                                <span class="sa-muted">No trial</span>
+                            }
+                        </td>
+
+                        <td data-label="Created" class="sa-date-cell">
+                            <div class="sa-date">
+                                <span class="sa-date-main">
+                                    @ToIst(t.CreatedAt).ToString("dd MMM yyyy")
+                                </span>
+                                <span class="sa-date-time">
+                                    @ToIst(t.CreatedAt).ToString("hh:mm tt") IST
+                                </span>
+                            </div>
+                        </td>
+
+                        <td class="text-end sa-td-actions">
+                            <div class="sa-actions">
+                                <a asp-action="Details" asp-route-id="@t.Id"
+                                   class="sa-icon-btn view" title="View">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+
+                                <a asp-action="Edit" asp-route-id="@t.Id"
+                                   class="sa-icon-btn edit" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+
+                                @if (t.IsActive)
+                                {
+                                    <button type="button" class="sa-icon-btn pause"
+                                            data-sa-action="deactivate"
+                                            data-id="@t.Id" data-name="@t.Name"
+                                            title="Deactivate">
+                                        <i class="bi bi-pause-circle"></i>
                                     </button>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                                }
+                                else
+                                {
+                                    <button type="button" class="sa-icon-btn play"
+                                            data-sa-action="activate"
+                                            data-id="@t.Id" data-name="@t.Name"
+                                            title="Activate">
+                                        <i class="bi bi-play-circle"></i>
+                                    </button>
+                                }
 
-        @if (!Model.Any())
-        {
-            <div class="sa-empty">
-                <i class="bi bi-inbox"></i>
-                No tenants found.
-                <a asp-action="AddTenant">Add one?</a>
-            </div>
-        }
-
-        @if (totalPages > 1)
-        {
-            <div class="sa-foot">
-                <small class="sa-muted">Page @currentPage of @totalPages</small>
-                <nav>
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item @(currentPage == 1 ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index"
-                               asp-route-search="@ViewBag.Search"
-                               asp-route-planId="@ViewBag.PlanId"
-                               asp-route-status="@ViewBag.Status"
-                               asp-route-page="@(currentPage - 1)">←</a>
-                        </li>
-                        @for (int i = Math.Max(1, currentPage - 2); i <= Math.Min(totalPages, currentPage + 2); i++)
-                        {
-                            <li class="page-item @(i == currentPage ? "active" : "")">
-                                <a class="page-link" asp-action="Index"
-                                   asp-route-search="@ViewBag.Search"
-                                   asp-route-planId="@ViewBag.PlanId"
-                                   asp-route-status="@ViewBag.Status"
-                                   asp-route-page="@i">@i</a>
-                            </li>
-                        }
-                        <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
-                            <a class="page-link" asp-action="Index"
-                               asp-route-search="@ViewBag.Search"
-                               asp-route-planId="@ViewBag.PlanId"
-                               asp-route-status="@ViewBag.Status"
-                               asp-route-page="@(currentPage + 1)">→</a>
-                        </li>
-                    </ul>
-                </nav>
-            </div>
-        }
+                                <button type="button" class="sa-icon-btn trash"
+                                        data-sa-action="delete"
+                                        data-id="@t.Id" data-name="@t.Name"
+                                        title="Delete">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
     </div>
+
+    @if (!Model.Any())
+    {
+        <div class="sa-empty">
+            <i class="bi bi-inbox"></i>
+            No tenants found.
+            <a asp-action="AddTenant">Add one?</a>
+        </div>
+    }
+
+    @if (totalPages > 1)
+    {
+        <div class="sa-foot">
+            <small class="sa-muted">Page @currentPage of @totalPages</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-search="@ViewBag.Search"
+                           asp-route-planId="@ViewBag.PlanId"
+                           asp-route-status="@ViewBag.Status"
+                           asp-route-page="@(currentPage - 1)">←</a>
+                    </li>
+
+                    @for (int i = Math.Max(1, currentPage - 2);
+                          i <= Math.Min(totalPages, currentPage + 2); i++)
+                    {
+                        <li class="page-item @(i == currentPage ? "active" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-search="@ViewBag.Search"
+                               asp-route-planId="@ViewBag.PlanId"
+                               asp-route-status="@ViewBag.Status"
+                               asp-route-page="@i">@i</a>
+                        </li>
+                    }
+
+                    <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-search="@ViewBag.Search"
+                           asp-route-planId="@ViewBag.PlanId"
+                           asp-route-status="@ViewBag.Status"
+                           asp-route-page="@(currentPage + 1)">→</a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    }
 </div>
 
 <!-- Small Action / Delete Password Modal -->
@@ -344,6 +426,247 @@
         .sa-table tbody td.sa-td-actions::before { display: none; }
         .sa-icon-btn { width: 2.5rem; height: 2.5rem; }
     }
+    /* ================================
+   SUPER ADMIN TENANT TABLE
+================================ */
+
+.sa-table-card {
+    overflow: hidden;
+    width: 100%;
+}
+
+.sa-table-wrap {
+    width: 100%;
+    max-height: min(68vh, 760px);
+    overflow: auto;
+}
+
+.sa-table {
+    width: 100%;
+    min-width: 960px;
+    table-layout: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+    color: var(--ink);
+}
+
+/* Header */
+.sa-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    padding: .9rem 1rem;
+    white-space: nowrap;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    background: var(--glass-faint);
+    border-bottom: 1px solid var(--glass-line);
+}
+
+/* Column sizing */
+.sa-table .col-company {
+    min-width: 210px;
+    width: 25%;
+}
+
+.sa-table .col-plan {
+    min-width: 105px;
+}
+
+.sa-table .col-count {
+    min-width: 65px;
+    width: 7%;
+}
+
+.sa-table .col-status {
+    min-width: 100px;
+}
+
+.sa-table .col-date {
+    min-width: 155px;
+}
+
+.sa-table .col-actions {
+    min-width: 150px;
+}
+
+/* Body */
+.sa-table tbody td {
+    padding: .9rem 1rem;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--glass-line);
+    background: transparent;
+    color: var(--ink);
+    font-size: .88rem;
+}
+
+.sa-table tbody tr {
+    transition: background .2s ease;
+}
+
+.sa-table tbody tr:hover td {
+    background: rgba(47, 91, 234, .045);
+}
+
+.sa-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+/* Company */
+.sa-co {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.sa-co-info {
+    min-width: 0;
+}
+
+.sa-co-name {
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.sa-co-sub {
+    font-size: .76rem;
+    color: var(--ink-soft);
+    overflow-wrap: anywhere;
+}
+
+/* Numbers */
+.sa-num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Dates */
+.sa-date {
+    display: flex;
+    flex-direction: column;
+    gap: .15rem;
+    white-space: nowrap;
+}
+
+.sa-date-main {
+    font-size: .84rem;
+    font-weight: 650;
+    color: var(--ink);
+}
+
+.sa-date-time {
+    font-size: .73rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+.sa-days-left {
+    font-size: .7rem;
+    font-weight: 600;
+    color: #D97706;
+}
+
+/* Status and plan */
+.sa-status-cell,
+.sa-td-actions {
+    white-space: nowrap;
+}
+
+.sa-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .4rem;
+}
+
+/* Dynamic table height:
+   Few records = natural height.
+   Many records = vertical scrolling. */
+.sa-table tbody td {
+    height: auto;
+}
+
+/* Mobile layout */
+@@media (max-width: 767.98px) {
+    .sa-table-wrap {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .sa-table {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .sa-table thead {
+        display: none;
+    }
+
+    .sa-table,
+    .sa-table tbody,
+    .sa-table tr,
+    .sa-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .sa-table tbody tr {
+        padding: .8rem 1rem;
+        border-bottom: 1px solid var(--glass-line);
+    }
+
+    .sa-table tbody td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: .45rem 0;
+        border: 0;
+        text-align: right;
+        height: auto;
+    }
+
+    .sa-table tbody td[data-label]::before {
+        content: attr(data-label);
+        flex: none;
+        font-size: .68rem;
+        font-weight: 700;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+    }
+
+    .sa-table tbody td.sa-td-main {
+        padding-bottom: .7rem;
+        text-align: left;
+        justify-content: flex-start;
+    }
+
+    .sa-table tbody td.sa-td-actions {
+        justify-content: flex-end;
+        padding-top: .7rem;
+    }
+
+    .sa-table tbody td.sa-td-actions::before {
+        display: none;
+    }
+
+    .sa-date {
+        align-items: flex-end;
+    }
+
+    .sa-icon-btn {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+}
 </style>
 
 @section Scripts {

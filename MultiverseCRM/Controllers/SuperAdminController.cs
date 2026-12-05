@@ -194,6 +194,8 @@ public class SuperAdminController : Controller
             _context.Tenants.Add(tenant);
             await _context.SaveChangesAsync();
 
+            LookupSeeder.Seed(_context, tenant.Id);
+
             var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
             var createdRoles = new Dictionary<string, Role>();
 
