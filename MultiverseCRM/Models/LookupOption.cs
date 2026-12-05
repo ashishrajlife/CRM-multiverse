@@ -1,8 +1,9 @@
 namespace MultiverseCRM.Models;
 
-public class LookupOption
+public class LookupOption : ITenantEntity
 {
     public int Id { get; set; }
+     public int TenantId { get; set; }
     public string Category { get; set; } = "";  // Status, Priority, BHK, ...
     public string Value { get; set; } = "";     // what is stored in the Lead column
     public string? Label { get; set; }          // what is shown (falls back to Value)

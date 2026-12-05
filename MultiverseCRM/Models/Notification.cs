@@ -23,9 +23,11 @@ public enum NotificationType
     SystemAlert = 8
 }
 
-public class Notification
+public class Notification : ITenantEntity
 {
     public int Id { get; set; }
+
+     public int TenantId { get; set; }
 
     /// <summary>Target user name (User.Identity.Name). Null = broadcast to all.</summary>
     [MaxLength(256)]

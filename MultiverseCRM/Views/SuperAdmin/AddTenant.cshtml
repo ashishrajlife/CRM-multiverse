@@ -1,0 +1,258 @@
+@model MultiverseCRM.ViewModels.AddTenantViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Add Tenant";
+}
+
+<div class="sa-page">
+    <div class="sa-head">
+        <h1 class="sa-title">➕ Add New Tenant</h1>
+        <div class="sa-head-actions">
+            <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
+        </div>
+    </div>
+
+    <form asp-action="AddTenant" method="post" class="sa-form" id="tenantForm" novalidate>
+        @Html.AntiForgeryToken()
+
+        <div asp-validation-summary="All" class="sa-alert danger"></div>
+
+        <div class="sa-form-grid">
+            <div class="sa-form-main">
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-building"></i> Company Details</div>
+                    <div class="sa-card-body">
+                        <div class="sa-fields">
+                            <div>
+                                <label asp-for="CompanyName" class="form-label">Company Name *</label>
+                                <input asp-for="CompanyName" class="form-control" placeholder="AshishRaj&Co" />
+                                <span asp-validation-for="CompanyName" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="Subdomain" class="form-label">Company Code *</label>
+                                <input asp-for="Subdomain" class="form-control" placeholder="AshishRaj&Co"
+                                       pattern="[a-z0-9-]+" style="text-transform:lowercase;" />
+                                <small class="sa-hint">Only lowercase, numbers, hyphens. Used for login.</small>
+                                <span asp-validation-for="Subdomain" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="PlanId" class="form-label">Plan *</label>
+                                <select asp-for="PlanId" class="form-select" id="planSelect">
+                                    <option value="">-- Select --</option>
+                                    @foreach (var p in Model.AvailablePlans)
+                                    {
+                                        <option value="@p.Id" data-name="@p.Name" data-price="@p.Price" data-users="@p.MaxUsers" data-leads="@p.MaxLeads">
+                                            @p.Name — ₹@p.Price (Max @p.MaxUsers users, @p.MaxLeads leads)
+                                        </option>
+                                    }
+                                </select>
+                                <span asp-validation-for="PlanId" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="TrialDays" class="form-label">Trial Days</label>
+                                <input asp-for="TrialDays" type="number" class="form-control" min="0" max="365" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-person-badge"></i> Admin User</div>
+                    <div class="sa-card-body">
+                        <div class="sa-fields">
+                            <div>
+                                <label asp-for="AdminFullName" class="form-label">Full Name *</label>
+                                <input asp-for="AdminFullName" class="form-control" placeholder="Rajesh Kumar" />
+                                <span asp-validation-for="AdminFullName" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="AdminUsername" class="form-label">Username *</label>
+                                <input asp-for="AdminUsername" class="form-control" placeholder="admin" />
+                                <span asp-validation-for="AdminUsername" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="AdminEmail" class="form-label">Email *</label>
+                                <input asp-for="AdminEmail" type="email" class="form-control" placeholder="admin@AshishRaj&Co.com" />
+                                <span asp-validation-for="AdminEmail" class="text-danger"></span>
+                            </div>
+                            <div>
+                                <label asp-for="AdminPassword" class="form-label">Password *</label>
+                                <div class="field-wrap">
+                                    <input asp-for="AdminPassword" type="password" class="form-control" placeholder="min 6 characters" autocomplete="new-password" />
+                                    <button type="button" class="pw-toggle" id="pwEye" aria-label="Show password" aria-pressed="false">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+                                </div>
+                                <span asp-validation-for="AdminPassword" class="text-danger"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sa-side">
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-shield-check"></i> Roles to Create</div>
+                    <div class="sa-card-body">
+                        <div class="sa-alert info small mb-3">
+                            <i class="bi bi-info-circle"></i> Admin is mandatory. Tick the roles you want this tenant to have.
+                        </div>
+                        <div class="sa-roles">
+                            @foreach (var role in Model.AvailableRoles)
+                            {
+                                var isAdmin = role.Name == "Admin";
+                                var isChecked = Model.SelectedRoles.Contains(role.Name);
+                                var roleId = "role_" + role.Name.Replace(" ", "");
+                                <label class="sa-role" for="@roleId">
+                                    <input class="form-check-input" type="checkbox"
+                                           name="SelectedRoles" value="@role.Name"
+                                           id="@roleId"
+                                           @(isChecked || isAdmin ? "checked" : null)
+                                           @(isAdmin ? "disabled" : null) />
+                                    @if (isAdmin)
+                                    {
+                                        <input type="hidden" name="SelectedRoles" value="Admin" />
+                                    }
+                                    <span>
+                                        <strong>@role.Name</strong>
+                                        <small>@role.Description</small>
+                                    </span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-receipt"></i> Plan</div>
+                    <div class="sa-card-body">
+                        <div class="sa-summary" id="planSummary">
+                            <div class="sa-summary-row"><span>Plan</span><span id="sumName">—</span></div>
+                            <div class="sa-summary-row"><span>Price</span><span id="sumPrice">—</span></div>
+                            <div class="sa-summary-row"><span>Max users</span><span id="sumUsers">—</span></div>
+                            <div class="sa-summary-row"><span>Max leads</span><span id="sumLeads">—</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sa-submit">
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <span class="sa-label"><i class="bi bi-check-lg"></i> Create Tenant</span>
+                        <span class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+                    </button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<style>
+    .sa-page { width: 100%; padding: clamp(.85rem, 1.6vw, 1.75rem); }
+    .sa-page * { min-width: 0; }
+    .sa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin-bottom: 1.15rem; }
+    .sa-title { margin: 0; font-family: var(--font-display); font-weight: 700; letter-spacing: -.02em; color: var(--ink); font-size: clamp(1.2rem, 1rem + .8vw, 1.7rem); }
+    .sa-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+
+    .sa-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: var(--radius); box-shadow: var(--shadow-glass); color: var(--ink); }
+    .sa-card-head { display: flex; align-items: center; gap: .6rem; padding: .95rem 1.25rem; border-bottom: 1px solid var(--glass-line); font-family: var(--font-display); font-weight: 700; font-size: .98rem; }
+    .sa-card-head i { color: var(--aqua); }
+    .sa-card-body { padding: clamp(1rem, 1.4vw, 1.4rem); }
+
+    .sa-form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: 1rem; align-items: start; }
+    .sa-form-main > .sa-card + .sa-card { margin-top: 1rem; }
+    .sa-side { position: sticky; top: .5rem; display: grid; gap: 1rem; }
+    .sa-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .sa-hint { display: block; margin-top: .3rem; font-size: .75rem; color: var(--ink-soft); }
+    .sa-form .form-label { font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
+    .sa-form .form-control, .sa-form .form-select { min-height: 2.8rem; border-radius: .8rem; border: 1px solid var(--glass-border); background-color: var(--glass); color: var(--ink); font-size: .92rem; }
+    .sa-form .form-control:focus, .sa-form .form-select:focus { border-color: var(--aqua); box-shadow: 0 0 0 .25rem rgba(47, 91, 234, .16); }
+    .sa-form .text-danger { font-size: .78rem; }
+    .validation-summary-valid { display: none !important; }
+    .sa-alert { padding: .8rem 1rem; border-radius: .85rem; font-size: .88rem; margin-bottom: 1rem; }
+    .sa-alert.danger { background: rgba(220, 38, 38, .1); border: 1px solid rgba(220, 38, 38, .3); color: #B91C1C; }
+    .sa-alert.danger ul { margin: 0; padding-left: 1.1rem; }
+    .sa-alert.info { background: rgba(47, 91, 234, .08); border: 1px solid rgba(47, 91, 234, .22); color: var(--ink); }
+    [data-theme="dark"] .sa-alert.danger { color: #FCA5A5; }
+
+    .sa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .65rem; }
+    .sa-role { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem .9rem; border: 1px solid var(--glass-border); border-radius: .9rem; cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease); }
+    .sa-role:hover { border-color: rgba(47, 91, 234, .45); }
+    .sa-role:has(input:checked) { border-color: var(--aqua); background: rgba(47, 91, 234, .07); box-shadow: 0 0 0 .18rem rgba(47, 91, 234, .12); }
+    .sa-role input { margin-top: .2rem; flex: none; }
+    .sa-role strong { display: block; font-size: .9rem; color: var(--ink); }
+    .sa-role small { display: block; color: var(--ink-soft); font-size: .76rem; line-height: 1.35; }
+
+    .sa-summary { display: grid; gap: .55rem; }
+    .sa-summary-row { display: flex; justify-content: space-between; gap: 1rem; font-size: .88rem; }
+    .sa-summary-row span:first-child { color: var(--ink-soft); }
+    .sa-summary-row span:last-child { font-weight: 700; color: var(--ink); text-align: right; }
+
+    .sa-submit { display: flex; gap: .6rem; }
+    .sa-submit .btn { min-height: 2.9rem; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }
+    .sa-submit .btn-primary { flex: 1 1 auto; }
+
+    @@media (max-width: 1199.98px) {
+        .sa-form-grid { grid-template-columns: minmax(0, 1fr); }
+        .sa-side { position: static; }
+    }
+    @@media (max-width: 767.98px) {
+        .sa-fields { grid-template-columns: minmax(0, 1fr); }
+    }
+</style>
+
+@section Scripts {
+    @if (!ViewData.ModelState.IsValid)
+    {
+        var firstError = ViewData.ModelState.Values.SelectMany(v => v.Errors)
+            .Select(e => e.ErrorMessage).FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+            ?? "Please fix the errors and try again.";
+        <script>
+            window.addEventListener('DOMContentLoaded', function () {
+                if (typeof crmToast === 'function') {
+                    crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(firstError)), 'error');
+                }
+            });
+        </script>
+    }
+
+    <script>
+        (function () {
+            const sel = document.getElementById('planSelect');
+            const set = (id, v) => document.getElementById(id).textContent = v;
+            function showPlan() {
+                const o = sel.options[sel.selectedIndex];
+                if (!o || !o.value) {
+                    ['sumName', 'sumPrice', 'sumUsers', 'sumLeads'].forEach(i => set(i, '—'));
+                    return;
+                }
+                set('sumName', o.dataset.name);
+                set('sumPrice', '₹' + Number(o.dataset.price).toLocaleString('en-IN'));
+                set('sumUsers', o.dataset.users);
+                set('sumLeads', o.dataset.leads);
+            }
+            sel.addEventListener('change', showPlan);
+            showPlan();
+
+            const pw = document.getElementById('AdminPassword');
+            const eye = document.getElementById('pwEye');
+            if (pw && eye) {
+                eye.addEventListener('click', function () {
+                    const show = pw.type === 'password';
+                    pw.type = show ? 'text' : 'password';
+                    eye.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+                    eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+                    pw.focus();
+                });
+            }
+
+            const form = document.getElementById('tenantForm');
+            const btn = document.getElementById('submitBtn');
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.querySelector('.sa-label').classList.add('d-none');
+                btn.querySelector('.spinner-border').classList.remove('d-none');
+            });
+        })();
+    </script>
+}

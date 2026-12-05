@@ -1,12 +1,26 @@
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Models;
+using MultiverseCRM.Services;
 
 namespace MultiverseCRM.Data;
 
 public class AppDbContext : DbContext
 {
-    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+    private readonly ITenantProvider _tenant;
 
+    public AppDbContext(DbContextOptions<AppDbContext> options, ITenantProvider tenant)
+        : base(options)
+    {
+        _tenant = tenant;
+    }
+
+    // ─── SaaS tables ──────────────────────────────────────
+    public DbSet<Tenant> Tenants { get; set; } = null!;
+    public DbSet<Role> Roles { get; set; } = null!;
+    public DbSet<Permission> Permissions { get; set; } = null!;
+    public DbSet<RolePermission> RolePermissions { get; set; } = null!;
+
+    // ─── Existing tables ──────────────────────────────────
     public DbSet<User> Users { get; set; }
     public DbSet<Lead> Leads { get; set; }
     public DbSet<LookupOption> LookupOptions => Set<LookupOption>();
@@ -21,51 +35,122 @@ public class AppDbContext : DbContext
     public DbSet<Property> Properties { get; set; } = null!;
     public DbSet<PropertyImage> PropertyImages { get; set; } = null!;
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
+    public DbSet<Plan> Plans { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
 
-        // Seed default Admin (static values only!)
-        modelBuilder.Entity<User>().HasData(new User
+        // ═══════════════════════════════════════════════════
+        //  SaaS: Tenant / Role / Permission
+        // ═══════════════════════════════════════════════════
+
+        modelBuilder.Entity<Tenant>(b =>
         {
-            Id = 1,
-            Username = "admin",
-            Password = "admin123",
-            FullName = "System Admin",
-            Role = "Admin",
-            CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+            b.HasIndex(t => t.Subdomain).IsUnique();
+            b.Property(t => t.Subdomain).HasMaxLength(100).IsRequired();
+            b.Property(t => t.Name).HasMaxLength(100).IsRequired();
         });
-        modelBuilder.Entity<LookupOption>().HasIndex(x => new { x.Category, x.Value }).IsUnique();
+
+        modelBuilder.Entity<Role>(b =>
+        {
+            b.HasIndex(r => new { r.TenantId, r.Name }).IsUnique();
+            b.HasOne(r => r.Tenant)
+             .WithMany()
+             .HasForeignKey(r => r.TenantId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Permission>(b =>
+        {
+            b.HasIndex(p => p.Key).IsUnique();
+            b.Property(p => p.Key).HasMaxLength(100).IsRequired();
+        });
+
+        modelBuilder.Entity<RolePermission>(b =>
+        {
+            b.HasKey(rp => new { rp.RoleId, rp.PermissionId });
+            b.HasOne(rp => rp.Role)
+             .WithMany(r => r.Permissions)
+             .HasForeignKey(rp => rp.RoleId)
+             .OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(rp => rp.Permission)
+             .WithMany(p => p.Roles)
+             .HasForeignKey(rp => rp.PermissionId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ═══════════════════════════════════════════════════
+        //  User (now tenant-scoped)
+        // ═══════════════════════════════════════════════════
+
+        modelBuilder.Entity<User>(b =>
+        {
+            b.HasIndex(u => new { u.TenantId, u.Username }).IsUnique();
+            b.HasIndex(u => new { u.TenantId, u.Email }).IsUnique();
+
+            b.HasOne(u => u.Tenant)
+             .WithMany()
+             .HasForeignKey(u => u.TenantId)
+             .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(u => u.Role)
+             .WithMany()
+             .HasForeignKey(u => u.RoleId)
+             .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ═══════════════════════════════════════════════════
+        //  Seed permissions (global, tenant-independent)
+        // ═══════════════════════════════════════════════════
+
+        modelBuilder.Entity<Permission>().HasData(
+            new Permission { Id = 1, Key = "leads.view",      Description = "View leads" },
+            new Permission { Id = 2, Key = "leads.create",    Description = "Create leads" },
+            new Permission { Id = 3, Key = "leads.delete",    Description = "Delete leads" },
+            new Permission { Id = 4, Key = "deals.view",      Description = "View deals" },
+            new Permission { Id = 5, Key = "deals.manage",    Description = "Manage deals" },
+            new Permission { Id = 6, Key = "projects.view",   Description = "View projects" },
+            new Permission { Id = 7, Key = "projects.manage", Description = "Manage projects" },
+            new Permission { Id = 8, Key = "users.manage",    Description = "Manage users" },
+            new Permission { Id = 9, Key = "settings.manage", Description = "Manage settings" }
+        );
+
+        // ═══════════════════════════════════════════════════
+        //  Existing indexes / relations (unchanged)
+        // ═══════════════════════════════════════════════════
+
+        modelBuilder.Entity<LookupOption>()
+            .HasIndex(x => new { x.TenantId, x.Category, x.Value })
+            .IsUnique();
 
         modelBuilder.Entity<ActivityEvent>()
-        .HasIndex(e => e.CreatedUtc);
+            .HasIndex(e => e.CreatedUtc);
 
         modelBuilder.Entity<ActivityRead>()
-            .HasIndex(r => r.UserName)
+            .HasIndex(r => new { r.TenantId, r.UserName })
             .IsUnique();
-        modelBuilder.Entity<Deal>()
-        .HasOne(d => d.Lead)
-        .WithMany()
-        .HasForeignKey(d => d.LeadId)
-        .OnDelete(DeleteBehavior.SetNull);
 
-        modelBuilder.Entity<Deal>()
-            .HasIndex(d => d.Stage);
+        modelBuilder.Entity<Deal>(b =>
+        {
+            b.HasOne(d => d.Lead)
+             .WithMany()
+             .HasForeignKey(d => d.LeadId)
+             .OnDelete(DeleteBehavior.SetNull);
 
-        modelBuilder.Entity<Deal>()
-            .HasIndex(d => d.Status);
+            b.HasIndex(d => d.Stage);
+            b.HasIndex(d => d.Status);
+            b.HasIndex(d => d.OwnerUserName);
+        });
 
-        modelBuilder.Entity<Deal>()
-            .HasIndex(d => d.OwnerUserName); 
-            
         modelBuilder.Entity<Notification>(b =>
         {
-            b.HasIndex(n => new { n.UserName, n.IsRead, n.CreatedUtc });
+            b.HasIndex(n => new { n.TenantId, n.UserName, n.IsRead, n.CreatedUtc });
             b.HasIndex(n => n.DedupeKey).IsUnique().HasFilter("[DedupeKey] IS NOT NULL");
             b.Property(n => n.Category).HasConversion<int>();
             b.Property(n => n.Type).HasConversion<int>();
         });
+
         modelBuilder.Entity<Project>(b =>
         {
             b.HasIndex(p => p.Name);
@@ -74,20 +159,12 @@ public class AppDbContext : DbContext
             b.HasIndex(p => p.IsActive);
             b.HasIndex(p => new { p.IsActive, p.CreatedAt });
 
-            b.HasMany(p => p.Images)
-                .WithOne(i => i.Project)
-                .HasForeignKey(i => i.ProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            b.HasMany(p => p.Amenities)
-                .WithOne(a => a.Project)
-                .HasForeignKey(a => a.ProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            b.HasMany(p => p.Documents)
-                .WithOne(d => d.Project)
-                .HasForeignKey(d => d.ProjectId)
-                .OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(p => p.Images).WithOne(i => i.Project)
+             .HasForeignKey(i => i.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(p => p.Amenities).WithOne(a => a.Project)
+             .HasForeignKey(a => a.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(p => p.Documents).WithOne(d => d.Project)
+             .HasForeignKey(d => d.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ProjectImage>(b =>
@@ -97,17 +174,12 @@ public class AppDbContext : DbContext
         });
 
         modelBuilder.Entity<ProjectAmenity>(b =>
-        {
-            b.HasIndex(a => new { a.ProjectId, a.DisplayOrder });
-        });
-
+            b.HasIndex(a => new { a.ProjectId, a.DisplayOrder }));
         modelBuilder.Entity<ProjectDocument>(b =>
-        {
-            b.HasIndex(d => d.ProjectId);
-        });   
+            b.HasIndex(d => d.ProjectId));
+
         modelBuilder.Entity<Property>(b =>
         {
-            // Primary lookup indexes
             b.HasIndex(p => p.UnitNumber);
             b.HasIndex(p => p.Status);
             b.HasIndex(p => p.City);
@@ -115,54 +187,130 @@ public class AppDbContext : DbContext
             b.HasIndex(p => new { p.IsActive, p.Status });
             b.HasIndex(p => new { p.IsActive, p.CreatedAt });
 
-            // Unique constraint: no duplicate unit numbers per project
             b.HasIndex(p => new { p.ProjectId, p.UnitNumber })
-                .IsUnique()
-                .HasFilter("[ProjectId] IS NOT NULL");
+             .IsUnique()
+             .HasFilter("[ProjectId] IS NOT NULL");
 
-            b.HasOne(p => p.Project)
-                .WithMany()
-                .HasForeignKey(p => p.ProjectId)
-                .OnDelete(DeleteBehavior.SetNull);
+            b.HasOne(p => p.Project).WithMany()
+             .HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.SetNull);
 
-            b.HasMany(p => p.Images)
-                .WithOne(i => i.Property)
-                .HasForeignKey(i => i.PropertyId)
-                .OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(p => p.Images).WithOne(i => i.Property)
+             .HasForeignKey(i => i.PropertyId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PropertyImage>(b =>
         {
             b.HasIndex(i => new { i.PropertyId, i.DisplayOrder });
             b.HasIndex(i => new { i.PropertyId, i.IsHero });
-        }); 
-          
+        });
+
         modelBuilder.Entity<Lead>(b =>
         {
-            b.HasOne(l => l.ProjectEntity)
-                .WithMany()
-                .HasForeignKey(l => l.ProjectId)
-                .OnDelete(DeleteBehavior.SetNull);
+            b.HasOne(l => l.ProjectEntity).WithMany()
+             .HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(l => l.ProjectId).HasFilter("[ProjectId] IS NOT NULL");
-            b.HasMany(l => l.PropertiesBooked)
-                .WithMany();
-        });  
+            b.HasMany(l => l.PropertiesBooked).WithMany();
+        });
+
         modelBuilder.Entity<FollowUp>(e =>
         {
-            e.HasOne(f => f.Lead)
-            .WithMany()
-            .HasForeignKey(f => f.LeadId)
-            .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Lead).WithMany()
+             .HasForeignKey(f => f.LeadId).OnDelete(DeleteBehavior.Cascade);
 
-            // only one Pending follow-up per lead
             e.HasIndex(f => f.LeadId)
-            .IsUnique()
-            .HasFilter("[Status] = 'Pending'")
-            .HasDatabaseName("UX_FollowUps_Lead_Pending");
+             .IsUnique()
+             .HasFilter("[Status] = 'Pending'")
+             .HasDatabaseName("UX_FollowUps_Lead_Pending");
 
             e.HasIndex(f => new { f.Status, f.DueDate });
-        });  
+        });
 
+        // ═══════════════════════════════════════════════════
+        //  GLOBAL QUERY FILTERS  (SaaS isolation)
+        //  NOTE: when tenant not resolved yet (login page),
+        //        HasTenant == false → filter bypass → so that
+        //        authentication lookup works.
+        // ═══════════════════════════════════════════════════
+
+        modelBuilder.Entity<User>()
+            .HasQueryFilter(u => !_tenant.HasTenant || u.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<Lead>()
+            .HasQueryFilter(l => !_tenant.HasTenant || l.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<Deal>()
+            .HasQueryFilter(d => !_tenant.HasTenant || d.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<Project>()
+            .HasQueryFilter(p => !_tenant.HasTenant || p.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<Property>()
+            .HasQueryFilter(p => !_tenant.HasTenant || p.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<FollowUp>()
+            .HasQueryFilter(f => !_tenant.HasTenant || f.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<Notification>()
+            .HasQueryFilter(n => !_tenant.HasTenant || n.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<ActivityEvent>()
+            .HasQueryFilter(e => !_tenant.HasTenant || e.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<ActivityRead>()
+            .HasQueryFilter(a => !_tenant.HasTenant || a.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<LookupOption>()
+            .HasQueryFilter(o => !_tenant.HasTenant || o.TenantId == _tenant.TenantId);
+
+        // Plan
+        modelBuilder.Entity<Plan>(b =>
+        {
+            b.HasIndex(p => p.Name).IsUnique();
+            b.Property(p => p.Price).HasPrecision(18, 2);
+        });
+
+        // Plan seed
+        modelBuilder.Entity<Plan>().HasData(
+            new Plan { Id = 1, Name = "Trial",    Description = "14-day free trial",       Price = 0,    MaxUsers = 2,   MaxLeads = 50,     SortOrder = 1, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new Plan { Id = 2, Name = "Standard", Description = "For small teams",          Price = 999,  MaxUsers = 5,   MaxLeads = 500,    SortOrder = 2, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new Plan { Id = 3, Name = "Pro",      Description = "For growing businesses",   Price = 2999, MaxUsers = 20,  MaxLeads = 5000,   SortOrder = 3, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) },
+            new Plan { Id = 4, Name = "Premium",  Description = "Unlimited everything",     Price = 9999, MaxUsers = 100, MaxLeads = 999999, SortOrder = 4, IsActive = true, CreatedAt = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
+        );
+
+        // Tenant → Plan FK
+        modelBuilder.Entity<Tenant>()
+            .HasOne(t => t.Plan)
+            .WithMany()
+            .HasForeignKey(t => t.PlanId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+    }
+
+    // ═══════════════════════════════════════════════════════
+    //  Auto-stamp TenantId on INSERT
+    // ═══════════════════════════════════════════════════════
+
+    public override int SaveChanges()
+    {
+        StampTenant();
+        return base.SaveChanges();
+    }
+
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        StampTenant();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void StampTenant()
+    {
+        if (!_tenant.HasTenant) return;
+
+        foreach (var entry in ChangeTracker.Entries<ITenantEntity>())
+        {
+            if (entry.State == EntityState.Added && entry.Entity.TenantId == 0)
+                entry.Entity.TenantId = _tenant.TenantId;
+        }
     }
 }

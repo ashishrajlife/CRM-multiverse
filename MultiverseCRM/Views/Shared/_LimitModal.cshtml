@@ -1,0 +1,519 @@
+@using MultiverseCRM.Services
+@inject IPlanLimitService Limits
+@using MultiverseCRM.Services
+@inject IPlanLimitService Limits
+@{
+    var limitMsg = TempData["LimitReached"] as string;
+    var showWarn = TempData["ShowPlanWarning"] != null;
+
+    PlanSummary? plan = null;
+    if (!string.IsNullOrEmpty(limitMsg) || showWarn)
+        plan = await Limits.GetSummaryAsync();
+
+    var autoOpen = !string.IsNullOrEmpty(limitMsg) || (plan?.NeedsAttention ?? false);
+    var isExpired = plan?.Expired ?? false;
+
+    string MaxText(int v) => v >= 999999 ? "Unlimited" : v.ToString();
+    int Pct(int cur, int max) => max <= 0 ? 100 : Math.Min(100, (int)Math.Round(cur * 100.0 / max));
+    string Tone(int cur, int max) => cur >= max ? "lm-danger" : (Pct(cur, max) >= 80 ? "lm-warn" : "");
+
+    var parts = new List<string>();
+    if (isExpired)
+    {
+        parts.Add("Your plan has expired. You can no longer add users or leads.");
+    }
+    else
+    {
+        if (!string.IsNullOrEmpty(limitMsg)) parts.Add(limitMsg);
+        else if (plan != null)
+        {
+            if (plan.UsersReached) parts.Add($"Users limit reached ({plan.Users}/{plan.MaxUsers}).");
+            if (plan.LeadsReached) parts.Add($"Leads limit reached ({plan.Leads}/{plan.MaxLeads}).");
+        }
+        if (plan != null && plan.Expiring)
+            parts.Add(plan.DaysLeft == 1 ? "Your plan expires tomorrow." : $"Your plan expires in {plan.DaysLeft} days.");
+    }
+    var msgText = string.Join(" ", parts);
+
+    var limitHit = !isExpired && (plan == null || !string.IsNullOrEmpty(limitMsg) || plan.UsersReached || plan.LeadsReached);
+    var title = isExpired ? "Plan expired" : (limitHit ? "Plan limit reached" : "Plan expiring soon");
+    var badge = limitHit ? "Usage Quota" : "Plan Expiry";
+    var boxTone = (limitHit || isExpired) ? "lm-tone-danger" : "lm-tone-warn";
+
+    var expiryText = "";
+    if (plan?.ExpiresAt is DateTime exp)
+        expiryText = exp.ToString("dd MMM yyyy") + (plan.Expired ? " · expired" : $" · {plan.DaysLeft} day(s) left");
+}
+
+<style>
+    :root {
+        --lm-surface: #ffffff;
+        --lm-surface-subtle: #f8fafc;
+        --lm-border: #e2e8f0;
+        --lm-border-strong: #cbd5e1;
+        --lm-text-primary: #0f172a;
+        --lm-text-secondary: #475569;
+        --lm-accent: #2563eb;
+        --lm-accent-hover: #1d4ed8;
+        --lm-accent-soft: #eff6ff;
+        --lm-accent-border: #bfdbfe;
+        --lm-danger-soft: #fef2f2;
+        --lm-danger-border: #fecaca;
+        --lm-danger-text: #b91c1c;
+    }
+
+    .lm-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.56);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 5000;
+        padding: 20px;
+        animation: lmFadeIn 0.18s ease-out;
+    }
+
+    .lm-backdrop[hidden],
+    .lm-error[hidden],
+    .lm-spinner[hidden] {
+        display: none;
+    }
+
+    .lm-box {
+        position: relative;
+        width: min(100%, 440px);
+        background: var(--lm-surface);
+        border: 1px solid var(--lm-border);
+        border-radius: 12px;
+        box-shadow:
+            0 0 0 1px rgba(15, 23, 42, 0.03),
+            0 20px 50px -12px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+        animation: lmModalIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .lm-body {
+        padding: 24px 24px 20px;
+    }
+
+    .lm-header {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        margin-bottom: 14px;
+    }
+
+    .lm-icon-wrap {
+        flex-shrink: 0;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--lm-accent-soft);
+        border: 1px solid var(--lm-accent-border);
+        color: var(--lm-accent);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .lm-icon-wrap { width: 72px; height: 72px; background: none; border: 0; padding: 0; }
+    .lm-icon-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .lm-msg   { margin-left: 86px; }
+    .lm-error { margin-left: 86px; }
+
+    @@media (max-width: 480px) {
+        .lm-icon-wrap { width: 52px; height: 52px; }
+    }
+
+    .lm-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--lm-accent);
+        margin-bottom: 4px;
+    }
+
+    .lm-badge-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--lm-accent);
+    }
+
+    .lm-box h3 {
+        margin: 0;
+        color: var(--lm-text-primary);
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        line-height: 1.3;
+    }
+
+    .lm-msg {
+        margin: 0 0 0 54px;
+        color: var(--lm-text-secondary);
+        font-size: 14px;
+        line-height: 1.6;
+    }
+
+    .lm-error {
+        margin: 14px 0 0 54px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--lm-danger-soft);
+        border: 1px solid var(--lm-danger-border);
+        color: var(--lm-danger-text);
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+
+    .lm-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 14px 24px;
+        background: var(--lm-surface-subtle);
+        border-top: 1px solid var(--lm-border);
+    }
+
+    .lm-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 38px;
+        padding: 8px 16px;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color 0.15s ease,
+                    border-color 0.15s ease,
+                    color 0.15s ease,
+                    box-shadow 0.15s ease;
+    }
+
+    .lm-cancel {
+        background: var(--lm-surface);
+        color: var(--lm-text-secondary);
+        border-color: var(--lm-border-strong);
+    }
+
+    .lm-cancel:hover:not(:disabled) {
+        background: #f1f5f9;
+        color: var(--lm-text-primary);
+        border-color: #94a3b8;
+    }
+
+    .lm-request {
+        background: var(--lm-accent);
+        color: #ffffff;
+        border-color: var(--lm-accent);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+
+    .lm-request:hover:not(:disabled) {
+        background: var(--lm-accent-hover);
+        border-color: var(--lm-accent-hover);
+    }
+
+    .lm-btn:focus-visible {
+        outline: 2px solid var(--lm-accent);
+        outline-offset: 2px;
+    }
+
+    .lm-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+
+    .lm-spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid rgba(255, 255, 255, 0.35);
+        border-top-color: #ffffff;
+        border-radius: 50%;
+        animation: lmSpin 0.65s linear infinite;
+    }
+
+    /* ── sharp + large ── */
+.lm-box,
+.lm-icon-wrap,
+.lm-btn,
+.lm-error,
+.lm-plan,
+.lm-bar,
+.lm-bar span {
+    border-radius: 0;
+}
+
+.lm-box {
+    width: min(100%, 680px);
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border-top: 4px solid var(--lm-accent);
+}
+.lm-box.lm-tone-danger { border-top-color: #dc2626; }
+.lm-box.lm-tone-warn   { border-top-color: #f59e0b; }
+
+.lm-body { padding: 36px 40px 28px; }
+.lm-icon-wrap { width: 56px; height: 56px; }
+.lm-icon-wrap svg { width: 28px; height: 28px; }
+.lm-box h3 { font-size: 24px; }
+.lm-badge { font-size: 12px; }
+.lm-msg { margin: 0 0 0 70px; font-size: 15.5px; }
+.lm-footer { padding: 18px 40px; }
+.lm-btn { min-height: 44px; padding: 10px 24px; font-size: 14.5px; }
+
+/* plan details */
+.lm-plan { margin-top: 24px; border: 1px solid var(--lm-border-strong); background: var(--lm-surface-subtle); }
+.lm-plan-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: var(--lm-text-primary); color: #fff; }
+.lm-plan-name { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.lm-plan-price { font-size: 14px; font-weight: 600; }
+.lm-plan-grid { display: grid; grid-template-columns: 1fr 1fr; }
+.lm-meter { padding: 16px 18px; }
+.lm-meter + .lm-meter { border-left: 1px solid var(--lm-border); }
+.lm-meter-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; color: var(--lm-text-secondary); }
+.lm-meter-row strong { color: var(--lm-text-primary); font-size: 14px; }
+.lm-bar { height: 8px; background: #e2e8f0; }
+.lm-bar span { display: block; height: 100%; background: var(--lm-accent); }
+.lm-meter.lm-warn .lm-bar span { background: #f59e0b; }
+.lm-meter.lm-danger .lm-bar span { background: #dc2626; }
+.lm-meter.lm-danger strong { color: var(--lm-danger-text); }
+.lm-expiry { display: flex; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--lm-border); font-size: 13px; color: var(--lm-text-secondary); }
+.lm-expiry strong { color: var(--lm-text-primary); font-size: 14px; }
+.lm-expiry.lm-danger strong { color: var(--lm-danger-text); }
+
+@@media (max-width: 480px) {
+    .lm-body { padding: 22px 18px 16px; }
+    .lm-footer { padding: 12px 18px; }
+    .lm-plan-grid { grid-template-columns: 1fr; }
+    .lm-meter + .lm-meter { border-left: 0; border-top: 1px solid var(--lm-border); }
+}
+
+    @@keyframes lmFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+
+    @@keyframes lmModalIn {
+        from {
+            opacity: 0;
+            transform: translateY(8px) scale(0.985);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    @@keyframes lmSpin {
+        to { transform: rotate(360deg); }
+    }
+
+    @@media (max-width: 480px) {
+        .lm-body {
+            padding: 20px 18px 16px;
+        }
+
+        .lm-msg,
+        .lm-error {
+            margin-left: 0;
+        }
+
+        .lm-footer {
+            padding: 12px 18px;
+            flex-direction: column-reverse;
+        }
+
+        .lm-btn {
+            width: 100%;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .lm-backdrop,
+        .lm-box,
+        .lm-spinner {
+            animation: none !important;
+        }
+
+        .lm-btn {
+            transition: none;
+        }
+    }
+</style>
+
+<div id="limitModal" class="lm-backdrop" hidden>
+    <div class="lm-box @boxTone" role="dialog" aria-modal="true" aria-labelledby="lmTitle" aria-describedby="lmMsg">
+        @Html.AntiForgeryToken()
+
+        <div class="lm-body">
+            <div class="lm-header">
+                <div class="lm-icon-wrap" aria-hidden="true">
+                    <img src="@Url.Content("~/logos/warning.png")" alt="" width="72" height="72" />
+                </div>
+                <div>
+                    <div class="lm-badge">
+                        <span class="lm-badge-dot"></span>
+                        <span>@badge</span>
+                    </div>
+                    <h3 id="lmTitle">@title</h3>
+                </div>
+            </div>
+
+            <p id="lmMsg" class="lm-msg">You have reached the usage limit for your current plan.</p>
+
+            @if (plan != null)
+            {
+                <div class="lm-plan">
+                    <div class="lm-plan-head">
+                        <span class="lm-plan-name">@plan.PlanName</span>
+                        <span class="lm-plan-price">@(plan.Price == 0 ? "Free" : "₹" + plan.Price.ToString("0.##"))</span>
+                    </div>
+                    <div class="lm-plan-grid">
+                        <div class="lm-meter @Tone(plan.Users, plan.MaxUsers)">
+                            <div class="lm-meter-row"><span>Users</span><strong>@plan.Users / @MaxText(plan.MaxUsers)</strong></div>
+                            <div class="lm-bar"><span style="width:@(Pct(plan.Users, plan.MaxUsers))%"></span></div>
+                        </div>
+                        <div class="lm-meter @Tone(plan.Leads, plan.MaxLeads)">
+                            <div class="lm-meter-row"><span>Leads</span><strong>@plan.Leads / @MaxText(plan.MaxLeads)</strong></div>
+                            <div class="lm-bar"><span style="width:@(Pct(plan.Leads, plan.MaxLeads))%"></span></div>
+                        </div>
+                    </div>
+                    @if (expiryText != "")
+                    {
+                        <div class="lm-expiry @(plan.Expired || plan.Expiring ? "lm-danger" : "")">
+                            <span>Valid till</span>
+                            <strong>@expiryText</strong>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div id="lmError" class="lm-error" role="alert" hidden></div>
+        </div>
+
+        <div class="lm-footer">
+            <button type="button" id="lmCancel" class="lm-btn lm-cancel">Cancel</button>
+            <button type="button" id="lmRequest" class="lm-btn lm-request">
+                <span id="lmSpinner" class="lm-spinner" aria-hidden="true" hidden></span>
+                <span id="lmRequestLabel">Upgrade</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    var modal = document.getElementById('limitModal');
+    var msg = document.getElementById('lmMsg');
+    var errorBox = document.getElementById('lmError');
+    var cancelBtn = document.getElementById('lmCancel');
+    var requestBtn = document.getElementById('lmRequest');
+    var spinner = document.getElementById('lmSpinner');
+    var requestLabel = document.getElementById('lmRequestLabel');
+    var requestUrl = '@Url.Action("RequestUpgrade", "Account")';
+var logoutUrl = '@Url.Action("Logout", "Account")';
+var isExpired = @(isExpired ? "true" : "false");
+    function notify(text, type) {
+        if (typeof window.crmToast === 'function') {
+            window.crmToast(text, type || 'success');
+        }
+    }
+
+    function setLoading(isLoading) {
+        requestBtn.disabled = isLoading;
+        cancelBtn.disabled = isLoading;
+        spinner.hidden = !isLoading;
+        requestLabel.textContent = isLoading ? 'Upgrading…' : 'Upgrade';
+    }
+
+    function showError(message) {
+        errorBox.textContent = message;
+        errorBox.hidden = false;
+    }
+
+    function clearError() {
+        errorBox.textContent = '';
+        errorBox.hidden = true;
+    }
+
+    function hideLimitModal() {
+        modal.hidden = true;
+        clearError();
+        setLoading(false);
+    }
+
+    window.showLimitModal = function (text) {
+        if (text) msg.textContent = text;
+        clearError();
+        setLoading(false);
+        modal.hidden = false;
+        requestBtn.focus();
+    };
+
+    cancelBtn.addEventListener('click', function () {
+    if (requestBtn.disabled) return;
+    if (isExpired) {
+        window.location.href = logoutUrl;
+        return;
+    }
+    hideLimitModal();
+});
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.hidden && !requestBtn.disabled) {
+           hideLimitModal();
+            notify('Upgrade Requested.!', 'success');
+            if (isExpired) {
+                setTimeout(function () { window.location.href = logoutUrl; }, 2000);
+            }
+        }
+    });
+
+    requestBtn.addEventListener('click', async function () {
+        clearError();
+        setLoading(true);
+
+        try {
+            var tokenInput = modal.querySelector('input[name="__RequestVerificationToken"]');
+            var token = tokenInput ? tokenInput.value : '';
+
+            var response = await fetch(requestUrl, {
+                method: 'POST',
+                headers: {
+                    'RequestVerificationToken': token,
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Request failed with status ' + response.status);
+            }
+
+            hideLimitModal();
+            notify('Upgrade Requested.!', 'success');
+        } catch (err) {
+            setLoading(false);
+            showError('Could not submit your upgrade request right now. Please try again.');
+            notify('Failed to send upgrade request.', 'error');
+        }
+    });
+
+    var serverMsg = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(autoOpen ? msgText : ""));
+    if (serverMsg) {
+        window.showLimitModal(serverMsg);
+    }
+})();
+</script>

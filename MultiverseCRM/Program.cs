@@ -1,28 +1,50 @@
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services
+// ─────────────────────────────────────────────────────────
+//  Core services
+// ─────────────────────────────────────────────────────────
 builder.Services.AddControllersWithViews();
+builder.Services.AddMemoryCache();
 
-// Database
+// ─────────────────────────────────────────────────────────
+//  SaaS: tenant + password hasher
+// ─────────────────────────────────────────────────────────
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ITenantProvider, TenantProvider>();
+// builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
+
+// ─────────────────────────────────────────────────────────
+//  Database
+// ─────────────────────────────────────────────────────────
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Cookie Authentication
+// ─────────────────────────────────────────────────────────
+//  Cookie Authentication
+// ─────────────────────────────────────────────────────────
 builder.Services.AddAuthentication("MyCookieAuth").AddCookie("MyCookieAuth", options =>
 {
     options.Cookie.Name = "MultiverseAuth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+    options.Cookie.SameSite = SameSiteMode.Lax;
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/Login";
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    options.SlidingExpiration = true;
 });
-builder.Services.AddMemoryCache();
-builder.Services.AddScoped<ILookupService,LookupService>();
-builder.Services.AddScoped<ILeadImportExportService,LeadImportExportService>();
+
+// ─────────────────────────────────────────────────────────
+//  Existing app services
+// ─────────────────────────────────────────────────────────
+builder.Services.AddScoped<ILookupService, LookupService>();
+builder.Services.AddScoped<ILeadImportExportService, LeadImportExportService>();
 builder.Services.Configure<AppOptions>(builder.Configuration.GetSection("App"));
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
@@ -30,16 +52,24 @@ builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.Configure<PropertyMatchWeights>(
 builder.Configuration.GetSection("PropertyMatchWeights"));
 builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
-builder.Services.AddScoped<IFollowUpImportExportService,FollowUpImportExportService>();
+builder.Services.AddScoped<IFollowUpImportExportService, FollowUpImportExportService>();
+builder.Services.AddScoped<IPlanLimitService, PlanLimitService>();
 
 var app = builder.Build();
+
+// ─────────────────────────────────────────────────────────
+//  Migrate + seed on startup
+// ─────────────────────────────────────────────────────────
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<MultiverseCRM.Data.AppDbContext>();
-    db.Database.Migrate();                       // must be migrations, not EnsureCreated
-    MultiverseCRM.Data.LookupSeeder.Seed(db);
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+    LookupSeeder.Seed(db);
 }
 
+// ─────────────────────────────────────────────────────────
+//  Pipeline
+// ─────────────────────────────────────────────────────────
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -51,8 +81,10 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UseAuthentication();
+app.UseMiddleware<TenantResolutionMiddleware>();   // ← SaaS: tenant resolve
 app.UseAuthorization();
-// Optional: prune notifications older than 60 days every 6h
+
+// Background: notification pruning
 _ = Task.Run(async () =>
 {
     while (true)
@@ -69,6 +101,7 @@ _ = Task.Run(async () =>
         await Task.Delay(TimeSpan.FromHours(6));
     }
 });
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Account}/{action=Login}/{id?}");

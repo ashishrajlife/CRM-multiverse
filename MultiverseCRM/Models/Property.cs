@@ -2,9 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MultiverseCRM.Models;
 
-public class Property
+public class Property : ITenantEntity
 {
     public int Id { get; set; }
+
+     public int TenantId { get; set; }
 
     // ─── Identification ─────────────────────────────────
     [Required, MaxLength(50)]

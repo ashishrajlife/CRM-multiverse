@@ -203,6 +203,8 @@ a { text-underline-offset: 3px; }
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-width: thin; 
+    scrollbar-gutter: stable; 
     padding: 0.5rem 0.8rem;
     margin: 0;
     list-style: none;
