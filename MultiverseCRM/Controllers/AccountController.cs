@@ -5,6 +5,7 @@ using MultiverseCRM.Data;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 
 namespace MultiverseCRM.Controllers;
 
@@ -66,6 +67,9 @@ public class AccountController : Controller
         user.LastLoginAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
 
+        if (!user.IsSuperAdmin)
+        TempData["ShowPlanWarning"] = "1";
+
         var redirectUrl = user.IsSuperAdmin 
             ? Url.Action("Index", "SuperAdmin") 
             : Url.Action("Index", "Dashboard");
@@ -79,4 +83,13 @@ public class AccountController : Controller
         TempData["ToastTone"] = "success";
         return RedirectToAction("Login", "Account");
     }
+    [Authorize]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult RequestUpgrade()
+    {
+        // TODO: yahan request save karna (table / email / notification) - abhi sirf OK return
+        return Json(new { success = true });
+    }
+    
 }

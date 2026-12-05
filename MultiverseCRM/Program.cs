@@ -50,9 +50,10 @@ builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IFileStorageService, FileStorageService>();
 builder.Services.Configure<PropertyMatchWeights>(
-    builder.Configuration.GetSection("PropertyMatchWeights"));
+builder.Configuration.GetSection("PropertyMatchWeights"));
 builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
 builder.Services.AddScoped<IFollowUpImportExportService, FollowUpImportExportService>();
+builder.Services.AddScoped<IPlanLimitService, PlanLimitService>();
 
 var app = builder.Build();
 

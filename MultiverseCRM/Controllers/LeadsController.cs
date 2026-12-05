@@ -16,18 +16,21 @@ public class LeadsController : Controller
     private readonly IActivityLogger _activity;
     private readonly INotificationService _notifications;
     private readonly IPropertyMatchService _matchService;
+    private readonly IPlanLimitService _limits;
     public LeadsController(
         AppDbContext context,
         ILeadImportExportService importExport,
         IActivityLogger activity,
         INotificationService notifications,
-        IPropertyMatchService matchService) 
+        IPropertyMatchService matchService,
+        IPlanLimitService limits) 
     {
         _context = context;
         _importExport = importExport;
         _activity = activity;
         _notifications = notifications;
         _matchService = matchService;
+        _limits = limits;
     }
 
     private string CurrentUserName =>
@@ -192,6 +195,13 @@ public class LeadsController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(Lead lead)
     {
+        var limit = await _limits.CheckLeadsAsync();
+        if (limit.Reached)
+        {
+            TempData["LimitReached"] = limit.Message;
+            return RedirectToAction(nameof(Index));
+        }
+
         lead.Id = 0;
         lead.Phone = CleanPhone(lead.Phone);
         lead.AltPhone = string.IsNullOrWhiteSpace(lead.AltPhone) ? null : CleanPhone(lead.AltPhone);
@@ -813,6 +823,15 @@ public async Task<IActionResult> Delete(int id)
         if (file == null || file.Length == 0)
             return BadRequest("No file uploaded.");
 
+            var limit = await _limits.CheckLeadsAsync();
+            if (limit.Reached)
+            {
+                TempData["LimitReached"] = limit.Message;
+                return RedirectToAction(nameof(Index));
+            }
+            var remaining = limit.Max - limit.Current;
+            var limitHit = false;
+
         using var stream = file.OpenReadStream();
         var parsed = await _importExport.ParseAsync(stream, file.FileName);
 
@@ -843,6 +862,13 @@ public async Task<IActionResult> Delete(int id)
                 res.Status  = "Error";
                 res.Message = string.Join("; ", row.Errors);
                 vm.ErrorCount++;
+            }
+            else if (vm.InsertedCount >= remaining)
+            {
+                res.Status  = "Skipped (plan limit)";
+                res.Message = "Plan limit reached.";
+                vm.SkippedCount++;
+                limitHit = true;
             }
             else if (seen.Contains(row.Lead.Phone))
             {
@@ -877,6 +903,8 @@ public async Task<IActionResult> Delete(int id)
         }
 
         await _context.SaveChangesAsync();
+        if (limitHit)
+        TempData["LimitReached"] = $"Leads limit reached ({limit.Max}/{limit.Max}). Some rows were skipped.";
 
         if (vm.InsertedCount > 0)
         {

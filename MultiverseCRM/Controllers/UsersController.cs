@@ -14,13 +14,14 @@ public class UsersController : Controller
 {
     private readonly AppDbContext _context;
     private readonly ITenantProvider _tenant;
+    private readonly IPlanLimitService _limits;
 
-    public UsersController(AppDbContext context, ITenantProvider tenant)
+    public UsersController(AppDbContext context, ITenantProvider tenant, IPlanLimitService limits)
     {
         _context = context;
         _tenant = tenant;
+        _limits = limits;
     }
-
     private bool IsAdmin() =>
         User.FindFirst(ClaimTypes.Role)?.Value == "Admin";
 
@@ -71,8 +72,7 @@ public class UsersController : Controller
         var currentCount = await _context.Users.CountAsync();
         if (currentCount >= (tenant.Plan?.MaxUsers ?? 0))
         {
-            TempData["Toast"] = $"User limit reached ({tenant.Plan?.MaxUsers}). Upgrade your plan.";
-            TempData["ToastTone"] = "danger";
+            TempData["LimitReached"] = $"Users limit reached ({currentCount}/{tenant.Plan?.MaxUsers ?? 0}).";
             return RedirectToAction(nameof(Index));
         }
 
@@ -98,6 +98,13 @@ public class UsersController : Controller
     {
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
+
+        var limit = await _limits.CheckUsersAsync();
+        if (limit.Reached)
+        {
+            TempData["LimitReached"] = limit.Message;
+            return RedirectToAction(nameof(Index));
+        }
 
         // Reload only roles configured for this tenant
         vm.AvailableRoles = await _context.Roles
