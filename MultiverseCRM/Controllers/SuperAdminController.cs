@@ -27,7 +27,7 @@ public class SuperAdminController : Controller
 
     private async Task<List<PlanOption>> GetPlanOptionsAsync() =>
         await _context.Plans
-            .Where(p => p.IsActive)
+            .Where(p => p.Id != 1005 && p.IsActive)
             .OrderBy(p => p.SortOrder)
             .Select(p => new PlanOption
             {
@@ -49,7 +49,7 @@ public class SuperAdminController : Controller
         if (!IsSuperAdmin()) return Forbid();
 
         if (page < 1) page = 1;
-        const int pageSize = 20;
+        const int pageSize = 10;
 
         var query = _context.Tenants
             .IgnoreQueryFilters()

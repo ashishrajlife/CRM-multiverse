@@ -265,6 +265,18 @@
         </div>
     }
 
+    @{
+    int totalRecords = (int)ViewBag.TotalTenants;
+    int startRecord = totalRecords == 0 ? 0 : ((currentPage - 1) * 10) + 1;
+    int endRecord = Math.Min(currentPage * 10, totalRecords);
+    }
+
+    <div class="sa-foot">
+        <small class="sa-muted">
+            Showing @startRecord–@endRecord of @totalRecords tenants
+        </small>
+    </div>
+
     @if (totalPages > 1)
     {
         <div class="sa-foot">
@@ -666,6 +678,11 @@
         width: 2.5rem;
         height: 2.5rem;
     }
+}
+.sa-table-wrap {
+    width: 100%;
+    max-height: min(68vh, 760px);
+    overflow: auto;
 }
 </style>
 
