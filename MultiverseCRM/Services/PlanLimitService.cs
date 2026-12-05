@@ -12,7 +12,7 @@ public record LimitResult(string Resource, int Current, int Max, bool Expired = 
         : $"{Resource} limit reached ({Current}/{Max}).";
 }
 
-public record PlanSummary(string PlanName, decimal Price, int Users, int MaxUsers, int Leads, int MaxLeads, DateTime? ExpiresAt)
+public record PlanSummary(string PlanName, decimal Price, int Users, int MaxUsers, int Leads, int MaxLeads, DateTime? ExpiresAt, DateTime? StartedAt = null)
 {
     public bool UsersReached => Users >= MaxUsers;
     public bool LeadsReached => Leads >= MaxLeads;
@@ -70,14 +70,14 @@ public class PlanLimitService : IPlanLimitService
     {
         var t = await _db.Tenants.IgnoreQueryFilters()
             .Where(x => x.Id == _tenant.TenantId)
-            .Select(x => new { x.TrialEndsAt, x.Plan.Name, x.Plan.Price, x.Plan.MaxUsers, x.Plan.MaxLeads })
+            .Select(x => new { x.TrialEndsAt, x.CreatedAt, x.Plan.Name, x.Plan.Price, x.Plan.MaxUsers, x.Plan.MaxLeads })
             .FirstOrDefaultAsync();
 
         var users = await _db.Users.CountAsync();
         var leads = await _db.Leads.CountAsync();
 
         return t == null
-            ? new PlanSummary("-", 0, users, 0, leads, 0, null)
-            : new PlanSummary(t.Name, t.Price, users, t.MaxUsers, leads, t.MaxLeads, t.TrialEndsAt);
+            ? new PlanSummary("-", 0, users, 0, leads, 0, null, null)
+            : new PlanSummary(t.Name, t.Price, users, t.MaxUsers, leads, t.MaxLeads, t.TrialEndsAt, t.CreatedAt);
     }
 }

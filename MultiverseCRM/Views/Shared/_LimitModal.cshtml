@@ -294,6 +294,33 @@
 .lm-expiry strong { color: var(--lm-text-primary); font-size: 14px; }
 .lm-expiry.lm-danger strong { color: var(--lm-danger-text); }
 
+/* plan card rows */
+.lm-rows { padding: 4px 0; }
+.lm-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 18px; border-bottom: 1px solid var(--lm-border); font-size: 13px; color: var(--lm-text-secondary); }
+.lm-row strong { color: var(--lm-text-primary); font-size: 13.5px; text-align: right; }
+.lm-text-danger { color: var(--lm-danger-text) !important; }
+.lm-chip { font-style: normal; display: inline-block; padding: 3px 10px; font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; border-radius: 0; }
+.lm-chip.lm-ok { background: #dcfce7; color: #166534; }
+.lm-chip.lm-warn { background: #fef3c7; color: #92400e; }
+.lm-chip.lm-danger { background: #fee2e2; color: #991b1b; }
+.lm-meter-sub { margin-top: 8px; font-size: 12px; color: var(--lm-text-secondary); }
+.lm-plan-grid { border-top: 0; }
+
+/* info mode (chhota modal) */
+.lm-box.lm-info { width: min(100%, 540px); border-top-color: var(--lm-accent); }
+.lm-info .lm-body { padding: 24px 28px 18px; }
+.lm-info .lm-footer { padding: 14px 28px; }
+.lm-info .lm-icon-wrap,
+.lm-info .lm-msg { display: none; }
+.lm-info .lm-plan { margin-top: 16px; }
+
+@@media (max-width: 480px) {
+    .lm-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .lm-row strong { text-align: left; }
+    .lm-info .lm-body { padding: 18px 16px 14px; }
+    .lm-info .lm-footer { padding: 12px 16px; }
+}
+
 @@media (max-width: 480px) {
     .lm-body { padding: 22px 18px 16px; }
     .lm-footer { padding: 12px 18px; }
@@ -355,7 +382,7 @@
 </style>
 
 <div id="limitModal" class="lm-backdrop" hidden>
-    <div class="lm-box @boxTone" role="dialog" aria-modal="true" aria-labelledby="lmTitle" aria-describedby="lmMsg">
+    <div id="lmBox" class="lm-box @boxTone" role="dialog" aria-modal="true" aria-labelledby="lmTitle" aria-describedby="lmMsg">
         @Html.AntiForgeryToken()
 
         <div class="lm-body">
@@ -366,7 +393,7 @@
                 <div>
                     <div class="lm-badge">
                         <span class="lm-badge-dot"></span>
-                        <span>@badge</span>
+                        <span id="lmBadgeText">@badge</span>
                     </div>
                     <h3 id="lmTitle">@title</h3>
                 </div>
@@ -374,32 +401,12 @@
 
             <p id="lmMsg" class="lm-msg">You have reached the usage limit for your current plan.</p>
 
-            @if (plan != null)
-            {
-                <div class="lm-plan">
-                    <div class="lm-plan-head">
-                        <span class="lm-plan-name">@plan.PlanName</span>
-                        <span class="lm-plan-price">@(plan.Price == 0 ? "Free" : "₹" + plan.Price.ToString("0.##"))</span>
-                    </div>
-                    <div class="lm-plan-grid">
-                        <div class="lm-meter @Tone(plan.Users, plan.MaxUsers)">
-                            <div class="lm-meter-row"><span>Users</span><strong>@plan.Users / @MaxText(plan.MaxUsers)</strong></div>
-                            <div class="lm-bar"><span style="width:@(Pct(plan.Users, plan.MaxUsers))%"></span></div>
-                        </div>
-                        <div class="lm-meter @Tone(plan.Leads, plan.MaxLeads)">
-                            <div class="lm-meter-row"><span>Leads</span><strong>@plan.Leads / @MaxText(plan.MaxLeads)</strong></div>
-                            <div class="lm-bar"><span style="width:@(Pct(plan.Leads, plan.MaxLeads))%"></span></div>
-                        </div>
-                    </div>
-                    @if (expiryText != "")
-                    {
-                        <div class="lm-expiry @(plan.Expired || plan.Expiring ? "lm-danger" : "")">
-                            <span>Valid till</span>
-                            <strong>@expiryText</strong>
-                        </div>
-                    }
-                </div>
-            }
+            <div id="lmPlanSlot">
+                @if (plan != null)
+                {
+                    <partial name="_PlanCard" model="plan" />
+                }
+            </div>
 
             <div id="lmError" class="lm-error" role="alert" hidden></div>
         </div>
@@ -413,19 +420,28 @@
         </div>
     </div>
 </div>
-
 <script>
 (function () {
     var modal = document.getElementById('limitModal');
+    var box = document.getElementById('lmBox');
+    var titleEl = document.getElementById('lmTitle');
+    var badgeEl = document.getElementById('lmBadgeText');
     var msg = document.getElementById('lmMsg');
+    var slot = document.getElementById('lmPlanSlot');
     var errorBox = document.getElementById('lmError');
     var cancelBtn = document.getElementById('lmCancel');
     var requestBtn = document.getElementById('lmRequest');
     var spinner = document.getElementById('lmSpinner');
     var requestLabel = document.getElementById('lmRequestLabel');
+
     var requestUrl = '@Url.Action("RequestUpgrade", "Account")';
-var logoutUrl = '@Url.Action("Logout", "Account")';
-var isExpired = @(isExpired ? "true" : "false");
+    var logoutUrl = '@Url.Action("Logout", "Account")';
+    var infoUrl = '@Url.Action("Info", "Plan")';
+    var isExpired = @(isExpired ? "true" : "false");
+
+    var infoMode = false;
+    var orig = { box: box.className, title: titleEl.textContent, badge: badgeEl.textContent };
+
     function notify(text, type) {
         if (typeof window.crmToast === 'function') {
             window.crmToast(text, type || 'success');
@@ -449,13 +465,31 @@ var isExpired = @(isExpired ? "true" : "false");
         errorBox.hidden = true;
     }
 
+    function enterInfoMode() {
+        infoMode = true;
+        box.className = 'lm-box lm-info';
+        titleEl.textContent = 'Plan information';
+        badgeEl.textContent = 'Plan Details';
+        cancelBtn.textContent = 'Close';
+    }
+
+    function exitInfoMode() {
+        infoMode = false;
+        box.className = orig.box;
+        titleEl.textContent = orig.title;
+        badgeEl.textContent = orig.badge;
+        cancelBtn.textContent = 'Cancel';
+    }
+
     function hideLimitModal() {
         modal.hidden = true;
         clearError();
         setLoading(false);
+        if (infoMode) exitInfoMode();
     }
 
     window.showLimitModal = function (text) {
+        if (infoMode) exitInfoMode();
         if (text) msg.textContent = text;
         clearError();
         setLoading(false);
@@ -463,22 +497,38 @@ var isExpired = @(isExpired ? "true" : "false");
         requestBtn.focus();
     };
 
+    window.showPlanInfo = async function () {
+        try {
+            var res = await fetch(infoUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!res.ok) throw new Error('status ' + res.status);
+            slot.innerHTML = await res.text();
+        } catch (e) {
+            notify('Could not load plan details.', 'error');
+            return;
+        }
+        clearError();
+        setLoading(false);
+        enterInfoMode();
+        modal.hidden = false;
+        cancelBtn.focus();
+    };
+
     cancelBtn.addEventListener('click', function () {
-    if (requestBtn.disabled) return;
-    if (isExpired) {
-        window.location.href = logoutUrl;
-        return;
-    }
-    hideLimitModal();
-});
+        if (requestBtn.disabled) return;
+        if (isExpired && !infoMode) {
+            window.location.href = logoutUrl;
+            return;
+        }
+        hideLimitModal();
+    });
+
+    modal.addEventListener('click', function (e) {
+        if (infoMode && e.target === modal && !requestBtn.disabled) hideLimitModal();
+    });
 
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !modal.hidden && !requestBtn.disabled) {
-           hideLimitModal();
-            notify('Upgrade Requested.!', 'success');
-            if (isExpired) {
-                setTimeout(function () { window.location.href = logoutUrl; }, 2000);
-            }
+        if (e.key === 'Escape' && !modal.hidden && !requestBtn.disabled && (!isExpired || infoMode)) {
+            hideLimitModal();
         }
     });
 
@@ -504,6 +554,9 @@ var isExpired = @(isExpired ? "true" : "false");
 
             hideLimitModal();
             notify('Upgrade Requested.!', 'success');
+            if (isExpired) {
+                setTimeout(function () { window.location.href = logoutUrl; }, 2000);
+            }
         } catch (err) {
             setLoading(false);
             showError('Could not submit your upgrade request right now. Please try again.');

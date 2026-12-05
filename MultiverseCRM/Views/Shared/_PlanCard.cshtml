@@ -1,0 +1,62 @@
+@model MultiverseCRM.Services.PlanSummary
+@using System.Globalization
+@{
+    var p = Model;
+
+    string MaxText(int v) => v >= 999999 ? "Unlimited" : v.ToString();
+    string LeftText(int cur, int max) => max >= 999999 ? "Unlimited" : Math.Max(0, max - cur).ToString();
+    int Pct(int cur, int max) => max <= 0 ? 100 : Math.Min(100, (int)Math.Round(cur * 100.0 / max));
+    string Tone(int cur, int max) => cur >= max ? "lm-danger" : (Pct(cur, max) >= 80 ? "lm-warn" : "");
+
+    // IST = UTC + 5:30
+    string Ist(DateTime? d) => d.HasValue
+        ? DateTime.SpecifyKind(d.Value, DateTimeKind.Utc).AddHours(5).AddMinutes(30)
+              .ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture) + " IST"
+        : "—";
+
+    var status = p.Expired ? "Expired" : p.Expiring ? "Expiring soon" : p.ExpiresAt.HasValue ? "Active" : "Active (no expiry)";
+    var statusCls = p.Expired ? "lm-danger" : p.Expiring ? "lm-warn" : "lm-ok";
+
+    string timeLeft;
+    if (!p.ExpiresAt.HasValue) timeLeft = "No expiry set";
+    else if (p.Expired)
+    {
+        var ago = (int)Math.Ceiling((DateTime.UtcNow - DateTime.SpecifyKind(p.ExpiresAt.Value, DateTimeKind.Utc)).TotalDays);
+        timeLeft = ago < 1 ? "Expired today" : $"Expired {ago} day(s) ago";
+    }
+    else timeLeft = $"{p.DaysLeft} day(s) left";
+
+    int? validity = (p.StartedAt.HasValue && p.ExpiresAt.HasValue)
+        ? (int)Math.Round((p.ExpiresAt.Value - p.StartedAt.Value).TotalDays) : null;
+}
+
+<div class="lm-plan">
+    <div class="lm-plan-head">
+        <span class="lm-plan-name">@p.PlanName</span>
+        <span class="lm-plan-price">@(p.Price == 0 ? "Free" : "₹" + p.Price.ToString("0.##"))</span>
+    </div>
+
+    <div class="lm-rows">
+        <div class="lm-row"><span>Status</span><strong><em class="lm-chip @statusCls">@status</em></strong></div>
+        <div class="lm-row"><span>Started on</span><strong>@Ist(p.StartedAt)</strong></div>
+        <div class="lm-row"><span>Expires on</span><strong>@Ist(p.ExpiresAt)</strong></div>
+        <div class="lm-row"><span>Time left</span><strong class="@(p.Expired || p.Expiring ? "lm-text-danger" : "")">@timeLeft</strong></div>
+        @if (validity.HasValue)
+        {
+            <div class="lm-row"><span>Plan validity</span><strong>@(validity) day(s)</strong></div>
+        }
+    </div>
+
+    <div class="lm-plan-grid">
+        <div class="lm-meter @Tone(p.Users, p.MaxUsers)">
+            <div class="lm-meter-row"><span>Users</span><strong>@p.Users / @MaxText(p.MaxUsers)</strong></div>
+            <div class="lm-bar"><span style="width:@(Pct(p.Users, p.MaxUsers))%"></span></div>
+            <div class="lm-meter-sub">Allowed: @MaxText(p.MaxUsers) · Used: @p.Users · Remaining: @LeftText(p.Users, p.MaxUsers)</div>
+        </div>
+        <div class="lm-meter @Tone(p.Leads, p.MaxLeads)">
+            <div class="lm-meter-row"><span>Leads</span><strong>@p.Leads / @MaxText(p.MaxLeads)</strong></div>
+            <div class="lm-bar"><span style="width:@(Pct(p.Leads, p.MaxLeads))%"></span></div>
+            <div class="lm-meter-sub">Allowed: @MaxText(p.MaxLeads) · Used: @p.Leads · Remaining: @LeftText(p.Leads, p.MaxLeads)</div>
+        </div>
+    </div>
+</div>

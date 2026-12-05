@@ -3163,3 +3163,21 @@ body:has(.app-shell) { overscroll-behavior: none; }
 [data-theme="dark"] .premium-table .cell-range .sep { color: var(--ink-faint); }
 [data-theme="dark"] .lead-contact a { color: var(--ink-soft); }
 [data-theme="dark"] .lead-contact a.wa { color: #34D399; }
+
+.lm-info-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    border: 1px solid currentColor;
+    border-radius: 0;
+    cursor: pointer;
+    opacity: .8;
+    transition: opacity .15s ease, background-color .15s ease;
+}
+.lm-info-btn:hover { opacity: 1; background: rgba(13, 153, 255, .12); }
+.lm-info-btn:focus-visible { outline: 2px solid #0D99FF; outline-offset: 2px; }
