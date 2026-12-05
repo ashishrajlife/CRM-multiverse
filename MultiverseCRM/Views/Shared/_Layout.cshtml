@@ -153,46 +153,46 @@
             </div>
 
             <ul class="nav flex-column sidebar-nav">
-                @foreach (var n in nav)
+                @if (isSuperAdmin)
                 {
-                    @* Permission check — agar required permission hai aur nahi hai toh hide *@
-                    @if (n.RequiredPerm != null && !Can(n.RequiredPerm))
-                    {
-                        continue;
-                    }
-                    
-                    if (n.Ctrl != null)
-                    {
-                        <li class="nav-item">
-                            <a asp-controller="@n.Ctrl" asp-action="Index" title="@n.Label"
-                            class="nav-link @(cc == n.Ctrl ? "active" : "")">
-                                <i class="bi @n.Icon"></i><span>@n.Label</span>
-                            </a>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item">
-                            <span class="nav-link nav-soon" title="@n.Label">
-                                <i class="bi @n.Icon"></i><span>@n.Label</span><em>Soon</em>
-                            </span>
-                        </li>
-                    }
-                }
-            </ul>
-
-            @if (isSuperAdmin)
-            {
-                <hr class="my-2" />
-                <ul class="nav flex-column sidebar-nav">
+                    @* Super Admin — sirf ek link *@
                     <li class="nav-item">
                         <a asp-controller="SuperAdmin" asp-action="Index" title="Super Admin"
                         class="nav-link @(cc == "SuperAdmin" ? "active" : "")">
                             <i class="bi bi-shield-lock"></i><span>Super Admin</span>
                         </a>
                     </li>
-                </ul>
-            }
+                }
+                else
+                {
+                    @* Normal tenant users — permission-based *@
+                    @foreach (var n in nav)
+                    {
+                        @if (n.RequiredPerm != null && !Can(n.RequiredPerm))
+                        {
+                            continue;
+                        }
+                        
+                        if (n.Ctrl != null)
+                        {
+                            <li class="nav-item">
+                                <a asp-controller="@n.Ctrl" asp-action="Index" title="@n.Label"
+                                class="nav-link @(cc == n.Ctrl ? "active" : "")">
+                                    <i class="bi @n.Icon"></i><span>@n.Label</span>
+                                </a>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <span class="nav-link nav-soon" title="@n.Label">
+                                    <i class="bi @n.Icon"></i><span>@n.Label</span><em>Soon</em>
+                                </span>
+                            </li>
+                        }
+                    }
+                }
+            </ul>
 
             <div class="sidebar-footer">
                 <a asp-controller="Account" asp-action="Logout"
