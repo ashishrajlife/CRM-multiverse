@@ -151,9 +151,25 @@
                                     else
                                     { <span class="sa-pill off">Inactive</span> }
                                 </td>
-                                <td data-label="Last Login" class="sa-muted">
-                                    @(u.LastLoginAt?.ToString("dd MMM yyyy HH:mm") ?? "Never")
-                                </td>
+                             <td data-label="Last Login" class="sa-muted">
+                                @{
+                                    var istZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
+                                    DateTime loginUtc = u.LastLoginAt;
+                                }
+
+                                @if (loginUtc != DateTime.MinValue)
+                                {
+                                    var loginIst = TimeZoneInfo.ConvertTimeFromUtc(
+                                        DateTime.SpecifyKind(loginUtc, DateTimeKind.Utc),
+                                        istZone);
+
+                                    <span>@loginIst.ToString("dd MMM yyyy hh:mm tt") IST</span>
+                                }
+                                else
+                                {
+                                    <span>Never logged in</span>
+                                }
+                            </td>
                             </tr>
                         }
                     </tbody>

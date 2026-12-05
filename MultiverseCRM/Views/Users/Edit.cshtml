@@ -3,65 +3,82 @@
     ViewData["Title"] = "Edit User";
     var user = ViewBag.User as MultiverseCRM.Models.User;
     var roles = ViewBag.AvailableRoles as List<MultiverseCRM.Models.Role> ?? new();
+    var initials = string.Concat((user.FullName ?? "")
+    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+    .Take(2).Select(w => char.ToUpper(w[0])));
+if (initials == "") initials = string.IsNullOrEmpty(user.Username) ? "?" : user.Username.Substring(0, 1).ToUpper();
 }
 
-<div class="container py-4" style="max-width: 700px;">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>✏️ Edit User — @user.Username</h2>
+<div class="container py-4 usr-form-wrap">
+    <div class="usr-form-head">
+        <h2 class="mb-0">✏️ Edit User — @user.Username</h2>
         <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
     </div>
 
-    <form asp-action="Edit" asp-route-id="@user.Id" method="post" class="card border-0 shadow-sm">
+    <form asp-action="Edit" asp-route-id="@user.Id" method="post" class="card border-0 shadow-sm usr-form-card">
         @Html.AntiForgeryToken()
         <div class="card-body p-4">
 
-            <div class="mb-3">
-                <label class="form-label">Username</label>
-                <input class="form-control" value="@user.Username" disabled />
-                <small class="text-muted">Cannot be changed.</small>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Full Name *</label>
-                <input name="fullName" class="form-control" value="@user.FullName" required />
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Email *</label>
-                <input name="email" type="email" class="form-control" value="@user.Email" required />
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">New Password</label>
-                <input name="newPassword" type="text" class="form-control" 
-                       placeholder="Leave blank to keep current" />
-                <small class="text-muted">Min 6 chars if changing.</small>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Role *</label>
-                <select name="roleId" class="form-select" required>
-                    @foreach (var r in roles)
-                    {
-                        <option value="@r.Id" selected="@(user.RoleId == r.Id)">@r.Name</option>
-                    }
-                </select>
-            </div>
-
-            <div class="mb-4">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" name="isActive" value="true"
-                           id="isActive" @(user.IsActive ? "checked" : "") />
-                    <label class="form-check-label" for="isActive">Active</label>
+            <div class="usr-id-strip">
+                <span class="usr-avatar">@initials</span>
+                <div>
+                    <div class="fw-semibold">@user.FullName</div>
+                    <div class="text-muted small">@user.Email</div>
                 </div>
             </div>
 
-            <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1">
-                    <i class="bi bi-check-lg"></i> Save Changes
-                </button>
-                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Username</label>
+                    <input class="form-control" value="@user.Username" disabled />
+                    <small class="text-muted">Cannot be changed.</small>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Full Name *</label>
+                    <input name="fullName" class="form-control" value="@user.FullName" required />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Email *</label>
+                    <input name="email" type="email" class="form-control" value="@user.Email" required />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">New Password</label>
+                    <input name="newPassword" type="text" class="form-control"
+                           placeholder="Leave blank to keep current" />
+                    <small class="text-muted">Min 6 chars if changing.</small>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">Role *</label>
+                    <select name="roleId" class="form-select" required>
+                        @foreach (var r in roles)
+                        {
+                            <option value="@r.Id" selected="@(user.RoleId == r.Id)">@r.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label d-none d-md-block">&nbsp;</label>
+                    <div class="usr-switch-box">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="isActive" value="true"
+                                   id="isActive" @(user.IsActive ? "checked" : "") />
+                            <label class="form-check-label" for="isActive">Active</label>
+                        </div>
+                    </div>
+                </div>
             </div>
+        </div>
+
+        <div class="usr-form-footer">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-lg"></i> Save Changes
+            </button>
         </div>
     </form>
 </div>

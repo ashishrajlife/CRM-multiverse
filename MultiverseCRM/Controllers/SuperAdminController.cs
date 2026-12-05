@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
 using MultiverseCRM.Models;
+using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
 
 namespace MultiverseCRM.Controllers;
@@ -26,7 +27,7 @@ public class SuperAdminController : Controller
 
     private async Task<List<PlanOption>> GetPlanOptionsAsync() =>
         await _context.Plans
-            .Where(p => p.IsActive)
+            .Where(p => p.Id != 1005 && p.IsActive)
             .OrderBy(p => p.SortOrder)
             .Select(p => new PlanOption
             {
@@ -48,7 +49,7 @@ public class SuperAdminController : Controller
         if (!IsSuperAdmin()) return Forbid();
 
         if (page < 1) page = 1;
-        const int pageSize = 20;
+        const int pageSize = 10;
 
         var query = _context.Tenants
             .IgnoreQueryFilters()
@@ -177,18 +178,23 @@ public class SuperAdminController : Controller
         await using var tx = await _context.Database.BeginTransactionAsync();
         try
         {
+            var start = IstTime.NowUtcMinute();
+            
             var tenant = new Tenant
             {
                 Name = vm.CompanyName.Trim(),
                 Subdomain = subLower,
                 PlanId = vm.PlanId,
                 IsActive = true,
-                TrialEndsAt = vm.TrialDays > 0 ? DateTime.UtcNow.AddDays(vm.TrialDays) : null,
+                PlanStartedAt = start,
+                TrialEndsAt = vm.TrialDays > 0 ? start.AddDays(vm.TrialDays) : null,    
                 CreatedAt = DateTime.UtcNow,
-                ContactEmail = vm.AdminEmail.Trim()
+                ContactEmail = vm.AdminEmail.Trim(),
             };
             _context.Tenants.Add(tenant);
             await _context.SaveChangesAsync();
+
+            LookupSeeder.Seed(_context, tenant.Id);
 
             var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
             var createdRoles = new Dictionary<string, Role>();
@@ -329,7 +335,7 @@ public class SuperAdminController : Controller
             Subdomain = tenant.Subdomain,
             ContactEmail = tenant.ContactEmail,
             PlanId = tenant.PlanId,
-            TrialEndsAt = tenant.TrialEndsAt,
+            TrialEndsAt = IstTime.ToIst(tenant.TrialEndsAt),
             IsActive = tenant.IsActive,
             AdminFullName = adminUser?.FullName ?? "",
             AdminUsername = adminUser?.Username ?? "",
@@ -389,6 +395,21 @@ public class SuperAdminController : Controller
             return View(vm);
         }
 
+        var planChanged = tenant.PlanId != vm.PlanId;
+        var startUtc = planChanged
+            ? IstTime.NowUtcMinute()
+            : (tenant.PlanStartedAt ?? tenant.CreatedAt);
+
+        DateTime? expiryUtc = vm.TrialEndsAt.HasValue
+            ? IstTime.ExpiryFromDate(vm.TrialEndsAt.Value, startUtc)
+            : null;
+
+        if (expiryUtc.HasValue && expiryUtc.Value <= startUtc)
+        {
+            ModelState.AddModelError(nameof(vm.TrialEndsAt), "Expiry must be after the plan start time.");
+            return View(vm);
+        }
+
         var currentRoles = await _context.Roles.IgnoreQueryFilters()
             .Where(r => r.TenantId == vm.Id).ToListAsync();
         var selectedSet = vm.SelectedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -438,7 +459,8 @@ public class SuperAdminController : Controller
             tenant.Subdomain = vm.Subdomain;
             tenant.ContactEmail = vm.ContactEmail;
             tenant.PlanId = vm.PlanId;
-            tenant.TrialEndsAt = vm.TrialEndsAt;
+            tenant.PlanStartedAt = startUtc;
+            tenant.TrialEndsAt = expiryUtc;
             tenant.IsActive = vm.IsActive;
 
             adminUser.FullName = vm.AdminFullName;

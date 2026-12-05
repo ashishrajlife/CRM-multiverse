@@ -63,8 +63,19 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
     db.Database.Migrate();
-    LookupSeeder.Seed(db);
+
+    // Fetch all existing tenants
+    var tenantIds = db.Tenants
+        .Select(t => t.Id)
+        .ToList();
+
+    // Seed lookup options separately for each tenant
+    foreach (var tenantId in tenantIds)
+    {
+        LookupSeeder.Seed(db, tenantId);
+    }
 }
 
 // ─────────────────────────────────────────────────────────
