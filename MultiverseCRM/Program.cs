@@ -54,6 +54,7 @@ builder.Configuration.GetSection("PropertyMatchWeights"));
 builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
 builder.Services.AddScoped<IFollowUpImportExportService, FollowUpImportExportService>();
 builder.Services.AddScoped<IPlanLimitService, PlanLimitService>();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
 
 var app = builder.Build();
 

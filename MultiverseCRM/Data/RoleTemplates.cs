@@ -2,31 +2,40 @@ namespace MultiverseCRM.Data;
 
 public static class RoleTemplates
 {
-    public static readonly Dictionary<string, (string Description, string[] Permissions)> Templates = new()
+    public static readonly Dictionary<string, (string Description, int Level, string DataScope, string[] Permissions)> Templates = new()
     {
         ["Admin"] = (
             "Full access to everything",
+            1,
+            "All",
             new[] {
-                "leads.view", "leads.create", "leads.delete",
-                "deals.view", "deals.manage",
+                "leads.view", "leads.create", "leads.delete", "leads.assign",
+                "deals.view", "deals.manage", "deals.approve",
                 "projects.view", "projects.manage",
-                "users.manage", "settings.manage"
+                "users.manage", "settings.manage", "reports.view"
             }
         ),
         ["Manager"] = (
             "Team management + reports",
+            2,
+            "Team",
             new[] {
-                "leads.view", "leads.create", "leads.delete",
-                "deals.view", "deals.manage",
-                "projects.view", "projects.manage"
+                "leads.view", "leads.create", "leads.delete", "leads.assign",
+                "deals.view", "deals.manage", "deals.approve",
+                "projects.view", "projects.manage",
+                "reports.view"
             }
         ),
         ["Telecaller"] = (
             "Calls and follow-ups only",
+            3,
+            "Own",
             new[] { "leads.view", "leads.create" }
         ),
         ["Sales Executive"] = (
             "Leads and deals",
+            3,
+            "Own",
             new[] {
                 "leads.view", "leads.create",
                 "deals.view", "deals.manage"
@@ -34,10 +43,11 @@ public static class RoleTemplates
         ),
         ["Receptionist"] = (
             "Walk-in leads and basic info",
+            3,
+            "Own",
             new[] { "leads.view", "leads.create" }
         ),
     };
 
-    /// <summary>Roles jo har tenant ke liye default select hote hain</summary>
     public static readonly string[] DefaultSelected = new[] { "Admin" };
 }

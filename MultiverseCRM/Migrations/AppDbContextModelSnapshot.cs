@@ -127,6 +127,18 @@ namespace MultiverseCRM.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<decimal?>("AreaSqft")
                         .HasColumnType("decimal(18,2)");
 
@@ -192,6 +204,10 @@ namespace MultiverseCRM.Migrations
                     b.Property<decimal?>("ReceivedAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Stage")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -216,6 +232,8 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ApprovalStatus");
 
                     b.HasIndex("LeadId");
 
@@ -663,6 +681,24 @@ namespace MultiverseCRM.Migrations
                             Id = 9,
                             Description = "Manage settings",
                             Key = "settings.manage"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Description = "Assign leads to team",
+                            Key = "leads.assign"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Description = "Approve deals",
+                            Key = "deals.approve"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Description = "View reports",
+                            Key = "reports.view"
                         });
                 });
 
@@ -1172,12 +1208,20 @@ namespace MultiverseCRM.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("DataScope")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1268,6 +1312,10 @@ namespace MultiverseCRM.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Designation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1291,6 +1339,9 @@ namespace MultiverseCRM.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ReportsToUserId")
+                        .HasColumnType("int");
+
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
 
@@ -1303,6 +1354,8 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReportsToUserId");
 
                     b.HasIndex("RoleId");
 
@@ -1476,6 +1529,11 @@ namespace MultiverseCRM.Migrations
 
             modelBuilder.Entity("MultiverseCRM.Models.User", b =>
                 {
+                    b.HasOne("MultiverseCRM.Models.User", "ReportsTo")
+                        .WithMany()
+                        .HasForeignKey("ReportsToUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MultiverseCRM.Models.Role", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId")
@@ -1487,6 +1545,8 @@ namespace MultiverseCRM.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ReportsTo");
 
                     b.Navigation("Role");
 

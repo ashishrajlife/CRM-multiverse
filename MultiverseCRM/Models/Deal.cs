@@ -50,5 +50,14 @@ public class Deal : ITenantEntity
     public Project? ProjectEntity { get; set; }
 
     public int? PropertyId { get; set; }
-    public Property? PropertyEntity { get; set; }
+    public Property? PropertyEntity { get; set; }    
+    public string ApprovalStatus { get; set; } = "Pending";  // Pending | Approved | Rejected
+
+    [MaxLength(200)]
+    public string? ApprovedBy { get; set; }
+
+    public DateTime? ApprovedAt { get; set; }
+
+    [MaxLength(500)]
+    public string? RejectionReason { get; set; }
 } 

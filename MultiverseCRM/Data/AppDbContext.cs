@@ -56,9 +56,9 @@ public class AppDbContext : DbContext
         {
             b.HasIndex(r => new { r.TenantId, r.Name }).IsUnique();
             b.HasOne(r => r.Tenant)
-             .WithMany()
-             .HasForeignKey(r => r.TenantId)
-             .OnDelete(DeleteBehavior.Cascade);
+            .WithMany()
+            .HasForeignKey(r => r.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Permission>(b =>
@@ -98,6 +98,13 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(u => u.RoleId)
              .OnDelete(DeleteBehavior.Restrict);
+            
+            b.HasOne(u => u.ReportsTo)
+            .WithMany()
+            .HasForeignKey(u => u.ReportsToUserId)
+            .OnDelete(DeleteBehavior.NoAction); 
+
+            b.HasIndex(u => u.ReportsToUserId);
         });
 
         // ═══════════════════════════════════════════════════
@@ -113,7 +120,10 @@ public class AppDbContext : DbContext
             new Permission { Id = 6, Key = "projects.view",   Description = "View projects" },
             new Permission { Id = 7, Key = "projects.manage", Description = "Manage projects" },
             new Permission { Id = 8, Key = "users.manage",    Description = "Manage users" },
-            new Permission { Id = 9, Key = "settings.manage", Description = "Manage settings" }
+            new Permission { Id = 9, Key = "settings.manage", Description = "Manage settings" },
+            new Permission { Id = 10, Key = "leads.assign",   Description = "Assign leads to team" },
+            new Permission { Id = 11, Key = "deals.approve",  Description = "Approve deals" },
+            new Permission { Id = 12, Key = "reports.view",   Description = "View reports" }
         );
 
         // ═══════════════════════════════════════════════════
@@ -134,13 +144,16 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Deal>(b =>
         {
             b.HasOne(d => d.Lead)
-             .WithMany()
-             .HasForeignKey(d => d.LeadId)
-             .OnDelete(DeleteBehavior.SetNull);
+            .WithMany()
+            .HasForeignKey(d => d.LeadId)
+            .OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(d => d.Stage);
             b.HasIndex(d => d.Status);
             b.HasIndex(d => d.OwnerUserName);
+
+            b.HasIndex(d => d.ApprovalStatus);
+            b.Property(d => d.ApprovalStatus).HasMaxLength(20);
         });
 
         modelBuilder.Entity<Notification>(b =>

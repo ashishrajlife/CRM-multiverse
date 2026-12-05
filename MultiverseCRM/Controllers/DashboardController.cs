@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
@@ -9,6 +10,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequirePermission("leads.view")] 
 public class DashboardController : Controller
 {
     private readonly AppDbContext _context;

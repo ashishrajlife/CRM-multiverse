@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
@@ -10,6 +11,7 @@ using System.Security.Claims;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequirePermission("users.manage")]
 public class UsersController : Controller
 {
     private readonly AppDbContext _context;

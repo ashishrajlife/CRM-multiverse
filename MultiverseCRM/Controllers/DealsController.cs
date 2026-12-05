@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
@@ -9,6 +10,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequirePermission("deals.view")] 
 public class DealsController : Controller
 {
     private readonly AppDbContext _context;
@@ -234,6 +236,7 @@ public class DealsController : Controller
     // ---- CREATE ----
     [HttpPost]
     [ValidateAntiForgeryToken]
+     [RequirePermission("deals.manage")]
     public async Task<IActionResult> Create(Deal deal, int? ProjectId, int? PropertyId)
     {
         if (!ModelState.IsValid)
@@ -289,6 +292,7 @@ public class DealsController : Controller
     // ---- EDIT ----
     [HttpPost]
     [ValidateAntiForgeryToken]
+     [RequirePermission("deals.manage")]
     public async Task<IActionResult> Edit(Deal deal, int? ProjectId, int? PropertyId)
     {
         if (!ModelState.IsValid)
@@ -461,6 +465,7 @@ public class DealsController : Controller
     // ---- DELETE ----
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("deals.manage")]
     public async Task<IActionResult> Delete(int id)
     {
         var d = await _context.Deals.FindAsync(id);

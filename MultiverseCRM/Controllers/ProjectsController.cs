@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
@@ -9,6 +10,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequirePermission("projects.view")]
 public class ProjectsController : Controller
 {
     private readonly AppDbContext _context;
@@ -202,6 +204,7 @@ public class ProjectsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(50_000_000)]
+     [RequirePermission("projects.manage")]
     public async Task<IActionResult> Create(ProjectCreateViewModel vm, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -294,6 +297,7 @@ public class ProjectsController : Controller
     // EDIT (GET)
     // ═══════════════════════════════════════════════════════
     [HttpGet]
+    
     public async Task<IActionResult> Edit(int id, CancellationToken ct)
     {
         var project = await _context.Projects.AsNoTracking()
@@ -335,6 +339,7 @@ public class ProjectsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(50_000_000)]
+     [RequirePermission("projects.manage")]
     public async Task<IActionResult> Edit(ProjectEditViewModel vm, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -489,6 +494,7 @@ public class ProjectsController : Controller
     // ═══════════════════════════════════════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
+     [RequirePermission("projects.manage")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         var project = await _context.Projects
