@@ -1,202 +1,203 @@
 <div class="modal fade" id="editDealModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down" style="max-width: 95vw; width: 95vw; height: 92vh;">
-        <div class="modal-content border-0 shadow-lg deal-modal">
-            <div class="modal-header border-bottom deal-modal-header">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="modal-icon-warning rounded-3 deal-modal-icon">
-                        <i class="bi bi-pencil-square"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-0 fw-bold">Edit Deal</h6>
-                        <small class="text-muted" style="font-size:.76rem;">
-                            Update the deal and save your changes.
-                        </small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" 
+         style="max-width: 95vw; width: 95vw; max-height: 92vh;">
+        <div class="modal-content border-0 shadow-lg" 
+             style="max-height: 92vh; display: flex; flex-direction: column;">
+            
+            <div class="modal-header border-bottom" style="flex-shrink: 0;">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-pencil-square text-warning me-2"></i> Edit Deal</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
 
-               <form asp-action="Edit" method="post" class="deal-form">
+            <form asp-action="Edit" method="post" id="editDealForm" 
+                  style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
                 @Html.AntiForgeryToken()
-                <input type="hidden" id="deal-Id" name="Id" />
+                <input type="hidden" name="Id" id="editDealId" />
+                <input type="hidden" name="ApprovalStatus" id="editApprovalStatus" />
 
-                   <div class="modal-body deal-modal-body">
-                    <!-- Lead -->
-                    <section class="deal-section">
-                        <div class="deal-section-head">
-                            <span class="deal-section-icon"><i class="bi bi-person-badge"></i></span>
-                            <span class="deal-section-title">Lead</span>
-                        </div>
-                        <div class="row g-3">
-                            <div class="col-12">
-                                <label class="form-label small fw-medium">Attached Lead</label>
-                                <div class="input-group">
-                                    <span class="input-group-text"><i class="bi bi-person"></i></span>
-                                    <select id="deal-LeadId" name="LeadId" class="form-select">
-                                        <option value="">— No lead —</option>
-                                        @foreach (var l in Model.AllLeads)
-                                        {
-                                            <option value="@l.Id">@l.Display</option>
-                                        }
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
+                <div class="modal-body" style="overflow-y: auto; flex: 1;">
+                    
+                    <!-- Approved lock banner -->
+                    <div id="editApprovedLockBanner" class="alert alert-warning d-none mb-3">
+                        <i class="bi bi-lock-fill me-2"></i>
+                        <strong>This deal is approved and closed (Won).</strong>
+                        Only <strong>Notes</strong> can be added.
+                    </div>
 
-                                         <!-- Project & Property (prefill) -->
-                    <section class="deal-section">
-                        <div class="deal-section-head">
-                            <span class="deal-section-icon"><i class="bi bi-buildings"></i></span>
-                            <span class="deal-section-title">Project &amp; Property</span>
-                            <span class="deal-section-hint">Optional — prefills below</span>
+                    <div class="row g-3">
+                        <!-- Row 1 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Attach Lead</label>
+                            <select name="LeadId" id="editLeadId" class="form-select">
+                                <option value="">— No lead —</option>
+                                @foreach (var l in Model.AllLeads)
+                                {
+                                    <option value="@l.Id">@l.Display</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Broker Name</label>
+                            <input name="BrokerName" id="editBrokerName" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Broker Mobile</label>
+                            <input name="BrokerMobile" id="editBrokerMobile" type="tel" class="form-control" />
                         </div>
 
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Project</label>
-                                <select id="editProjectPicker" name="ProjectId" class="form-select">
-                                    <option value="">— Any project —</option>
-                                    @foreach (var p in Model.AllProjects)
-                                    {
-                                        <option value="@p.Id">@p.Name</option>
-                                    }
-                                </select>
+                        <!-- Row 2 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Broker %</label>
+                            <div class="input-group">
+                                <input name="BrokerPercent" id="editBrokerPercent" type="number" step="0.01" min="0" max="100" class="form-control" />
+                                <span class="input-group-text">%</span>
                             </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Broker Amount (auto)</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input id="editBrokerAmount" class="form-control" readonly />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Deal Value <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input name="Value" id="editDealValue" type="number" step="0.01" required class="form-control" />
+                            </div>
+                        </div>
 
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Property</label>
-                               <select id="editPropertyPicker" name="PropertyId" class="form-select">
-                                    <option value="">— No property —</option>
-                                    @foreach (var pr in Model.AllProperties)
-                                    {
-                                        <option value="@pr.Id"
-                                                data-project-id="@pr.ProjectId"
-                                                data-unit="@pr.UnitNumber"
-                                                data-title="@pr.Title"
-                                                data-project="@pr.ProjectName"
-                                                data-bhk="@pr.BHK"
-                                                data-city="@pr.City"
-                                                data-location="@pr.Location"
-                                                data-price="@pr.TotalPrice"
-                                                data-carpet="@pr.CarpetArea"
-                                                data-builtup="@pr.BuiltUpArea"
-                                                data-status="@pr.Status"
-                                                data-type="@pr.PropertyType"
-                                                data-areaunit="@pr.AreaUnit">
-                                            @pr.UnitNumber@(pr.Title != null ? " — " + pr.Title : "")
-                                            @(pr.ProjectName != null ? " · " + pr.ProjectName : "")
-                                        </option>
-                                    }
-                                </select>
-                            </div>
+                        <!-- Row 3 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Projects</label>
+                            <select name="ProjectIds" id="editProjectPicker" class="form-select" multiple>
+                                @foreach (var p in Model.AllProjects)
+                                {
+                                    <option value="@p.Id">@p.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Properties</label>
+                            <select name="PropertyIds" id="editPropertyPicker" class="form-select" multiple>
+                                @foreach (var pr in Model.AllProperties)
+                                {
+                                    <option value="@pr.Id" data-project-id="@pr.ProjectId">
+                                        @pr.UnitNumber@(pr.Title != null ? " — " + pr.Title : "")
+                                    </option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Expected Close</label>
+                            <input name="ExpectedCloseDate" id="editExpectedClose" type="date" class="form-control" />
+                        </div>
 
-                            <div class="col-12 d-none" id="editPropertyPreview">
-                                <div class="property-preview-card">
-                                    <div class="ppc-top">
-                                        <div class="ppc-icon"><i class="bi bi-house-check-fill"></i></div>
-                                        <div class="ppc-meta">
-                                            <div class="ppc-title" id="eppcTitle">—</div>
-                                            <div class="ppc-sub" id="eppcSub">—</div>
-                                        </div>
-                                        <span class="ppc-badge" id="eppcStatus">—</span>
-                                    </div>
-                                    <div class="ppc-grid">
-                                        <div class="ppc-cell"><small>Project</small><b id="eppcProject">—</b></div>
-                                        <div class="ppc-cell"><small>BHK</small><b id="eppcBhk">—</b></div>
-                                        <div class="ppc-cell"><small>City</small><b id="eppcCity">—</b></div>
-                                        <div class="ppc-cell"><small>Location</small><b id="eppcLocation">—</b></div>
-                                        <div class="ppc-cell"><small>Carpet</small><b id="eppcCarpet">—</b></div>
-                                        <div class="ppc-cell"><small>Built-up</small><b id="eppcBuiltup">—</b></div>
-                                        <div class="ppc-cell ppc-price"><small>Total Price</small><b id="eppcPrice">—</b></div>
-                                    </div>
-                                    <button type="button" class="ppc-clear" id="eppcClear" title="Clear selection">
-                                        <i class="bi bi-x"></i>
-                                    </button>
-                                </div>
+                        <!-- Row 4 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Booking Amount</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input name="BookingAmount" id="editBookingAmount" type="number" step="0.01" class="form-control" />
                             </div>
                         </div>
-                    </section>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Received Amount</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₹</span>
+                                <input name="ReceivedAmount" id="editReceivedAmount" type="number" step="0.01" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">BHK</label>
+                            <input name="BHK" id="editBHK" class="form-control" />
+                        </div>
 
-                    <!-- Commercials -->
-                    <section class="deal-section">
-                        <div class="deal-section-head">
-                            <span class="deal-section-icon"><i class="bi bi-cash-stack"></i></span>
-                            <span class="deal-section-title">Commercials</span>
+                        <!-- Row 5 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Area (sqft)</label>
+                            <input name="AreaSqft" id="editAreaSqft" type="number" min="0" step="0.01" class="form-control" />
                         </div>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Deal Value <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text">@AppOpt.Value.CurrencySymbol</span>
-                                    <input id="deal-Value" name="Value" type="number" step="0.01" required class="form-control" />
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Expected Close</label>
-                                <input id="deal-ExpectedCloseDateStr" name="ExpectedCloseDate" type="date" class="form-control" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Booking Amount</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">@AppOpt.Value.CurrencySymbol</span>
-                                    <input id="deal-BookingAmount" name="BookingAmount" type="number" step="0.01" class="form-control" />
-                                </div>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Received Amount</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">@AppOpt.Value.CurrencySymbol</span>
-                                    <input id="deal-ReceivedAmount" name="ReceivedAmount" type="number" step="0.01" class="form-control" />
-                                </div>
-                            </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">City</label>
+                            <input name="City" id="editCity" class="form-control" />
                         </div>
-                    </section>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Location</label>
+                            <input name="Location" id="editLocation" class="form-control" />
+                        </div>
 
-                    <!-- Stage & Owner -->
-                    <section class="deal-section">
-                        <div class="deal-section-head">
-                            <span class="deal-section-icon"><i class="bi bi-diagram-3"></i></span>
-                            <span class="deal-section-title">Stage &amp; Owner</span>
+                        <!-- Row 6: Stage, Owner, Status -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Stage</label>
+                            <select name="Stage" id="editStage" class="form-select">
+                                <option value="New">New</option>
+                                <option value="Qualified">Qualified</option>
+                                <option value="Proposal">Proposal</option>
+                                <option value="Negotiation">Negotiation</option>
+                                <option value="Booking">Booking</option>
+                                <option value="Closed Won">Closed Won</option>
+                                <option value="Closed Lost">Closed Lost</option>
+                            </select>
                         </div>
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Stage</label>
-                                <lookup-select id="deal-Stage" category="DealStage" name="Stage" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Status</label>
-                                <select id="deal-Status" name="Status" class="form-select">
-                                    <option value="Open">Open</option>
-                                    <option value="Won">Won</option>
-                                    <option value="Lost">Lost</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Owner</label>
-                                <input id="deal-OwnerDisplayName" name="OwnerDisplayName" class="form-control" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-medium">Tags</label>
-                                <input id="deal-Tags" name="Tags" class="form-control" placeholder="Comma, separated" />
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small fw-medium">Notes</label>
-                                <textarea id="deal-Notes" name="Notes" rows="2" class="form-control"></textarea>
-                            </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Owner</label>
+                            <input name="OwnerDisplayName" id="editOwnerDisplayName" class="form-control" />
                         </div>
-                    </section>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Status</label>
+                            <select name="Status" id="editStatus" class="form-select">
+                                <option value="Open">Open</option>
+                                <option value="Won">Won</option>
+                                <option value="Lost">Lost</option>
+                            </select>
+                        </div>
+
+                        <!-- Row 7: Notes full width -->
+                        <div class="col-12">
+                            <label class="form-label small fw-medium">Notes</label>
+                            <textarea name="Notes" id="editNotes" rows="2" class="form-control"></textarea>
+                        </div>
+                    </div>
                 </div>
-
-                <div class="modal-footer deal-modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                        <i class="bi bi-x-lg me-1"></i> Cancel
-                    </button>
-                    <button type="submit" class="btn btn-warning px-4">
-                        <i class="bi bi-check-lg me-1"></i> Update Deal
-                    </button>
+                <div class="modal-footer" style="flex-shrink: 0; border-top: 1px solid #dee2e6;">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Update Deal</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
+
+<script>
+    (function () {
+        const valueInput = document.getElementById('editDealValue');
+        const percentInput = document.getElementById('editBrokerPercent');
+        const amountInput = document.getElementById('editBrokerAmount');
+
+        function recalc() {
+            const v = parseFloat(valueInput.value) || 0;
+            const p = parseFloat(percentInput.value) || 0;
+            amountInput.value = (v > 0 && p > 0) ? (v * p / 100).toFixed(2) : '';
+        }
+        valueInput?.addEventListener('input', recalc);
+        percentInput?.addEventListener('input', recalc);
+
+        if (window.TomSelect) {
+            window.editProjectTS = new TomSelect('#editProjectPicker', { plugins: ['remove_button'], maxItems: null });
+            window.editPropertyTS = new TomSelect('#editPropertyPicker', { plugins: ['remove_button'], maxItems: null });
+        }
+
+        // Reset lock when modal closes
+        document.getElementById('editDealModal')?.addEventListener('hidden.bs.modal', () => {
+            const editForm = document.getElementById('editDealForm');
+            editForm?.querySelectorAll('input, select, textarea').forEach(el => {
+                if (el.type === 'hidden') return;
+                el.disabled = false;
+                el.classList.remove('is-locked');
+            });
+            document.getElementById('editApprovedLockBanner')?.classList.add('d-none');
+        });
+    })();
+</script>

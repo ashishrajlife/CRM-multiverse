@@ -14,6 +14,9 @@ public class DealListViewModel
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 25;
     public int FilteredCount { get; set; }
+    public string ActiveApprovalStatus { get; set; } = "All";
+    public bool CanApprove { get; set; }
+    public int PendingApprovals { get; set; }
 
     public Dictionary<string, int> StageCounts { get; set; } = new();
     public Dictionary<string, decimal> StageValues { get; set; } = new();

@@ -55,6 +55,14 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGVhbHNcX0VkaXREZWFsTW9kYWwuY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
 
+[E:/CRM-multiverse/MultiverseCRM/Views/Deals/_RejectDealModal.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGVhbHNcX1JlamVjdERlYWxNb2RhbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[E:/CRM-multiverse/MultiverseCRM/Views/Deals/_ViewDealModal.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRGVhbHNcX1ZpZXdEZWFsTW9kYWwuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
 [E:/CRM-multiverse/MultiverseCRM/Views/FollowUps/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRm9sbG93VXBzXEluZGV4LmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 

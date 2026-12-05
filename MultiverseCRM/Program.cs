@@ -54,6 +54,7 @@ builder.Configuration.GetSection("PropertyMatchWeights"));
 builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
 builder.Services.AddScoped<IFollowUpImportExportService, FollowUpImportExportService>();
 builder.Services.AddScoped<IPlanLimitService, PlanLimitService>();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
 
 var app = builder.Build();
 
@@ -93,7 +94,26 @@ app.UseRouting();
 
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();   // ← SaaS: tenant resolve
+app.Use(async (context, next) =>
+{
+    var isSuperAdmin = context.User.FindFirst("IsSuperAdmin")?.Value == "true";
+    var path = context.Request.Path.Value?.ToLower() ?? "";
+    
+    if (isSuperAdmin && 
+        !path.StartsWith("/superadmin") && 
+        !path.StartsWith("/account") &&
+        !path.StartsWith("/css") && 
+        !path.StartsWith("/js") && 
+        !path.StartsWith("/lib"))
+    {
+        context.Response.Redirect("/SuperAdmin");
+        return;
+    }
+    
+    await next();
+});
 app.UseAuthorization();
+
 
 // Background: notification pruning
 _ = Task.Run(async () =>

@@ -1,0 +1,17 @@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Access Denied</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+</head>
+<body class="d-flex align-items-center justify-content-center" style="min-height: 100vh;">
+    <div class="text-center">
+        <h1 class="display-4">403</h1>
+        <p class="lead">Aapke paas is page ka access nahi hai.</p>
+        <a href="/Dashboard" class="btn btn-primary">Dashboard pe wapas jao</a>
+    </div>
+</body>
+</html>

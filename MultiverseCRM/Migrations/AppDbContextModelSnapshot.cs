@@ -127,6 +127,18 @@ namespace MultiverseCRM.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<decimal?>("AreaSqft")
                         .HasColumnType("decimal(18,2)");
 
@@ -137,6 +149,20 @@ namespace MultiverseCRM.Migrations
                     b.Property<decimal?>("BookingAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("BrokerAmount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("BrokerMobile")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("BrokerName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal?>("BrokerPercent")
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<string>("City")
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
@@ -146,6 +172,14 @@ namespace MultiverseCRM.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByDisplayName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("CreatedByUserName")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<DateTime?>("ExpectedCloseDate")
                         .HasColumnType("datetime2");
@@ -192,6 +226,10 @@ namespace MultiverseCRM.Migrations
                     b.Property<decimal?>("ReceivedAmount")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Stage")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -217,6 +255,8 @@ namespace MultiverseCRM.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ApprovalStatus");
+
                     b.HasIndex("LeadId");
 
                     b.HasIndex("OwnerUserName");
@@ -232,6 +272,54 @@ namespace MultiverseCRM.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Deals");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.DealProject", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DealId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("DealId", "ProjectId")
+                        .IsUnique();
+
+                    b.ToTable("DealProjects");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.DealProperty", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DealId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PropertyId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("DealId", "PropertyId")
+                        .IsUnique();
+
+                    b.ToTable("DealProperties");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.FollowUp", b =>
@@ -663,6 +751,24 @@ namespace MultiverseCRM.Migrations
                             Id = 9,
                             Description = "Manage settings",
                             Key = "settings.manage"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Description = "Assign leads to team",
+                            Key = "leads.assign"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Description = "Approve deals",
+                            Key = "deals.approve"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Description = "View reports",
+                            Key = "reports.view"
                         });
                 });
 
@@ -1172,12 +1278,20 @@ namespace MultiverseCRM.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("DataScope")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Description")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1268,6 +1382,10 @@ namespace MultiverseCRM.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Designation")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -1291,6 +1409,9 @@ namespace MultiverseCRM.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ReportsToUserId")
+                        .HasColumnType("int");
+
                     b.Property<int>("RoleId")
                         .HasColumnType("int");
 
@@ -1303,6 +1424,8 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReportsToUserId");
 
                     b.HasIndex("RoleId");
 
@@ -1356,6 +1479,44 @@ namespace MultiverseCRM.Migrations
                     b.Navigation("Property");
 
                     b.Navigation("PropertyEntity");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.DealProject", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Deal", "Deal")
+                        .WithMany("DealProjects")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MultiverseCRM.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Deal");
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.DealProperty", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Deal", "Deal")
+                        .WithMany("DealProperties")
+                        .HasForeignKey("DealId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MultiverseCRM.Models.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Deal");
+
+                    b.Navigation("Property");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.FollowUp", b =>
@@ -1476,6 +1637,11 @@ namespace MultiverseCRM.Migrations
 
             modelBuilder.Entity("MultiverseCRM.Models.User", b =>
                 {
+                    b.HasOne("MultiverseCRM.Models.User", "ReportsTo")
+                        .WithMany()
+                        .HasForeignKey("ReportsToUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("MultiverseCRM.Models.Role", "Role")
                         .WithMany()
                         .HasForeignKey("RoleId")
@@ -1488,9 +1654,18 @@ namespace MultiverseCRM.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("ReportsTo");
+
                     b.Navigation("Role");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.Deal", b =>
+                {
+                    b.Navigation("DealProjects");
+
+                    b.Navigation("DealProperties");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Permission", b =>

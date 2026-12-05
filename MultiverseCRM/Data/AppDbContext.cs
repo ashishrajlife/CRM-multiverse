@@ -36,6 +36,8 @@ public class AppDbContext : DbContext
     public DbSet<PropertyImage> PropertyImages { get; set; } = null!;
     public DbSet<FollowUp> FollowUps => Set<FollowUp>();
     public DbSet<Plan> Plans { get; set; } = null!;
+    public DbSet<DealProject> DealProjects { get; set; } = null!;
+    public DbSet<DealProperty> DealProperties { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,9 +58,9 @@ public class AppDbContext : DbContext
         {
             b.HasIndex(r => new { r.TenantId, r.Name }).IsUnique();
             b.HasOne(r => r.Tenant)
-             .WithMany()
-             .HasForeignKey(r => r.TenantId)
-             .OnDelete(DeleteBehavior.Cascade);
+            .WithMany()
+            .HasForeignKey(r => r.TenantId)
+            .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Permission>(b =>
@@ -98,6 +100,13 @@ public class AppDbContext : DbContext
              .WithMany()
              .HasForeignKey(u => u.RoleId)
              .OnDelete(DeleteBehavior.Restrict);
+            
+            b.HasOne(u => u.ReportsTo)
+            .WithMany()
+            .HasForeignKey(u => u.ReportsToUserId)
+            .OnDelete(DeleteBehavior.NoAction); 
+
+            b.HasIndex(u => u.ReportsToUserId);
         });
 
         // ═══════════════════════════════════════════════════
@@ -113,7 +122,10 @@ public class AppDbContext : DbContext
             new Permission { Id = 6, Key = "projects.view",   Description = "View projects" },
             new Permission { Id = 7, Key = "projects.manage", Description = "Manage projects" },
             new Permission { Id = 8, Key = "users.manage",    Description = "Manage users" },
-            new Permission { Id = 9, Key = "settings.manage", Description = "Manage settings" }
+            new Permission { Id = 9, Key = "settings.manage", Description = "Manage settings" },
+            new Permission { Id = 10, Key = "leads.assign",   Description = "Assign leads to team" },
+            new Permission { Id = 11, Key = "deals.approve",  Description = "Approve deals" },
+            new Permission { Id = 12, Key = "reports.view",   Description = "View reports" }
         );
 
         // ═══════════════════════════════════════════════════
@@ -134,13 +146,44 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Deal>(b =>
         {
             b.HasOne(d => d.Lead)
-             .WithMany()
-             .HasForeignKey(d => d.LeadId)
-             .OnDelete(DeleteBehavior.SetNull);
+            .WithMany()
+            .HasForeignKey(d => d.LeadId)
+            .OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(d => d.Stage);
             b.HasIndex(d => d.Status);
             b.HasIndex(d => d.OwnerUserName);
+
+            b.HasIndex(d => d.ApprovalStatus);
+            b.Property(d => d.ApprovalStatus).HasMaxLength(20);
+
+            b.HasMany(d => d.DealProjects)
+            .WithOne(dp => dp.Deal)
+            .HasForeignKey(dp => dp.DealId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasMany(d => d.DealProperties)
+            .WithOne(dp => dp.Deal)
+            .HasForeignKey(dp => dp.DealId)
+            .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DealProject>(b =>
+        {
+            b.HasIndex(dp => new { dp.DealId, dp.ProjectId }).IsUnique();
+            b.HasOne(dp => dp.Project)
+            .WithMany()
+            .HasForeignKey(dp => dp.ProjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DealProperty>(b =>
+        {
+            b.HasIndex(dp => new { dp.DealId, dp.PropertyId }).IsUnique();
+            b.HasOne(dp => dp.Property)
+            .WithMany()
+            .HasForeignKey(dp => dp.PropertyId)
+            .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Notification>(b =>

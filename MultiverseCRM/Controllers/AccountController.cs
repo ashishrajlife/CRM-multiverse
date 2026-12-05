@@ -60,6 +60,19 @@ public class AccountController : Controller
             new(ClaimTypes.Role, user.Role?.Name ?? "User")
         };
 
+        // ═══ Permissions claims ═══
+        if (!user.IsSuperAdmin)
+        {
+            var rolePermissions = await _context.RolePermissions
+                .Where(rp => rp.RoleId == user.RoleId)
+                .Include(rp => rp.Permission)
+                .Select(rp => rp.Permission.Key)
+                .ToListAsync();
+
+            foreach (var perm in rolePermissions)
+                claims.Add(new Claim("permission", perm));
+        }
+
         await HttpContext.SignInAsync(
             "MyCookieAuth",
             new ClaimsPrincipal(new ClaimsIdentity(claims, "MyCookieAuth")));
@@ -90,6 +103,12 @@ public class AccountController : Controller
     {
         // TODO: yahan request save karna (table / email / notification) - abhi sirf OK return
         return Json(new { success = true });
+    }
+
+    [HttpGet]
+    public IActionResult AccessDenied()
+    {
+        return View();
     }
     
 }

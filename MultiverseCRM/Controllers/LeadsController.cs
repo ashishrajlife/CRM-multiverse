@@ -5,6 +5,7 @@ using MultiverseCRM.Data;
 using MultiverseCRM.Services;
 using MultiverseCRM.Models;
 using MultiverseCRM.ViewModels;
+using MultiverseCRM.Middleware;
 
 namespace MultiverseCRM.Controllers;
 
@@ -72,6 +73,7 @@ public class LeadsController : Controller
         return query;
     }
 
+    [RequirePermission("leads.view")]
     public async Task<IActionResult> Index(
     string? search, string? status,
     string sortBy = "CreatedAt", string sortOrder = "desc",
@@ -193,6 +195,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("leads.create")]
     public async Task<IActionResult> Create(Lead lead)
     {
         var limit = await _limits.CheckLeadsAsync();
@@ -368,6 +371,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("leads.create")]
     public async Task<IActionResult> Edit(Lead lead)
     {
         if (ModelState.IsValid)
@@ -570,16 +574,17 @@ public class LeadsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> Delete(int id)
-{
-    try
-    {
-        var lead = await _context.Leads.FindAsync(id);
-
-        if (lead == null)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequirePermission("leads.delete")]
+        public async Task<IActionResult> Delete(int id)
         {
+            try
+            {
+                var lead = await _context.Leads.FindAsync(id);
+
+                if (lead == null)
+                {
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
                 return NotFound(new { success = false, message = "Lead not found." });
 
@@ -680,6 +685,7 @@ public async Task<IActionResult> Delete(int id)
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("leads.delete")]
     public async Task<IActionResult> DeleteMany(string ids)
     {
         bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
@@ -805,6 +811,7 @@ public async Task<IActionResult> Delete(int id)
     }
 
     [HttpGet]
+    [RequirePermission("leads.view")]
     public async Task<IActionResult> Export(string? status, string? search, string? sortBy, string? sortOrder)
     {
         var leads = await BuildFilteredQuery(status, search, sortBy, sortOrder).ToListAsync();
@@ -818,6 +825,7 @@ public async Task<IActionResult> Delete(int id)
     [HttpPost]
     [RequestSizeLimit(20_000_000)] // 20 MB
     [ValidateAntiForgeryToken]
+    [RequirePermission("leads.create")]
     public async Task<IActionResult> Import(IFormFile file)
     {
         if (file == null || file.Length == 0)

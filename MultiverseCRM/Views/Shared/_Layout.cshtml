@@ -3,24 +3,23 @@
 @{
     var cc = ViewContext.RouteData.Values["controller"]?.ToString();
     var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
+    var permissions = User.FindAll("permission").Select(c => c.Value).ToHashSet();
 
-    var nav = isSuperAdmin
-        ? new (string? Ctrl, string Action, string Icon, string Label)[] {
-            ("SuperAdmin", "Index", "bi-grid-1x2", "Dashboard")
-        }
-        : new (string? Ctrl, string Action, string Icon, string Label)[] {
-            ("Dashboard",  "Index", "bi-grid-1x2",     "Dashboard"),
-            ("Leads",      "Index", "bi-funnel",       "Leads"),
-            ("FollowUps",  "Index", "bi-alarm",        "Follow-ups"),
-            ("Ads",        "Index", "bi-megaphone",    "Marketing & Ads"),
-            ("Deals",      "Index", "bi-briefcase",    "Deals"),
-            ("Projects",   "Index", "bi-folder2-open", "Projects"),
-            ("Properties", "Index", "bi-house",        "Properties"),
-            ("Users",      "Index", "bi-people",       "Users")
-        };
+    bool Can(string perm) => isSuperAdmin || permissions.Contains(perm);
 
+    var nav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm)[] {
+        ("Dashboard", "bi-grid-1x2",     "Dashboard",      null),
+        ("Leads",     "bi-funnel",       "Leads",          "leads.view"),
+        ("FollowUps", "bi-alarm",        "Follow-ups",     "leads.view"),
+        ("Ads",       "bi-megaphone",    "Marketing & Ads",null),
+        ("Deals",     "bi-briefcase",    "Deals",          "deals.view"),
+        ("Projects",  "bi-folder2-open", "Projects",       "projects.view"),
+        ("Properties","bi-house",        "Properties",     "projects.view"),
+        ("Users",     "bi-people",       "Users",          "users.manage")
+    };
     var overdueBadge = ViewBag.OverdueBadge as int?;
 }
+
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
@@ -28,7 +27,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#E6F8FF" id="metaThemeColor" />
     <title>@ViewData["Title"] - @AppOpt.Value.BrandName</title>
-
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
     <script>
         (function () {
             var theme = 'light';
@@ -154,24 +154,43 @@
             </div>
 
             <ul class="nav flex-column sidebar-nav">
-                @foreach (var n in nav)
+                @if (isSuperAdmin)
                 {
-                    if (n.Ctrl != null)
+                    @* Super Admin — sirf ek link *@
+                    <li class="nav-item">
+                        <a asp-controller="SuperAdmin" asp-action="Index" title="Super Admin"
+                        class="nav-link @(cc == "SuperAdmin" ? "active" : "")">
+                            <i class="bi bi-shield-lock"></i><span>Super Admin</span>
+                        </a>
+                    </li>
+                }
+                else
+                {
+                    @* Normal tenant users — permission-based *@
+                    @foreach (var n in nav)
                     {
-                        <li class="nav-item">
-                            <a asp-controller="@n.Ctrl" asp-action="@n.Action" title="@n.Label"
-                               class="nav-link @(cc == n.Ctrl ? "active" : "")">
-                                <i class="bi @n.Icon"></i><span>@n.Label</span>
-                            </a>
-                        </li>
-                    }
-                    else
-                    {
-                        <li class="nav-item">
-                            <span class="nav-link nav-soon" title="@n.Label">
-                                <i class="bi @n.Icon"></i><span>@n.Label</span><em>Soon</em>
-                            </span>
-                        </li>
+                        @if (n.RequiredPerm != null && !Can(n.RequiredPerm))
+                        {
+                            continue;
+                        }
+                        
+                        if (n.Ctrl != null)
+                        {
+                            <li class="nav-item">
+                                <a asp-controller="@n.Ctrl" asp-action="Index" title="@n.Label"
+                                class="nav-link @(cc == n.Ctrl ? "active" : "")">
+                                    <i class="bi @n.Icon"></i><span>@n.Label</span>
+                                </a>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <span class="nav-link nav-soon" title="@n.Label">
+                                    <i class="bi @n.Icon"></i><span>@n.Label</span><em>Soon</em>
+                                </span>
+                            </li>
+                        }
                     }
                 }
             </ul>
