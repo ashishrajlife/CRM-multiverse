@@ -1,5 +1,6 @@
 @model MultiverseCRM.Services.PlanSummary
 @using System.Globalization
+@using MultiverseCRM.Services
 @{
     var p = Model;
 
@@ -8,24 +9,25 @@
     int Pct(int cur, int max) => max <= 0 ? 100 : Math.Min(100, (int)Math.Round(cur * 100.0 / max));
     string Tone(int cur, int max) => cur >= max ? "lm-danger" : (Pct(cur, max) >= 80 ? "lm-warn" : "");
 
-    // IST = UTC + 5:30
+    @* // IST = UTC + 5:30
     string Ist(DateTime? d) => d.HasValue
         ? DateTime.SpecifyKind(d.Value, DateTimeKind.Utc).AddHours(5).AddMinutes(30)
               .ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture) + " IST"
-        : "—";
+        : "—"; *@
 
     var status = p.Expired ? "Expired" : p.Expiring ? "Expiring soon" : p.ExpiresAt.HasValue ? "Active" : "Active (no expiry)";
     var statusCls = p.Expired ? "lm-danger" : p.Expiring ? "lm-warn" : "lm-ok";
+string Ist(DateTime? d) => IstTime.Format(d);
 
-    string timeLeft;
-    if (!p.ExpiresAt.HasValue) timeLeft = "No expiry set";
-    else if (p.Expired)
-    {
-        var ago = (int)Math.Ceiling((DateTime.UtcNow - DateTime.SpecifyKind(p.ExpiresAt.Value, DateTimeKind.Utc)).TotalDays);
-        timeLeft = ago < 1 ? "Expired today" : $"Expired {ago} day(s) ago";
-    }
-    else timeLeft = $"{p.DaysLeft} day(s) left";
-
+string timeLeft;
+if (!p.ExpiresAt.HasValue) timeLeft = "No expiry set";
+else
+{
+    var diff = p.ExpiresAt.Value - DateTime.UtcNow;
+    var abs = diff.Duration();
+    var txt = $"{(int)abs.TotalDays}d {abs.Hours}h {abs.Minutes}m";
+    timeLeft = diff.Ticks > 0 ? txt + " left" : "Expired " + txt + " ago";
+}
     int? validity = (p.StartedAt.HasValue && p.ExpiresAt.HasValue)
         ? (int)Math.Round((p.ExpiresAt.Value - p.StartedAt.Value).TotalDays) : null;
 }

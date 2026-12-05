@@ -63,7 +63,7 @@
         </div>
         <div class="sa-card sa-stat">
             <div class="sa-stat-label">Trial Ends</div>
-            <div class="sa-stat-value" style="font-size: 1.1rem;">@(tenant.TrialEndsAt?.ToString("dd MMM yyyy") ?? "—")</div>
+            <div class="sa-stat-value" style="font-size: 1.1rem;">@MultiverseCRM.Services.IstTime.Format(tenant.TrialEndsAt)</div>
         </div>
         <div class="sa-card sa-stat">
             <div class="sa-stat-label">Created</div>

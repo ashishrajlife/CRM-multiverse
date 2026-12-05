@@ -1236,6 +1236,9 @@ namespace MultiverseCRM.Migrations
                     b.Property<int>("PlanId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("PlanStartedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Subdomain")
                         .IsRequired()
                         .HasMaxLength(100)
