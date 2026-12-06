@@ -366,25 +366,32 @@
                             <div class="small mt-1 text-break">@(row.LatestRemark ?? "—")</div>
                         </div>
                        <div class="fu-mobile-actions">
-                            <button type="button" class="btn btn-sm btn-outline-secondary btn-view-fu" data-id="@row.LeadId">
-                                <img src="~/logos/eye.png" alt="View" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> View
+                        <!-- View: sabko -->
+                        <button type="button" class="btn btn-sm btn-outline-secondary btn-view-fu" data-id="@row.LeadId">
+                            <img src="~/logos/eye.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> View
+                        </button>
+
+                        <!-- Mark done: sirf open pe -->
+                        @if (!row.IsClosed)
+                        {
+                            <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
+                                <img src="~/logos/close.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Mark done
                             </button>
-                            @if (!row.IsClosed)
-                            {
-                                <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
-                                    <img src="~/logos/close.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Mark done
-                                </button>
-                            }
-                            <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
-                                <img src="~/logos/reschedule.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Reschedule
+                        }
+
+                        <!-- Reschedule: sabko -->
+                        <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
+                            <img src="~/logos/reschedule.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Reschedule
+                        </button>
+
+                        <!-- Delete: sirf closed pe, sabko -->
+                        @if (row.IsClosed)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-delete-fu" data-id="@row.FollowUpId">
+                                <img src="~/logos/delete.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Delete
                             </button>
-                            @if (row.IsClosed)
-                            {
-                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-fu" data-id="@row.FollowUpId">
-                                    <img src="~/logos/delete.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Delete
-                                </button>
-                            }
-                        </div>
+                        }
+                    </div>
                     </div>
                 }
             </div>
@@ -474,31 +481,34 @@
                                         <div class="text-truncate" title="@row.LatestRemark">@(row.LatestRemark ?? "—")</div>
                                     </td>
                                     <td class="fu-col-actions">
-                                        <div class="d-flex gap-1 justify-content-center">
-                                            <!-- View -->
-                                            <button type="button" class="fu-action-icon btn-view-fu" data-id="@row.LeadId" title="View details">
-                                                <img src="~/logos/eye.png" alt="View" />
+                                    <div class="d-flex gap-1 justify-content-center">
+                                        <!-- View: sabko, dono states me -->
+                                        <button type="button" class="fu-action-icon btn-view-fu" data-id="@row.LeadId" title="View details">
+                                            <img src="~/logos/eye.png" alt="View" />
+                                        </button>
+
+                                        <!-- Mark done: sirf OPEN pe -->
+                                        @if (!row.IsClosed)
+                                        {
+                                            <button type="button" class="fu-action-icon action-btn" data-action="done" data-id="@row.FollowUpId" title="Mark done">
+                                                <img src="~/logos/close.png" alt="Mark done" />
                                             </button>
+                                        }
 
-                                            <!-- Mark done -->
-                                            @if (!row.IsClosed)
-                                            {
-                                                <button type="button" class="fu-action-icon action-btn" data-action="done" data-id="@row.FollowUpId" title="Mark done">
-                                                    <img src="~/logos/close.png" alt="Mark done" />
-                                                </button>
-                                            }
+                                        <!-- Reschedule: sabko, dono states me -->
+                                        <button type="button" class="fu-action-icon action-btn" data-action="reschedule" data-id="@row.FollowUpId" title="Reschedule">
+                                            <img src="~/logos/reschedule.png" alt="Reschedule" />
+                                        </button>
 
-                                            <!-- Reschedule -->
-                                                <button type="button" class="fu-action-icon action-btn" data-action="reschedule" data-id="@row.FollowUpId" title="Reschedule">
-                                                    <img src="~/logos/reschedule.png" alt="Reschedule" />
-                                                </button>
-
-                                                <button type="button" class="fu-action-icon btn-delete-fu" data-id="@row.FollowUpId" title="Delete follow-up">
-                                                    <img src="~/logos/delete.png" alt="Delete" />
-                                                </button>
-                                            
-                                        </div>
-                                    </td>
+                                        <!-- Delete: SIRF CLOSED pe, sabko -->
+                                        @if (row.IsClosed)
+                                        {
+                                            <button type="button" class="fu-action-icon btn-delete-fu" data-id="@row.FollowUpId" title="Delete follow-up">
+                                                <img src="~/logos/delete.png" alt="Delete" />
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
                                 </tr>
                             }
                         </tbody>

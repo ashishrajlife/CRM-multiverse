@@ -33,6 +33,10 @@ public class ProjectsController : Controller
     private string CurrentUserDisplay =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
 
+    // Tenant folder name for uploads/{tenant}/{project}/...  (Tenant.Name -> use your company-name property)
+    private string CurrentTenantName =>
+        (HttpContext.Items["Tenant"] as Tenant)?.Name ?? "default";
+
     // ═══════════════════════════════════════════════════════
     // LIST — SEQUENTIAL queries (DbContext is NOT thread-safe)
     // ═══════════════════════════════════════════════════════
@@ -203,8 +207,9 @@ public class ProjectsController : Controller
     // ═══════════════════════════════════════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequestSizeLimit(50_000_000)]
-     [RequirePermission("projects.manage")]
+    [RequestSizeLimit(250_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 250_000_000)]
+    [RequirePermission("projects.manage")]
     public async Task<IActionResult> Create(ProjectCreateViewModel vm, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -212,6 +217,8 @@ public class ProjectsController : Controller
             TempData["Error"] = "Please fill required fields.";
             return View(vm);
         }
+
+        var skipped = new List<string>();
 
         var project = vm.Project;
         project.Id = 0;
@@ -230,9 +237,9 @@ public class ProjectsController : Controller
             int order = 0;
             foreach (var file in vm.ImageFiles)
             {
-                if (!_files.IsValidImage(file, out _)) continue;
+                if (!_files.IsValidImage(file, out var imgErr)) { skipped.Add($"{file.FileName}: {imgErr}"); continue; }
 
-                var path = await _files.SaveProjectImageAsync(project.Id, file, ct);
+                var path = await _files.SaveProjectImageAsync(CurrentTenantName, project.Name, file, ct);
                 firstImagePath ??= path;
 
                 _context.ProjectImages.Add(new ProjectImage
@@ -264,9 +271,9 @@ public class ProjectsController : Controller
         {
             foreach (var file in vm.DocumentFiles)
             {
-                if (!_files.IsValidDocument(file, out _)) continue;
+                if (!_files.IsValidDocument(file, out var docErr)) { skipped.Add($"{file.FileName}: {docErr}"); continue; }
 
-                var path = await _files.SaveProjectDocumentAsync(project.Id, file, ct);
+                var path = await _files.SaveProjectDocumentAsync(CurrentTenantName, project.Name, file, ct);
                 _context.ProjectDocuments.Add(new ProjectDocument
                 {
                     ProjectId = project.Id,
@@ -290,6 +297,8 @@ public class ProjectsController : Controller
             entityId: project.Id);
 
         TempData["Success"] = $"Project '{project.Name}' created successfully!";
+        if (skipped.Count > 0)
+            TempData["Error"] = $"{skipped.Count} file(s) not uploaded — " + string.Join("; ", skipped.Take(3));
         return RedirectToAction(nameof(Details), new { id = project.Id });
     }
 
@@ -338,8 +347,9 @@ public class ProjectsController : Controller
     // ═══════════════════════════════════════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequestSizeLimit(50_000_000)]
-     [RequirePermission("projects.manage")]
+    [RequestSizeLimit(250_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 250_000_000)]
+    [RequirePermission("projects.manage")]
     public async Task<IActionResult> Edit(ProjectEditViewModel vm, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -365,6 +375,8 @@ public class ProjectsController : Controller
             .FirstOrDefaultAsync(p => p.Id == vm.Project.Id, ct);
 
         if (project == null) return NotFound();
+
+        var skipped = new List<string>();
 
         // Update core fields
         project.Name = vm.Project.Name;
@@ -412,9 +424,9 @@ public class ProjectsController : Controller
 
             foreach (var file in vm.ImageFiles)
             {
-                if (!_files.IsValidImage(file, out _)) continue;
+                if (!_files.IsValidImage(file, out var imgErr)) { skipped.Add($"{file.FileName}: {imgErr}"); continue; }
 
-                var path = await _files.SaveProjectImageAsync(project.Id, file, ct);
+                var path = await _files.SaveProjectImageAsync(CurrentTenantName, project.Name, file, ct);
 
                 _context.ProjectImages.Add(new ProjectImage
                 {
@@ -449,9 +461,9 @@ public class ProjectsController : Controller
         {
             foreach (var file in vm.DocumentFiles)
             {
-                if (!_files.IsValidDocument(file, out _)) continue;
+                if (!_files.IsValidDocument(file, out var docErr)) { skipped.Add($"{file.FileName}: {docErr}"); continue; }
 
-                var path = await _files.SaveProjectDocumentAsync(project.Id, file, ct);
+                var path = await _files.SaveProjectDocumentAsync(CurrentTenantName, project.Name, file, ct);
                 _context.ProjectDocuments.Add(new ProjectDocument
                 {
                     ProjectId = project.Id,
@@ -486,6 +498,8 @@ public class ProjectsController : Controller
             entityId: project.Id);
 
         TempData["Success"] = $"Project '{project.Name}' updated successfully!";
+        if (skipped.Count > 0)
+            TempData["Error"] = $"{skipped.Count} file(s) not uploaded — " + string.Join("; ", skipped.Take(3));
         return RedirectToAction(nameof(Details), new { id = project.Id });
     }
 

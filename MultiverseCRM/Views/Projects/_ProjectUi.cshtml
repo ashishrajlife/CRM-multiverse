@@ -16,21 +16,7 @@
         --mv-muted: var(--ink-soft, #475569);
         --mv-text: var(--ink, #0F172A);
     }
-    [data-theme="dark"] {
-        --mv-brand: var(--aqua, #6FD8FF);
-        --mv-brand-deep: var(--aqua-deep, #7FD4F0);
-        --mv-brand-ink: #061018;
-        --mv-brand-soft: rgba(111, 216, 255, 0.14);
-        --mv-surface: var(--glass-strong, #101B29);
-        --mv-surface-alt: rgba(255, 255, 255, 0.03);
-        --mv-line: var(--glass-border, rgba(255, 255, 255, .10));
-        --mv-muted: var(--ink-soft, #A9BAC6);
-        --mv-text: var(--ink, #EAF3F9);
-    }
 
-    .mv-sr { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
-
-    /* ---------- Section headers ---------- */
     .mv-sec-title {
         display: flex; align-items: center; gap: .75rem;
         margin-bottom: 1.15rem; padding-bottom: .75rem;
@@ -47,7 +33,6 @@
     }
     .mv-hint { font-size: .74rem; color: var(--mv-ok); min-height: 1.1em; margin-top: .25rem; font-weight: 600; }
 
-    /* ---------- Sticky action bar ---------- */
     .mv-actionbar {
         position: sticky; bottom: .75rem; z-index: 20;
         display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap;
@@ -59,13 +44,12 @@
     .mv-actionbar .mv-ab-note { font-size: .82rem; color: var(--mv-muted); }
     .mv-actionbar .mv-ab-btns { display: flex; gap: .55rem; margin-left: auto; }
 
-    /* ---------- Enterprise Uploader ---------- */
     .mv-drop-zone {
         border: 1.5px dashed color-mix(in srgb, var(--mv-brand) 45%, var(--mv-line));
         border-radius: .9rem;
         padding: 1.75rem 1.25rem; text-align: center; cursor: pointer;
         background: var(--mv-surface-alt);
-        transition: border-color .2s var(--ease, ease), background-color .2s var(--ease, ease), box-shadow .2s var(--ease, ease);
+        transition: border-color .2s, background-color .2s, box-shadow .2s;
     }
     .mv-drop-zone:hover, .mv-drop-zone:focus-visible {
         border-color: var(--mv-brand);
@@ -77,7 +61,6 @@
         border-color: var(--mv-brand);
         border-style: solid;
         background: var(--mv-brand-soft);
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--mv-brand) 20%, transparent);
     }
     .mv-uploader.is-busy .mv-drop-zone { opacity: .6; pointer-events: none; }
     .mv-drop-icon {
@@ -127,16 +110,12 @@
     .mv-sum strong { color: var(--mv-text); }
     .mv-sum-actions { display: flex; align-items: center; gap: .75rem; }
 
-    /* Photo Grid & Tiles */
     .mv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: .75rem; }
     .mv-tile {
         position: relative; aspect-ratio: 1; border-radius: .8rem; overflow: hidden;
-        border: 1px solid var(--mv-line); background: var(--mv-surface-alt); cursor: grab;
-        transition: transform .18s var(--ease, ease), box-shadow .18s var(--ease, ease);
+        border: 1px solid var(--mv-line); background: var(--mv-surface-alt);
     }
-    .mv-tile:hover { box-shadow: var(--shadow-sm, 0 4px 12px rgba(15, 23, 42, .12)); }
-    .mv-tile.is-dragging { opacity: .4; transform: scale(.97); }
-    .mv-tile > img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .2s, filter .2s; }
+    .mv-tile > img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .mv-tile-x {
         position: absolute; top: .4rem; right: .4rem; width: 26px; height: 26px; border: 0; border-radius: 50%;
         font-size: .68rem; font-weight: 700; line-height: 1;
@@ -144,45 +123,26 @@
         background: rgba(15, 23, 42, .76); color: #fff;
     }
     .mv-tile-x:hover { background: var(--mv-bad); }
-
-    .mv-tile-order {
-        position: absolute; right: .4rem; bottom: 1.55rem;
-        display: inline-flex; gap: .2rem; opacity: 0; transition: opacity .15s;
-    }
-    .mv-tile:hover .mv-tile-order, .mv-tile:focus-within .mv-tile-order { opacity: 1; }
-    .mv-ord-btn {
-        width: 22px; height: 22px; border: 0; border-radius: .35rem; padding: 0;
-        display: grid; place-items: center; font-size: .7rem;
-        background: rgba(15, 23, 42, .78); color: #fff; cursor: pointer;
-    }
-    .mv-ord-btn:hover { background: var(--mv-brand); color: #fff; }
-    [data-theme="dark"] .mv-ord-btn:hover { color: #061018; }
-
     .mv-tile-cap {
         position: absolute; left: 0; right: 0; bottom: 0; padding: 1.1rem .5rem .32rem;
         font-size: .66rem; font-weight: 500; color: #fff;
         background: linear-gradient(transparent, rgba(2, 6, 23, .82));
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .mv-sr { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
     .mv-keep:not(:checked) ~ img { opacity: .28; filter: grayscale(1); }
     .mv-ex-flag {
         display: none; position: absolute; inset: 0; align-items: center; justify-content: center; text-align: center;
         font-size: .74rem; font-weight: 700; color: var(--mv-bad); pointer-events: none; padding: .5rem;
     }
     .mv-keep:not(:checked) ~ .mv-ex-flag { display: flex; }
-    .mv-keep:focus-visible ~ .mv-tile-x {
-        outline: 2px solid var(--mv-brand); outline-offset: 2px;
-    }
     .mv-ex { cursor: default; }
 
-    /* Document List */
     .mv-docs { display: flex; flex-direction: column; gap: .5rem; }
     .mv-doc {
         display: flex; align-items: center; gap: .75rem; padding: .6rem .8rem;
         background: var(--mv-surface); border: 1px solid var(--mv-line); border-radius: .75rem;
-        transition: border-color .15s, background-color .15s;
     }
-    .mv-doc:hover { border-color: color-mix(in srgb, var(--mv-brand) 45%, var(--mv-line)); }
     .mv-doc-ico-wrap {
         width: 38px; height: 38px; border-radius: .6rem; flex: 0 0 38px;
         display: grid; place-items: center; font-size: 1.25rem;
@@ -197,7 +157,6 @@
     .mv-doc .mv-doc-x:hover { color: var(--mv-bad); background: color-mix(in srgb, var(--mv-bad) 12%, transparent); }
     .mv-doc .min-w-0 { min-width: 0; }
 
-    /* ---------- Amenity chips ---------- */
     .mv-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .75rem; }
     .mv-chip {
         border: 1px solid var(--mv-line); background: var(--mv-surface-alt); color: var(--mv-text);
@@ -206,20 +165,18 @@
     }
     .mv-chip:hover { border-color: var(--mv-brand); }
     .mv-chip.active { background: var(--mv-brand); border-color: var(--mv-brand); color: #fff; }
-    [data-theme="dark"] .mv-chip.active { color: #061018; }
     .mv-chip.active::before { content: "\2713\00a0"; }
 
-    /* ---------- Projects list cards ---------- */
     .project-card {
         background: var(--mv-surface); border: 1px solid var(--mv-line);
         border-radius: var(--radius, 1.15rem); overflow: hidden; height: 100%;
         display: flex; flex-direction: column;
         box-shadow: var(--shadow-glass);
-        transition: transform .25s var(--ease, ease), box-shadow .25s var(--ease, ease), border-color .25s var(--ease, ease);
+        transition: transform .25s, box-shadow .25s, border-color .25s;
     }
     .project-card:hover {
         transform: translateY(-4px);
-        box-shadow: var(--shadow-lift, 0 22px 50px -20px rgba(30, 58, 138, .28));
+        box-shadow: var(--shadow-lift);
         border-color: color-mix(in srgb, var(--mv-brand) 40%, var(--mv-line));
     }
     .project-card-img {
@@ -227,14 +184,13 @@
         background: linear-gradient(135deg, rgba(47, 91, 234, .12), rgba(176, 138, 74, .12));
         display: flex; align-items: center; justify-content: center;
     }
-    .project-card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s var(--ease, ease); }
+    .project-card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .5s; }
     .project-card:hover .project-card-img img { transform: scale(1.04); }
     .project-card-img::after {
         content: ""; position: absolute; inset: auto 0 0 0; height: 48%;
         background: linear-gradient(transparent, rgba(2, 6, 23, .62)); pointer-events: none;
     }
     .project-card-img .placeholder-icon { font-size: 3rem; color: var(--mv-brand); opacity: .45; }
-    [data-theme="dark"] .project-card-img { background: linear-gradient(135deg, #132234, #1C314A); }
     .pc-status {
         position: absolute; top: .65rem; left: .65rem; z-index: 2;
         display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px;
@@ -260,10 +216,19 @@
         margin-top: auto; padding-top: .8rem; border-top: 1px solid var(--mv-line);
         display: flex; justify-content: space-between; align-items: flex-end; gap: .5rem;
     }
-    .project-card-price { font-weight: 800; font-size: .98rem; color: var(--mv-ok); line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .project-card-price { font-weight: 800; font-size: .98rem; color: var(--mv-ok); line-height: 1.15; }
     .pc-price-none { font-size: .8rem; color: var(--mv-muted); font-weight: 500; }
     .pc-poss { font-size: .72rem; color: var(--mv-muted); text-align: right; white-space: nowrap; }
-    [data-theme="dark"] .project-card-price { color: #34D399; }
+
+    .project-card.is-inactive {
+        filter: grayscale(1); opacity: .68; background: var(--mv-surface-alt); border-style: dashed;
+    }
+    .pc-inactive-tag {
+        display: inline-flex; align-items: center; gap: .25rem;
+        padding: .16rem .5rem; border-radius: 999px; font-size: .68rem; font-weight: 700;
+        background: rgba(100, 116, 139, .16); color: var(--mv-muted);
+        border: 1px solid var(--mv-line); vertical-align: middle; margin-left: .35rem;
+    }
 
     .mv-filter-chip {
         display: inline-flex; align-items: center; gap: .35rem; padding: .28rem .65rem; border-radius: 999px;
@@ -271,10 +236,8 @@
         background: var(--mv-brand-soft); color: var(--mv-brand-deep);
         border: 1px solid color-mix(in srgb, var(--mv-brand) 25%, transparent);
     }
-    [data-theme="dark"] .mv-filter-chip { color: var(--mv-brand); }
     .mv-filter-chip:hover { filter: brightness(.96); }
 
-    /* ---------- Details gallery ---------- */
     .mv-stage { position: relative; border-radius: .9rem; overflow: hidden; background: #0B1420; aspect-ratio: 16/9; }
     .mv-stage-img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; display: block; }
     .mv-nav {
@@ -319,8 +282,7 @@
     .mv-lb-close:hover { background: rgba(255, 255, 255, .28); }
     .mv-lb-count { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); color: #fff; font-size: .82rem; opacity: .85; }
 
-    .mv-price-big { font-size: 1.5rem; font-weight: 800; color: var(--mv-ok); line-height: 1.15; font-variant-numeric: tabular-nums; }
-    [data-theme="dark"] .mv-price-big { color: #34D399; }
+    .mv-price-big { font-size: 1.5rem; font-weight: 800; color: var(--mv-ok); line-height: 1.15; }
     .mv-facts { display: grid; gap: .75rem; margin: 0; }
     .mv-fact { display: flex; gap: .75rem; align-items: flex-start; }
     .mv-fact > i {
@@ -337,125 +299,41 @@
     }
     .mv-amenity i { color: var(--mv-brand); }
 
-    /* ---------- Enterprise Page Header & Back Button ---------- */
     .mv-page-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 1rem;
-        padding-bottom: 1rem;
-        margin-bottom: 1.35rem;
-        border-bottom: 1px solid var(--mv-line);
-    }
-    .mv-page-head-left {
-        display: flex;
-        align-items: center;
-        gap: .9rem;
-        min-width: 0;
+        display: flex; justify-content: space-between; align-items: center;
+        flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem;
+        margin-bottom: 1.35rem; border-bottom: 1px solid var(--mv-line);
     }
     .mv-back-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: .45rem;
-        padding: .45rem .85rem;
-        border-radius: .65rem;
-        font-size: .8rem;
-        font-weight: 600;
-        text-decoration: none;
-        color: var(--mv-text);
-        background: var(--mv-surface);
-        border: 1px solid var(--mv-line);
-        box-shadow: var(--shadow-sm, 0 1px 3px rgba(15, 23, 42, .06));
-        transition: border-color .18s, background-color .18s, transform .18s, color .18s;
+        display: inline-flex; align-items: center; gap: .45rem;
+        padding: .45rem .85rem; border-radius: .65rem; font-size: .8rem; font-weight: 600;
+        text-decoration: none; color: var(--mv-text);
+        background: var(--mv-surface); border: 1px solid var(--mv-line);
+        box-shadow: var(--shadow-sm); transition: border-color .18s, background-color .18s, color .18s;
         flex-shrink: 0;
     }
-    .mv-back-btn i { transition: transform .18s; }
-    .mv-back-btn:hover {
-        border-color: var(--mv-brand);
-        color: var(--mv-brand-deep);
-        background: var(--mv-brand-soft);
-    }
-    [data-theme="dark"] .mv-back-btn:hover { color: var(--mv-brand); }
-    .mv-back-btn:hover i { transform: translateX(-2px); }
+    .mv-back-btn:hover { border-color: var(--mv-brand); color: var(--mv-brand-deep); background: var(--mv-brand-soft); }
 
-    .mv-eyebrow {
-        font-size: .68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .07em;
-        color: var(--mv-brand-deep);
-        margin-bottom: .15rem;
-    }
-    [data-theme="dark"] .mv-eyebrow { color: var(--mv-brand); }
-    .mv-page-title {
-        margin: 0;
-        font-size: 1.35rem;
-        font-weight: 800;
-        letter-spacing: -0.025em;
-        color: var(--mv-text);
-        line-height: 1.2;
-    }
-    .mv-page-sub {
-        margin: .2rem 0 0;
-        font-size: .82rem;
-        color: var(--mv-muted);
-    }
-
-    /* ---------- Compact Single-Line Header ---------- */
     .mv-head-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: .85rem;
-        flex-wrap: wrap;
-        padding-bottom: .9rem;
-        margin-bottom: 1.25rem;
-        border-bottom: 1px solid var(--mv-line);
+        display: flex; align-items: center; justify-content: space-between;
+        gap: .85rem; flex-wrap: wrap; padding-bottom: .9rem;
+        margin-bottom: 1.25rem; border-bottom: 1px solid var(--mv-line);
     }
-    .mv-head-inline {
-        display: flex;
-        align-items: center;
-        gap: .65rem;
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-    .mv-head-sep {
-        color: var(--mv-muted);
-        opacity: .45;
-        font-weight: 400;
-        flex-shrink: 0;
-    }
+    .mv-head-inline { display: flex; align-items: center; gap: .65rem; min-width: 0; flex: 1 1 auto; }
+    .mv-head-sep { color: var(--mv-muted); opacity: .45; font-weight: 400; flex-shrink: 0; }
     .mv-head-tag {
-        font-size: .72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: .06em;
-        color: var(--mv-brand-deep);
-        white-space: nowrap;
-        flex-shrink: 0;
+        font-size: .72rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .06em; color: var(--mv-brand-deep); white-space: nowrap; flex-shrink: 0;
     }
-    [data-theme="dark"] .mv-head-tag { color: var(--mv-brand); }
     .mv-head-title {
-        margin: 0;
-        font-size: 1.2rem;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        color: var(--mv-text);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        margin: 0; font-size: 1.2rem; font-weight: 800;
+        letter-spacing: -0.02em; color: var(--mv-text);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .mv-head-loc {
-        display: inline-flex;
-        align-items: center;
-        gap: .3rem;
-        font-size: .82rem;
-        color: var(--mv-muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        flex-shrink: 1;
+        display: inline-flex; align-items: center; gap: .3rem;
+        font-size: .82rem; color: var(--mv-muted);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1;
     }
 
     @@media (max-width: 767.98px) {
@@ -463,7 +341,6 @@
     }
     @@media (max-width: 575.98px) {
         .mv-grid { grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-        .mv-tile-order { opacity: 1; }
         .mv-actionbar .mv-ab-btns { width: 100%; }
         .mv-actionbar .mv-ab-btns .btn { flex: 1; }
         .mv-actionbar .mv-ab-note { display: none; }
@@ -472,298 +349,79 @@
     @@media (prefers-reduced-motion: reduce) {
         .project-card, .project-card-img img, .mv-drop-zone, .mv-tile > img { transition: none; }
     }
-    /* ---------- Inactive Project Card (Greyed Out) ---------- */
-    .project-card.is-inactive {
-        filter: grayscale(1);
-        opacity: .68;
-        background: var(--mv-surface-alt);
-        border-style: dashed;
-    }
-    .project-card.is-inactive:hover {
-        filter: grayscale(.65);
-        opacity: .88;
-        transform: translateY(-2px);
-    }
-    .pc-inactive-tag {
-        display: inline-flex;
-        align-items: center;
-        gap: .25rem;
-        padding: .16rem .5rem;
-        border-radius: 999px;
-        font-size: .68rem;
-        font-weight: 700;
-        background: rgba(100, 116, 139, .16);
-        color: var(--mv-muted);
-        border: 1px solid var(--mv-line);
-        vertical-align: middle;
-        margin-left: .35rem;
-    }
-    /* Inactive Project Card */
-.project-card.is-inactive {
-    opacity: 0.65;
-    filter: grayscale(0.7);
-}
-
-.pc-inactive-tag {
-    display: inline-flex;
-    align-items: center;
-    font-size: 11px;
-    font-weight: 600;
-    color: #64748b;
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    padding: 3px 8px;
-    border-radius: 5px;
-    margin-top: 6px;
-}
 </style>
+
+<div class="crm-toast-stack" id="crmToastStack" aria-live="polite"></div>
+<script>
+    window.crmToast = window.crmToast || function (msg, type = 'success', ms = 4000) {
+        let stack = document.getElementById('crmToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'crmToastStack';
+            stack.className = 'crm-toast-stack';
+            stack.setAttribute('aria-live', 'polite');
+            document.body.appendChild(stack);
+        }
+        const isErr = type === 'error';
+        const el = document.createElement('div');
+        el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+        el.setAttribute('role', isErr ? 'alert' : 'status');
+        el.style.setProperty('--t-ms', ms + 'ms');
+        el.innerHTML =
+            '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+            (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+            '<div class="crm-toast__body"></div>' +
+            '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+            '<span class="crm-toast__bar"></span>';
+        el.querySelector('.crm-toast__body').textContent = msg;
+
+        const close = () => {
+            if (el.classList.contains('is-leaving')) return;
+            el.classList.add('is-leaving');
+            el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+        };
+        el.querySelector('.crm-toast__close').addEventListener('click', close);
+        el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+        stack.appendChild(el);
+    };
+
+    @if (TempData["Success"] is string okMsg)
+    {
+        <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+    }
+    @if (TempData["Error"] is string errMsg)
+    {
+        <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+    }
+</script>
 
 <script>
 (function () {
     'use strict';
 
-    /* ---------- helpers ---------- */
-    var MB = 1048576;
-    function fmtSize(b) { return b < MB ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / MB).toFixed(1) + ' MB'; }
-    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-    function icon(cls) { return el('i', 'bi ' + cls); }
-    function srcId(f) { return f.name + '|' + f.size + '|' + f.lastModified; }
-
-    function toJpeg(canvas, q) { return new Promise(function (res) { canvas.toBlob(res, 'image/jpeg', q); }); }
-    async function optimize(file, maxBytes) {
-        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || typeof createImageBitmap !== 'function') return file;
-        try {
-            var bmp = await createImageBitmap(file);
-            var scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
-            var needs = file.size > maxBytes || (scale < 1 && file.size > 2 * MB);
-            if (!needs) { if (bmp.close) bmp.close(); return file; }
-            var c = document.createElement('canvas');
-            c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-            var ctx = c.getContext('2d');
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-            ctx.drawImage(bmp, 0, 0, c.width, c.height);
-            if (bmp.close) bmp.close();
-            var qs = [0.86, 0.72, 0.58];
-            for (var i = 0; i < qs.length; i++) {
-                var blob = await toJpeg(c, qs[i]);
-                if (blob && blob.size <= maxBytes && blob.size < file.size) {
-                    return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg', lastModified: file.lastModified });
-                }
-            }
-        } catch (e) { /* fall through */ }
-        return file;
+    function ready(fn) {
+        if (document.readyState !== 'loading') fn();
+        else document.addEventListener('DOMContentLoaded', fn);
     }
 
-    var DOC_ICONS = {
-        pdf: ['bi-file-earmark-pdf', '#DC2626'],
-        doc: ['bi-file-earmark-word', '#2563EB'],
-        docx: ['bi-file-earmark-word', '#2563EB'],
-        xls: ['bi-file-earmark-excel', '#16A34A'],
-        xlsx: ['bi-file-earmark-excel', '#16A34A']
-    };
-
-    /* ---------- uploader ---------- */
-    function initUploader(root) {
-        var kind = root.dataset.kind || 'image';
-        var maxMb = parseFloat(root.dataset.maxMb) || 5;
-        var maxBytes = maxMb * MB;
-        var maxFiles = parseInt(root.dataset.maxFiles, 10) || 40;
-        var exts = (root.dataset.exts || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
-        var input = root.querySelector('.mv-input');
-        var camera = root.querySelector('.mv-camera-input');
-        var zone = root.querySelector('.mv-drop-zone');
-        var list = root.querySelector('.mv-list');
-        var sum = root.querySelector('.mv-sum');
-        var sumText = root.querySelector('.mv-sum-text');
-        var errBox = root.querySelector('.mv-errors');
-        var progBox = root.querySelector('.mv-progress');
-        var progText = root.querySelector('.mv-progress-text');
-        var files = [], urls = new Map(), dragIdx = null, busy = false;
-
-        function sync() {
-            var dt = new DataTransfer();
-            files.forEach(function (f) { dt.items.add(f); });
-            input.files = dt.files;
-        }
-        function showErrors(errs) {
-            errBox.textContent = '';
-            if (!errs.length) { errBox.hidden = true; return; }
-            var ul = el('ul');
-            errs.slice(0, 8).forEach(function (m) { ul.appendChild(el('li', null, m)); });
-            if (errs.length > 8) ul.appendChild(el('li', null, '…and ' + (errs.length - 8) + ' more'));
-            errBox.appendChild(ul);
-            errBox.hidden = false;
-        }
-        function removeAt(i) {
-            var f = files.splice(i, 1)[0];
-            if (urls.has(f)) { URL.revokeObjectURL(urls.get(f)); urls.delete(f); }
-            sync(); render();
-        }
-        function move(from, to) {
-            if (from === to || to < 0 || to >= files.length) return;
-            var f = files.splice(from, 1)[0];
-            files.splice(to, 0, f);
-            sync(); render();
-        }
-        function render() {
-            list.textContent = '';
-            files.forEach(function (f, i) {
-                if (kind === 'image') {
-                    if (!urls.has(f)) urls.set(f, URL.createObjectURL(f));
-                    var t = el('div', 'mv-tile');
-                    t.draggable = true;
-                    var img = el('img'); img.src = urls.get(f); img.alt = f.name; t.appendChild(img);
-
-                    var x = el('button', 'mv-tile-x'); x.type = 'button'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove ' + f.name);
-                    x.appendChild(icon('bi-x-lg')); x.addEventListener('click', function () { removeAt(i); });
-                    t.appendChild(x);
-
-                    if (files.length > 1) {
-                        var ord = el('div', 'mv-tile-order');
-                        if (i > 0) {
-                            var prevBtn = el('button', 'mv-ord-btn'); prevBtn.type = 'button'; prevBtn.title = 'Move earlier';
-                            prevBtn.appendChild(icon('bi-chevron-left'));
-                            prevBtn.addEventListener('click', function () { move(i, i - 1); });
-                            ord.appendChild(prevBtn);
-                        }
-                        if (i < files.length - 1) {
-                            var nextBtn = el('button', 'mv-ord-btn'); nextBtn.type = 'button'; nextBtn.title = 'Move later';
-                            nextBtn.appendChild(icon('bi-chevron-right'));
-                            nextBtn.addEventListener('click', function () { move(i, i + 1); });
-                            ord.appendChild(nextBtn);
-                        }
-                        t.appendChild(ord);
-                    }
-
-                    var cap = f.__orig && f.__orig > f.size ? fmtSize(f.size) + ' · optimized' : fmtSize(f.size);
-                    t.appendChild(el('div', 'mv-tile-cap', cap));
-
-                    t.addEventListener('dragstart', function (e) { dragIdx = i; t.classList.add('is-dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', 'mv'); });
-                    t.addEventListener('dragend', function () { dragIdx = null; t.classList.remove('is-dragging'); });
-                    t.addEventListener('dragover', function (e) { if (dragIdx !== null) e.preventDefault(); });
-                    t.addEventListener('drop', function (e) { if (dragIdx === null) return; e.preventDefault(); e.stopPropagation(); var from = dragIdx; dragIdx = null; move(from, i); });
-                    list.appendChild(t);
-                } else {
-                    var ext = f.name.split('.').pop().toLowerCase();
-                    var di = DOC_ICONS[ext] || ['bi-file-earmark', '#64748B'];
-                    var row = el('div', 'mv-doc');
-                    var icWrap = el('div', 'mv-doc-ico-wrap');
-                    icWrap.style.background = di[1] + '18';
-                    var ic = icon(di[0] + ' mv-doc-ico'); ic.style.color = di[1];
-                    icWrap.appendChild(ic);
-                    row.appendChild(icWrap);
-
-                    var wrap = el('div', 'min-w-0');
-                    wrap.appendChild(el('div', 'mv-doc-name', f.name));
-                    wrap.appendChild(el('div', 'mv-doc-size', ext.toUpperCase() + ' · ' + fmtSize(f.size)));
-                    row.appendChild(wrap);
-
-                    var rx = el('button', 'mv-doc-x'); rx.type = 'button'; rx.title = 'Remove'; rx.setAttribute('aria-label', 'Remove ' + f.name);
-                    rx.appendChild(icon('bi-x-lg'));
-                    rx.addEventListener('click', function () { removeAt(i); });
-                    row.appendChild(rx);
-                    list.appendChild(row);
-                }
-            });
-
-            var total = files.reduce(function (s, f) { return s + f.size; }, 0);
-            sum.hidden = files.length === 0;
-            sumText.textContent = '';
-            var strong = el('strong', null, files.length + ' / ' + maxFiles + (kind === 'image' ? (files.length === 1 ? ' photo' : ' photos') : (files.length === 1 ? ' file' : ' files')));
-            sumText.appendChild(strong);
-            sumText.appendChild(document.createTextNode(' · ' + fmtSize(total) +
-                (kind === 'image' && files.length > 1 ? ' · drag or use arrows to reorder' : '')));
-        }
-        async function add(fileList) {
-            if (!fileList || !fileList.length) return;
-            var errs = [];
-            busy = true;
-            root.classList.add('is-busy');
-            root.dataset.busy = '1';
-            if (progBox) {
-                progBox.hidden = false;
-                if (progText) progText.textContent = 'Preparing ' + fileList.length + (fileList.length === 1 ? ' file…' : ' files…');
-            }
-            try {
-                var arr = Array.prototype.slice.call(fileList);
-                for (var n = 0; n < arr.length; n++) {
-                    var f0 = arr[n];
-                    if (progText && arr.length > 1) {
-                        progText.textContent = 'Processing ' + (n + 1) + ' of ' + arr.length + ' (' + f0.name + ')…';
-                    }
-                    if (files.length >= maxFiles) { errs.push('Limit reached: maximum ' + maxFiles + ' files allowed.'); break; }
-                    if (kind === 'image' && f0.type.indexOf('image/') !== 0) { errs.push(f0.name + ': not a supported image'); continue; }
-                    if (kind === 'doc') {
-                        var ext = f0.name.split('.').pop().toLowerCase();
-                        if (exts.indexOf(ext) < 0) { errs.push(f0.name + ': .' + ext + ' format is not supported'); continue; }
-                    }
-                    if (f0.size === 0) { errs.push(f0.name + ': file is empty'); continue; }
-                    var id = srcId(f0);
-                    if (files.some(function (x) { return x.__src === id; })) { errs.push(f0.name + ': already added'); continue; }
-                    var f = kind === 'image' ? await optimize(f0, maxBytes) : f0;
-                    if (f.size > maxBytes) { errs.push(f0.name + ' is ' + fmtSize(f.size) + ' — maximum allowed is ' + maxMb + ' MB'); continue; }
-                    f.__src = id; f.__orig = f0.size; files.push(f);
-                }
-            } finally {
-                busy = false;
-                root.classList.remove('is-busy');
-                delete root.dataset.busy;
-                if (progBox) progBox.hidden = true;
-                sync(); render(); showErrors(errs);
-            }
-        }
-
-        zone.addEventListener('click', function () { input.click(); });
-        zone.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
-        input.addEventListener('change', function () {
-            var picked = Array.prototype.slice.call(input.files);
-            input.value = '';
-            add(picked);
-        });
-        var addMoreBtn = root.querySelector('.mv-add-more');
-        if (addMoreBtn) addMoreBtn.addEventListener('click', function () { input.click(); });
-
-        if (camera) {
-            var camBtn = root.querySelector('.mv-camera');
-            if (camBtn) camBtn.addEventListener('click', function (e) { e.stopPropagation(); camera.click(); });
-            camera.addEventListener('change', function () { var p = Array.prototype.slice.call(camera.files); camera.value = ''; add(p); });
-        }
-        root.querySelector('.mv-clear').addEventListener('click', function () {
-            urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls.clear(); files = []; sync(); render(); showErrors([]);
-        });
-
-        function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
-        var depth = 0;
-        root.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; root.classList.add('is-over'); });
-        root.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
-        root.addEventListener('dragleave', function (e) { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) root.classList.remove('is-over'); });
-        root.addEventListener('drop', function (e) {
-            if (!hasFiles(e)) return;
-            e.preventDefault(); depth = 0; root.classList.remove('is-over'); add(e.dataTransfer.files);
-        });
-        root.__mvBusy = function () { return busy; };
-        root.__mvCount = function () { return files.length; };
-    }
-
-    /* ---------- init on DOM ready ---------- */
-    function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
     ready(function () {
-        document.querySelectorAll('.mv-uploader').forEach(initUploader);
-
-        ['dragover', 'drop'].forEach(function (ev) {
-            window.addEventListener(ev, function (e) {
-                if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0 && !e.target.closest('.mv-uploader')) e.preventDefault();
-            });
-        });
-
-        // Forms: block double submit + non-blocking busy check
+        // ─── FORCE-SYNC ALL UPLOADERS BEFORE FORM SUBMIT ───
         document.querySelectorAll('form[data-mv-form]').forEach(function (form) {
             var btn = form.querySelector('[data-mv-submit]');
             var note = form.querySelector('.mv-ab-note');
             var original = btn ? btn.innerHTML : '';
             var origNote = note ? note.textContent : '';
+
             form.addEventListener('submit', function (e) {
+                // 1. Force every uploader to sync files into its <input>
                 var ups = Array.prototype.slice.call(form.querySelectorAll('.mv-uploader'));
+                ups.forEach(function (u) {
+                    if (typeof u.__mvSync === 'function') {
+                        u.__mvSync();
+                    }
+                });
+
+                // 2. Block if still busy
                 if (ups.some(function (u) { return u.__mvBusy && u.__mvBusy(); })) {
                     e.preventDefault();
                     if (note) {
@@ -773,13 +431,18 @@
                     }
                     return;
                 }
+
+                // 3. Disable button + loading state
                 if (btn) {
                     var n = ups.reduce(function (s, u) { return s + (u.__mvCount ? u.__mvCount() : 0); }, 0);
                     btn.disabled = true;
                     btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>' + (n ? 'Uploading ' + n + (n === 1 ? ' file…' : ' files…') : 'Saving…');
                 }
             });
-            window.addEventListener('pageshow', function () { if (btn) { btn.disabled = false; btn.innerHTML = original; } });
+
+            window.addEventListener('pageshow', function () {
+                if (btn) { btn.disabled = false; btn.innerHTML = original; }
+            });
         });
 
         // Price hint in Lakh / Crore
@@ -796,7 +459,7 @@
             i.addEventListener('input', upd); upd();
         });
 
-        // Amenity quick-pick chips + Select all / Clear buttons
+        // Amenity chips
         document.querySelectorAll('.mv-chips[data-target]').forEach(function (box) {
             var ta = document.querySelector(box.dataset.target);
             if (!ta) return;
@@ -828,14 +491,14 @@
             ta.addEventListener('input', paint); paint();
         });
 
-        // Possession date >= launch date
+        // Launch/possession date
         var launch = document.querySelector('[data-launch]'), poss = document.querySelector('[data-possession]');
         if (launch && poss) {
             var lim = function () { poss.min = launch.value || ''; };
             launch.addEventListener('change', lim); lim();
         }
 
-        // Edit: "N images will be removed"
+        // Keep summary
         var keepSum = document.querySelector('[data-keep-summary]');
         if (keepSum) {
             var keeps = document.querySelectorAll('.mv-keep');
@@ -847,7 +510,7 @@
             keeps.forEach(function (k) { k.addEventListener('change', upd); }); upd();
         }
 
-        // Create page: sync single-line header title & location as user types
+        // Create page header sync
         var headTitle = document.getElementById('createHeadTitle');
         var nameInput = document.getElementById('Project_Name');
         var locInput = document.getElementById('Project_Location');

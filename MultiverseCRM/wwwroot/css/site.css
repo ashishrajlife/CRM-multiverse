@@ -2349,7 +2349,6 @@ html, body {
     padding: 0.38rem 0.5rem 0.38rem 0.9rem;
     font-size: 0.82rem;
     border: 1px solid var(--glass-border);
-    border-radius: 999px;
     background: var(--glass);
     color: var(--ink-soft);
     box-shadow: var(--shadow-sm);
@@ -2361,9 +2360,9 @@ html, body {
     transform: translateY(-1px);
 }
 .leads-page .premium-tabs .nav-link.active {
-    background: var(--aqua) !important;
-    border-color: var(--aqua);
-    color: #fff !important;
+    background: #076ef8 !important;
+    border-color: black;
+    color: white !important;
     box-shadow: 0 8px 18px -10px var(--aqua);
 }
 .leads-page .premium-tabs .badge {

@@ -68,3 +68,210 @@
 
     <div class="mv-list @(isImage ? "mv-grid" : "mv-docs")"></div>
 </div>
+
+<script>
+(function () {
+    'use strict';
+
+    function initFileDrop(root) {
+        if (!root || root.__mvInit) return;
+        root.__mvInit = true;
+
+        var kind = root.dataset.kind || 'image';
+        var maxMb = parseFloat(root.dataset.maxMb) || 5;
+        var maxBytes = maxMb * 1048576;
+        var maxFiles = parseInt(root.dataset.maxFiles, 10) || 40;
+        var exts = (root.dataset.exts || '').split(',').map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+
+        var input = root.querySelector('.mv-input');
+        var camera = root.querySelector('.mv-camera-input');
+        var zone = root.querySelector('.mv-drop-zone');
+        var list = root.querySelector('.mv-list');
+        var sum = root.querySelector('.mv-sum');
+        var sumText = root.querySelector('.mv-sum-text');
+        var errBox = root.querySelector('.mv-errors');
+        var progBox = root.querySelector('.mv-progress');
+        var progText = root.querySelector('.mv-progress-text');
+        var files = [];
+        var urls = new Map();
+        var busy = false;
+
+        function fmtSize(b) {
+            return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+        }
+        function el(tag, cls, text) {
+            var e = document.createElement(tag);
+            if (cls) e.className = cls;
+            if (text != null) e.textContent = text;
+            return e;
+        }
+        function icon(cls) { return el('i', 'bi ' + cls); }
+
+        // ─── THE FIX: robust sync using DataTransfer with fallback ───
+        function sync() {
+            try {
+                var dt = new DataTransfer();
+                files.forEach(function (f) { dt.items.add(f); });
+                input.files = dt.files;
+            } catch (err) {
+                console.error('[FileDrop] DataTransfer sync failed:', err);
+            }
+        }
+
+        // Expose sync so parent forms can force-sync before submit
+        root.__mvSync = sync;
+        root.__mvBusy = function () { return busy; };
+        root.__mvCount = function () { return files.length; };
+
+        function showErrors(errs) {
+            errBox.textContent = '';
+            if (!errs.length) { errBox.hidden = true; return; }
+            var ul = el('ul');
+            errs.slice(0, 8).forEach(function (m) { ul.appendChild(el('li', null, m)); });
+            if (errs.length > 8) ul.appendChild(el('li', null, '…and ' + (errs.length - 8) + ' more'));
+            errBox.appendChild(ul);
+            errBox.hidden = false;
+        }
+
+        function removeAt(i) {
+            var f = files.splice(i, 1)[0];
+            if (urls.has(f)) { URL.revokeObjectURL(urls.get(f)); urls.delete(f); }
+            sync(); render();
+        }
+
+        function render() {
+            list.textContent = '';
+            files.forEach(function (f, i) {
+                if (kind === 'image') {
+                    if (!urls.has(f)) urls.set(f, URL.createObjectURL(f));
+                    var t = el('div', 'mv-tile');
+                    var img = el('img'); img.src = urls.get(f); img.alt = f.name; t.appendChild(img);
+
+                    var x = el('button', 'mv-tile-x'); x.type = 'button'; x.title = 'Remove';
+                    x.appendChild(icon('bi-x-lg'));
+                    x.addEventListener('click', function () { removeAt(i); });
+                    t.appendChild(x);
+
+                    t.appendChild(el('div', 'mv-tile-cap', fmtSize(f.size)));
+                    list.appendChild(t);
+                } else {
+                    var ext = f.name.split('.').pop().toLowerCase();
+                    var row = el('div', 'mv-doc');
+                    var wrap = el('div', 'min-w-0');
+                    wrap.appendChild(el('div', 'mv-doc-name', f.name));
+                    wrap.appendChild(el('div', 'mv-doc-size', ext.toUpperCase() + ' · ' + fmtSize(f.size)));
+                    row.appendChild(wrap);
+
+                    var rx = el('button', 'mv-doc-x'); rx.type = 'button'; rx.title = 'Remove';
+                    rx.appendChild(icon('bi-x-lg'));
+                    rx.addEventListener('click', function () { removeAt(i); });
+                    row.appendChild(rx);
+                    list.appendChild(row);
+                }
+            });
+
+            var total = files.reduce(function (s, f) { return s + f.size; }, 0);
+            sum.hidden = files.length === 0;
+            sumText.textContent = '';
+            var strong = el('strong', null, files.length + ' / ' + maxFiles + (kind === 'image' ? (files.length === 1 ? ' photo' : ' photos') : (files.length === 1 ? ' file' : ' files')));
+            sumText.appendChild(strong);
+            sumText.appendChild(document.createTextNode(' · ' + fmtSize(total)));
+        }
+
+        async function add(fileList) {
+            if (!fileList || !fileList.length) return;
+            var errs = [];
+            busy = true;
+            root.classList.add('is-busy');
+            if (progBox) { progBox.hidden = false; if (progText) progText.textContent = 'Preparing…'; }
+            try {
+                var arr = Array.prototype.slice.call(fileList);
+                for (var n = 0; n < arr.length; n++) {
+                    var f = arr[n];
+                    if (files.length >= maxFiles) { errs.push('Limit: max ' + maxFiles + ' files.'); break; }
+                    if (kind === 'image' && f.type.indexOf('image/') !== 0) { errs.push(f.name + ': not an image'); continue; }
+                    if (kind === 'doc') {
+                        var ext = f.name.split('.').pop().toLowerCase();
+                        if (exts.indexOf(ext) < 0) { errs.push(f.name + ': unsupported format'); continue; }
+                    }
+                    if (f.size === 0) { errs.push(f.name + ': empty file'); continue; }
+                    if (f.size > maxBytes) { errs.push(f.name + ': exceeds ' + maxMb + ' MB'); continue; }
+                    files.push(f);
+                }
+            } finally {
+                busy = false;
+                root.classList.remove('is-busy');
+                if (progBox) progBox.hidden = true;
+                sync();
+                render();
+                showErrors(errs);
+            }
+        }
+
+        zone.addEventListener('click', function () { input.click(); });
+        zone.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+        });
+        input.addEventListener('change', function () {
+            var picked = Array.prototype.slice.call(input.files);
+            input.value = '';
+            add(picked);
+        });
+
+        var addMoreBtn = root.querySelector('.mv-add-more');
+        if (addMoreBtn) addMoreBtn.addEventListener('click', function () { input.click(); });
+
+        if (camera) {
+            var camBtn = root.querySelector('.mv-camera');
+            if (camBtn) camBtn.addEventListener('click', function (e) { e.stopPropagation(); camera.click(); });
+            camera.addEventListener('change', function () {
+                var p = Array.prototype.slice.call(camera.files);
+                camera.value = '';
+                add(p);
+            });
+        }
+
+        var clearBtn = root.querySelector('.mv-clear');
+        if (clearBtn) clearBtn.addEventListener('click', function () {
+            urls.forEach(function (u) { URL.revokeObjectURL(u); });
+            urls.clear();
+            files = [];
+            sync();
+            render();
+            showErrors([]);
+        });
+
+        function hasFiles(e) {
+            return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0;
+        }
+        var depth = 0;
+        root.addEventListener('dragenter', function (e) {
+            if (!hasFiles(e)) return;
+            e.preventDefault(); depth++; root.classList.add('is-over');
+        });
+        root.addEventListener('dragover', function (e) {
+            if (hasFiles(e)) e.preventDefault();
+        });
+        root.addEventListener('dragleave', function (e) {
+            if (!hasFiles(e)) return;
+            depth = Math.max(0, depth - 1);
+            if (!depth) root.classList.remove('is-over');
+        });
+        root.addEventListener('drop', function (e) {
+            if (!hasFiles(e)) return;
+            e.preventDefault(); depth = 0; root.classList.remove('is-over');
+            add(e.dataTransfer.files);
+        });
+    }
+
+    function initAll() {
+        document.querySelectorAll('.mv-uploader').forEach(initFileDrop);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAll);
+    } else {
+        initAll();
+    }
+})();
+</script>

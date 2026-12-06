@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -14,8 +15,8 @@ public class FileStorageService : IFileStorageService
     private static readonly string[] AllowedDocTypes =
         { ".pdf", ".docx", ".doc", ".xlsx", ".xls" };
 
-    private const long MaxImageSize = 5 * 1024 * 1024;      // 5 MB
-    private const long MaxDocSize   = 20 * 1024 * 1024;     // 20 MB
+    private const long MaxImageSize = 25 * 1024 * 1024;      // 25 MB
+    private const long MaxDocSize   = 25 * 1024 * 1024;     // 25 MB
 
     public FileStorageService(IWebHostEnvironment env, ILogger<FileStorageService> log)
     {
@@ -23,14 +24,38 @@ public class FileStorageService : IFileStorageService
         _log = log;
     }
 
-    public async Task<string> SaveProjectImageAsync(int projectId, IFormFile file, CancellationToken ct = default)
+    // uploads/{tenant}/{project}/{yyyyMMdd_HHmmss_fff}.{ext}
+    public Task<string> SaveProjectImageAsync(string tenantName, string projectName, IFormFile file, CancellationToken ct = default)
+        => SaveStampedAsync(tenantName, projectName, file, ct);
+
+    // same folder as images: uploads/{tenant}/{project}/{yyyyMMdd_HHmmss_fff}.{ext}
+    public Task<string> SaveProjectDocumentAsync(string tenantName, string projectName, IFormFile file, CancellationToken ct = default)
+        => SaveStampedAsync(tenantName, projectName, file, ct);
+
+    private async Task<string> SaveStampedAsync(string tenantName, string projectName, IFormFile file, CancellationToken ct)
     {
-        return await SaveAsync($"uploads/projects/{projectId}/images", file, ct);
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        var relativeFolder = $"uploads/{Slug(tenantName)}/{Slug(projectName)}";
+        var physicalRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var physicalDir = Path.Combine(physicalRoot, relativeFolder.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(physicalDir);
+
+        var stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss_fff");
+        var fileName = stamp + ext;
+        for (var n = 1; File.Exists(Path.Combine(physicalDir, fileName)); n++)
+            fileName = $"{stamp}_{n}{ext}";
+
+        await using var stream = new FileStream(Path.Combine(physicalDir, fileName),
+            FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+        await file.CopyToAsync(stream, ct);
+
+        return $"{relativeFolder}/{fileName}";
     }
 
-    public async Task<string> SaveProjectDocumentAsync(int projectId, IFormFile file, CancellationToken ct = default)
+    private static string Slug(string? s)
     {
-        return await SaveAsync($"uploads/projects/{projectId}/documents", file, ct);
+        var c = Regex.Replace((s ?? "").Trim().ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');
+        return c.Length == 0 ? "unknown" : c;
     }
 
     private async Task<string> SaveAsync(string relativeFolder, IFormFile file, CancellationToken ct)
@@ -116,6 +141,7 @@ public class FileStorageService : IFileStorageService
         }
         return true;
     }
+
     public async Task<string> SavePropertyImageAsync(int propertyId, IFormFile file, CancellationToken ct = default)
     {
         return await SaveAsync($"uploads/properties/{propertyId}/images", file, ct);
