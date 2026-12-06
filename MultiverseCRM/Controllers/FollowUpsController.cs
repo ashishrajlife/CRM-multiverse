@@ -314,7 +314,12 @@ public class FollowUpsController : Controller
             var target = (newDate ?? today).Date;
             if (target < today) target = today;
 
-            var remark = $"Follow-up rescheduled to {target:dd MMM yyyy}";
+           var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy}";
+           var oldRemark = fu.Lead?.LatestRemark?.Trim() ?? "";
+
+           var newRemark = string.IsNullOrWhiteSpace(oldRemark)
+                ? rescheduleTag
+                : $"{oldRemark}, {rescheduleTag}";
 
             fu.DueDate = target;
             fu.Status = FollowUpStatus.Pending;
@@ -323,8 +328,7 @@ public class FollowUpsController : Controller
 
             var lead = fu.Lead;
             lead.RemarkDate = target;
-            lead.Status = "Follow-up";
-            lead.LatestRemark = remark;
+            lead.LatestRemark = newRemark;
             lead.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync(ct);
@@ -399,9 +403,16 @@ public class FollowUpsController : Controller
                 if (target < today) target = today;
 
                 affectedCount = followUps.Count;
+                var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy}";
 
                 foreach (var f in followUps)
                 {
+                    // Purana remark preserve karo, naya append karo
+                    var oldRemark = f.Lead?.LatestRemark?.Trim() ?? "";
+                    var newRemark = string.IsNullOrWhiteSpace(oldRemark)
+                        ? rescheduleTag
+                        : $"{oldRemark}, {rescheduleTag}";
+
                     f.DueDate = target;
                     f.Status = FollowUpStatus.Pending;
                     f.CompletedAt = null;
@@ -409,8 +420,7 @@ public class FollowUpsController : Controller
 
                     var l = f.Lead;
                     l.RemarkDate = target;
-                    l.Status = "Follow-up";
-                    l.LatestRemark = $"Follow-up rescheduled to {target:dd MMM yyyy}";
+                    l.LatestRemark = newRemark;
                     l.UpdatedAt = DateTime.UtcNow;
                 }
             }
