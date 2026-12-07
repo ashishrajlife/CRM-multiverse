@@ -1,0 +1,461 @@
+@model MultiverseCRM.ViewModels.QuotationFormModel
+@{
+    ViewData["Title"] = "Edit Quotation";
+}
+<style>
+    .qf-wrap { max-width: 1100px; margin: 0 auto; }
+    .qf-card {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+        padding: 1.25rem 1.5rem; margin-bottom: 1rem;
+    }
+    .qf-section-title {
+        font-size: .72rem; text-transform: uppercase; letter-spacing: .08em;
+        font-weight: 700; color: #1e40af; margin-bottom: .85rem;
+        padding-bottom: .35rem; border-bottom: 2px solid #e2e8f0;
+        display: flex; align-items: center; gap: .4rem;
+    }
+    .qf-label { font-size: .78rem; font-weight: 600; color: #475569; margin-bottom: .3rem; }
+    .qf-items thead th {
+        background: #f8fafc; font-size: .72rem; text-transform: uppercase;
+        letter-spacing: .04em; color: #64748b; font-weight: 600;
+        border-bottom: 1px solid #e2e8f0; padding: .55rem .5rem;
+    }
+    .qf-items tbody td { padding: .4rem .35rem; vertical-align: middle; }
+    .qf-items .amt { font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; }
+    .qf-totals { background: #f8fafc; border-radius: 10px; padding: 1rem 1.25rem; }
+    .qf-totals-row { display: flex; justify-content: space-between; padding: .3rem 0; font-size: .88rem; color: #475569; }
+    .qf-totals-row.grand { border-top: 2px solid #cbd5e1; margin-top: .4rem; padding-top: .55rem; font-size: 1.05rem; font-weight: 700; color: #1e40af; }
+    .qf-lead-card {
+        background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px;
+        padding: .75rem 1rem; display: flex; align-items: center; gap: .9rem;
+    }
+    .qf-lead-avatar {
+        width: 42px; height: 42px; border-radius: 50%; background: #1e40af; color: #fff;
+        display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem;
+    }
+
+    /* save bar (bottom of page, not sticky-overlay) */
+    .qf-savebar {
+        display: flex; justify-content: flex-end; gap: .5rem; padding: .85rem 0 1.5rem;
+    }
+
+    /* toast */
+    .q-toast-stack { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+    .q-toast {
+        min-width: 260px; max-width: 400px; color: #fff; padding: 12px 18px;
+        border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18);
+        display: flex; align-items: center; gap: 10px;
+        font-weight: 600; font-size: .9rem;
+        animation: qToastIn .25s ease;
+    }
+    .q-toast.success { background: #16a34a; }
+    .q-toast.error   { background: #dc2626; }
+    .q-toast i { font-size: 1.15rem; }
+    @@keyframes qToastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* lead search dropdown */
+    .lead-suggest-list {
+        position: absolute; z-index: 40; background: #fff; border: 1px solid #e2e8f0;
+        border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.08);
+        list-style: none; padding: .25rem; margin: 4px 0 0; max-height: 260px; overflow-y: auto;
+        width: 100%; max-width: 560px;
+    }
+    .lead-suggest-list li {
+        padding: .55rem .75rem; border-radius: 8px; cursor: pointer; font-size: .85rem;
+    }
+    .lead-suggest-list li:hover { background: #eff6ff; }
+    .lead-suggest-list .sug-name { font-weight: 600; color: #0f172a; }
+    .lead-suggest-list .sug-meta { font-size: .72rem; color: #94a3b8; }
+    .lead-suggest-empty { padding: .55rem .75rem; color: #94a3b8; font-size: .85rem; }
+</style>
+
+<div class="qf-wrap">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold mb-0"><i class="bi bi-pencil-square me-2 text-primary"></i>Edit Quotation</h4>
+            <small class="text-muted">@ViewBag.Number</small>
+        </div>
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back</a>
+    </div>
+
+    <form id="quotationForm" asp-action="Edit" method="post" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <div id="validationSummary" class="alert alert-danger d-none" role="alert">
+            <strong><i class="bi bi-exclamation-triangle me-1"></i>Please fix these errors:</strong>
+            <ul class="mb-0 mt-2" id="validationErrors"></ul>
+        </div>
+
+        <!-- LEAD -->
+        <div class="qf-card">
+            <div class="qf-section-title"><i class="bi bi-person-badge"></i> Lead / Client</div>
+            <input type="hidden" name="LeadId" id="leadId" value="@Model.LeadId" />
+            <div class="row g-2 align-items-end">
+                <div class="col-md-6 position-relative">
+                    <div class="qf-label">Search Lead <span class="text-danger">*</span></div>
+                    <input type="text" id="leadSearch" class="form-control" placeholder="Type name, phone or email…" autocomplete="off" />
+                    <ul id="leadSuggestions" class="lead-suggest-list d-none"></ul>
+                </div>
+                <div class="col-md-6">
+                    <div id="leadCard" class="qf-lead-card d-none">
+                        <div class="qf-lead-avatar" id="leadAvatar">?</div>
+                        <div>
+                            <div class="fw-semibold" id="leadName"></div>
+                            <div class="small text-muted" id="leadMeta"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DATES -->
+        <div class="qf-card">
+            <div class="qf-section-title"><i class="bi bi-calendar-event"></i> Dates</div>
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <div class="qf-label">Quotation Date</div>
+                    <input asp-for="QuotationDate" type="date" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <div class="qf-label">Valid Until</div>
+                    <input asp-for="ValidUntil" type="date" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <div class="qf-label">Deal (optional)</div>
+                    <input asp-for="DealId" type="number" class="form-control" placeholder="Deal ID if linked" />
+                </div>
+            </div>
+        </div>
+
+        <!-- PROPERTY -->
+        <div class="qf-card">
+            <div class="qf-section-title"><i class="bi bi-house-door"></i> Property Details</div>
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <div class="qf-label">Project Name</div>
+                    <input asp-for="ProjectName" class="form-control" placeholder="e.g. Green Valley Towers" />
+                </div>
+                <div class="col-md-3">
+                    <div class="qf-label">Unit Number</div>
+                    <input asp-for="UnitNumber" class="form-control" placeholder="e.g. A-1204" />
+                </div>
+                <div class="col-md-3">
+                    <div class="qf-label">Property Type</div>
+                    <select asp-for="PropertyType" class="form-select">
+                        <option value="">— Select —</option>
+                        <option>Apartment</option>
+                        <option>Villa</option>
+                        <option>Plot</option>
+                        <option>Commercial</option>
+                        <option>Penthouse</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <div class="qf-label">BHK</div>
+                    <select asp-for="BHK" class="form-select">
+                        <option value="">—</option>
+                        <option>1 BHK</option>
+                        <option>2 BHK</option>
+                        <option>3 BHK</option>
+                        <option>4 BHK</option>
+                        <option>5+ BHK</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <div class="qf-label">Area (sq.ft.)</div>
+                    <input asp-for="AreaSqft" type="number" step="0.01" class="form-control" />
+                </div>
+                <div class="col-md-6">
+                    <div class="qf-label">Location</div>
+                    <input asp-for="Location" class="form-control" placeholder="Area, City" />
+                </div>
+            </div>
+        </div>
+
+        <!-- ITEMS -->
+        <div class="qf-card">
+            <div class="qf-section-title"><i class="bi bi-list-check"></i> Line Items</div>
+            <div class="table-responsive">
+                <table class="table qf-items mb-0" id="itemsTable">
+                    <thead>
+                        <tr>
+                            <th style="width:45%">Description</th>
+                            <th style="width:10%">Qty</th>
+                            <th style="width:12%">Unit</th>
+                            <th style="width:15%">Rate (₹)</th>
+                            <th style="width:15%" class="text-end">Amount</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @for (int i = 0; i < Model.Items.Count; i++)
+                    {
+                        <tr>
+                            <td><input name="Items[@i].Description" value="@Model.Items[i].Description" class="form-control form-control-sm" required /></td>
+                            <td><input name="Items[@i].Quantity" value="@Model.Items[i].Quantity" type="number" step="0.01" class="form-control form-control-sm qty" /></td>
+                            <td><input name="Items[@i].Unit" value="@Model.Items[i].Unit" class="form-control form-control-sm" /></td>
+                            <td><input name="Items[@i].Rate" value="@Model.Items[i].Rate" type="number" step="0.01" class="form-control form-control-sm rate" /></td>
+                            <td class="amt text-end">₹0.00</td>
+                            <td><button type="button" class="btn btn-sm btn-link text-danger remove-row"><i class="bi bi-x-lg"></i></button></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" id="addRow" class="btn btn-sm btn-outline-primary mt-2">
+                <i class="bi bi-plus-lg me-1"></i>Add Item
+            </button>
+        </div>
+
+        <!-- TOTALS -->
+        <div class="qf-card">
+            <div class="qf-section-title"><i class="bi bi-calculator"></i> Totals & Tax</div>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="qf-label">Discount (₹)</div>
+                    <input asp-for="Discount" type="number" step="0.01" class="form-control" id="discount" />
+                    <div class="qf-label mt-2">GST %</div>
+                    <input asp-for="TaxPercent" type="number" step="0.01" class="form-control" id="taxPct" />
+                </div>
+                <div class="col-md-6">
+                    <div class="qf-totals">
+                        <div class="qf-totals-row"><span>Subtotal</span><strong id="subtotal">₹0.00</strong></div>
+                        <div class="qf-totals-row"><span>Discount</span><strong id="discountShow" class="text-danger">- ₹0.00</strong></div>
+                        <div class="qf-totals-row"><span>GST</span><strong id="taxAmt">₹0.00</strong></div>
+                        <div class="qf-totals-row grand"><span>Grand Total</span><strong id="grandTotal">₹0.00</strong></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NOTES -->
+        <div class="qf-card">
+            <div class="qf-section-title"><i class="bi bi-chat-text"></i> Notes & Terms</div>
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <div class="qf-label">Notes</div>
+                    <textarea asp-for="Notes" class="form-control" rows="4"></textarea>
+                </div>
+                <div class="col-md-4">
+                    <div class="qf-label">Payment Plan</div>
+                    <textarea asp-for="PaymentPlan" class="form-control" rows="4"></textarea>
+                </div>
+                <div class="col-md-4">
+                    <div class="qf-label">Terms & Conditions</div>
+                    <textarea asp-for="TermsAndConditions" class="form-control" rows="4"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="qf-savebar">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="bi bi-check2-circle me-1"></i>Save Changes
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    // ═══ Toast (same look/feel as edit page) ═══
+    function qToast(msg, type = 'success') {
+        let stack = document.getElementById('qToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'qToastStack';
+            stack.className = 'q-toast-stack';
+            document.body.appendChild(stack);
+        }
+        const el = document.createElement('div');
+        el.className = 'q-toast ' + (type === 'error' ? 'error' : 'success');
+        el.innerHTML = `<i class="bi bi-${type === 'error' ? 'x-circle' : 'check-circle'}"></i><span>${msg}</span>`;
+        stack.appendChild(el);
+        setTimeout(() => el.remove(), 4000);
+    }
+    window.qToast = qToast;
+
+    // ═══ Lead dropdown search ═══
+    const search = document.getElementById('leadSearch');
+    const box = document.getElementById('leadSuggestions');
+    const leadIdEl = document.getElementById('leadId');
+    let timer;
+
+    function renderSuggestions(rows) {
+        box.innerHTML = '';
+        if (!rows.length) {
+            box.innerHTML = '<li class="lead-suggest-empty">No leads found</li>';
+            box.classList.remove('d-none');
+            return;
+        }
+        rows.forEach(r => {
+            const li = document.createElement('li');
+            li.innerHTML = `<div class="sug-name">${r.name}</div>
+                            <div class="sug-meta">${[r.phone, r.email].filter(Boolean).join(' · ')}</div>`;
+            li.onclick = () => {
+                leadIdEl.value = r.id;
+                document.getElementById('leadCard').classList.remove('d-none');
+                document.getElementById('leadAvatar').textContent = (r.name || '?').charAt(0).toUpperCase();
+                document.getElementById('leadName').textContent = r.name;
+                document.getElementById('leadMeta').textContent = [r.phone, r.email].filter(Boolean).join(' · ');
+                box.classList.add('d-none');
+                search.value = r.name;
+            };
+            box.appendChild(li);
+        });
+        box.classList.remove('d-none');
+    }
+
+    search?.addEventListener('input', () => {
+        clearTimeout(timer);
+        const term = search.value.trim();
+        if (term.length < 2) { box.classList.add('d-none'); return; }
+        timer = setTimeout(async () => {
+            try {
+                const res = await fetch('/Quotations/LeadSearch?term=' + encodeURIComponent(term));
+                const rows = await res.json();
+                renderSuggestions(rows);
+            } catch {
+                box.classList.add('d-none');
+            }
+        }, 250);
+    });
+
+    document.addEventListener('click', e => {
+        if (box && !box.contains(e.target) && e.target !== search) box.classList.add('d-none');
+    });
+
+    // If editing/pre-selecting lead
+    @if (Model.LeadId > 0 && !string.IsNullOrEmpty(Model.LeadName))
+    {
+        <text>
+        leadIdEl.value = '@Model.LeadId';
+        document.getElementById('leadCard').classList.remove('d-none');
+        document.getElementById('leadAvatar').textContent = '@Html.Raw((Model.LeadName ?? "?").Substring(0,1).ToUpper())';
+        document.getElementById('leadName').textContent = '@Html.Raw(Model.LeadName)';
+        document.getElementById('leadMeta').textContent = '@Html.Raw(string.Join(" · ", new[]{ Model.LeadPhone, Model.LeadEmail }.Where(x => !string.IsNullOrWhiteSpace(x))))';
+        search.value = '@Html.Raw(Model.LeadName)';
+        </text>
+    }
+
+    // ═══ Items + totals ═══
+    const tbody = document.getElementById('itemsTable').querySelector('tbody');
+    function recalc() {
+        let subtotal = 0;
+        tbody.querySelectorAll('tr').forEach(tr => {
+            const qtyEl = tr.querySelector('.qty');
+            const rateEl = tr.querySelector('.rate');
+            const amtEl = tr.querySelector('.amt');
+            if (!qtyEl || !rateEl || !amtEl) return;
+            const amt = (parseFloat(qtyEl.value) || 0) * (parseFloat(rateEl.value) || 0);
+            amtEl.textContent = '₹' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+            subtotal += amt;
+        });
+        const discount = parseFloat(document.getElementById('discount').value) || 0;
+        const taxPct = parseFloat(document.getElementById('taxPct').value) || 0;
+        const taxable = Math.max(0, subtotal - discount);
+        const tax = Math.round(taxable * taxPct) / 100;
+        document.getElementById('subtotal').textContent = '₹' + subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        document.getElementById('discountShow').textContent = '- ₹' + discount.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        document.getElementById('taxAmt').textContent = '₹' + tax.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        document.getElementById('grandTotal').textContent = '₹' + (taxable + tax).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    }
+    tbody.addEventListener('input', e => { if (e.target.matches('.qty,.rate')) recalc(); });
+    document.getElementById('discount').addEventListener('input', recalc);
+    document.getElementById('taxPct').addEventListener('input', recalc);
+    tbody.addEventListener('click', e => {
+        if (e.target.closest('.remove-row')) {
+            if (tbody.querySelectorAll('tr').length > 1) { e.target.closest('tr').remove(); recalc(); }
+        }
+    });
+    document.getElementById('addRow').addEventListener('click', () => {
+        const idx = tbody.querySelectorAll('tr').length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input name="Items[${idx}].Description" class="form-control form-control-sm" required /></td>
+            <td><input name="Items[${idx}].Quantity" value="1" type="number" step="0.01" class="form-control form-control-sm qty" /></td>
+            <td><input name="Items[${idx}].Unit" value="Unit" class="form-control form-control-sm" /></td>
+            <td><input name="Items[${idx}].Rate" type="number" step="0.01" class="form-control form-control-sm rate" /></td>
+            <td class="amt text-end">₹0.00</td>
+            <td><button type="button" class="btn btn-sm btn-link text-danger remove-row"><i class="bi bi-x-lg"></i></button></td>`;
+        tbody.appendChild(tr);
+    });
+    recalc();
+
+    // ═══ Validation summary ═══
+    function showErrors(errors) {
+        const box = document.getElementById('validationSummary');
+        const list = document.getElementById('validationErrors');
+        if (!box || !list) return;
+        list.innerHTML = errors.map(e => `<li>${e}</li>`).join('');
+        box.classList.remove('d-none');
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // ═══ Form submit — AJAX ═══
+    const form = document.getElementById('quotationForm');
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        document.getElementById('validationSummary')?.classList.add('d-none');
+
+        if (!leadIdEl.value || leadIdEl.value === '0') {
+            showErrors(['Please select a lead from the dropdown.']);
+            search.focus();
+            return;
+        }
+        let validItems = 0;
+        const itemErrors = [];
+        tbody.querySelectorAll('tr').forEach((tr, idx) => {
+            const desc = tr.querySelector('input[name*=".Description"]')?.value?.trim();
+            const rate = parseFloat(tr.querySelector('.rate')?.value) || 0;
+            if (desc) validItems++;
+            if (desc && rate <= 0) itemErrors.push(`Item #${idx + 1}: Rate must be greater than 0.`);
+        });
+        if (validItems === 0) { showErrors(['Add at least one line item.']); return; }
+        if (itemErrors.length) { showErrors(itemErrors); return; }
+
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const originalHtml = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const ct = res.headers.get('content-type') || '';
+            if (ct.includes('application/json')) {
+                const data = await res.json();
+                     if (data.ok) {
+                        sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                        // Show toast immediately before navigating
+                        qToast(data.message, 'success');
+                        setTimeout(() => window.location.href = data.redirectUrl, 400);
+                    }else {
+                    showErrors(data.errors?.length ? data.errors : [data.message || 'Failed']);
+                    qToast(data.message || 'Failed', 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalHtml;
+                }
+            } else if (res.redirected) {
+                window.location.href = res.url;
+            } else {
+                showErrors(['Unexpected response. Please try again.']);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalHtml;
+            }
+        } catch (err) {
+            console.error(err);
+            showErrors(['Network error. Please try again.']);
+            qToast('Network error', 'error');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalHtml;
+        }
+    });
+})();
+</script>
+}

@@ -1,0 +1,426 @@
+@model MultiverseCRM.ViewModels.QuotationListViewModel
+@{
+    ViewData["Title"] = "Quotations";
+    var canManage = User.HasClaim("permission", "quotations.manage")
+        || User.HasClaim("permission", "financial.manage")
+        || User.FindFirst("IsSuperAdmin")?.Value == "true";
+}
+<style>
+    /* ─── Toast ─── */
+    .q-toast-stack { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+    .q-toast { min-width: 260px; max-width: 400px; color: #fff; padding: 12px 18px; border-radius: 10px;
+               box-shadow: 0 10px 30px rgba(0,0,0,.18); display: flex; align-items: center; gap: 10px;
+               font-weight: 600; font-size: .9rem; animation: qToastIn .25s ease; }
+    .q-toast.success { background: #16a34a; }
+    .q-toast.error   { background: #dc2626; }
+    @@keyframes qToastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .q-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+    .q-stat { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .9rem 1rem; position: relative; overflow: hidden; }
+    .q-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--bar, #1e40af); }
+    .q-stat-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: #64748b; font-weight: 600; }
+    .q-stat-value { font-size: 1.35rem; font-weight: 700; color: #0f172a; line-height: 1.1; margin-top: .2rem; }
+    .q-stat-sub { font-size: .72rem; color: #94a3b8; margin-top: .2rem; }
+
+    .q-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
+                display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .q-filter input, .q-filter select { font-size: .85rem; }
+
+    .q-table { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .q-table thead th { background: #f8fafc; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b;
+                        font-weight: 600; border-bottom: 1px solid #e2e8f0; padding: .7rem .75rem; white-space: nowrap; }
+    .q-table tbody td { padding: .65rem .75rem; font-size: .85rem; vertical-align: middle; }
+    .q-table tbody tr:hover { background: #f8fafc; }
+    .q-table tbody tr.selected { background: #eff6ff; }
+
+    .q-num { font-weight: 700; color: #1e40af; text-decoration: none; font-size: .82rem; }
+    .q-num:hover { text-decoration: underline; }
+    .q-lead { font-weight: 600; color: #0f172a; font-size: .85rem; }
+    .q-lead-sub { font-size: .72rem; color: #94a3b8; }
+    .q-amount { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+
+    .q-badge { font-size: .68rem; font-weight: 600; padding: .28rem .55rem; border-radius: 20px; text-transform: uppercase; letter-spacing: .04em; }
+    .q-badge-draft    { background: #f1f5f9; color: #475569; }
+    .q-badge-sent     { background: #dbeafe; color: #1e40af; }
+    .q-badge-accepted { background: #dcfce7; color: #166534; }
+    .q-badge-rejected { background: #fee2e2; color: #991b1b; }
+    .q-badge-expired  { background: #fef3c7; color: #92400e; }
+    .q-badge-cancelled{ background: #f3e8ff; color: #6b21a8; }
+
+    .q-approval { font-size: .68rem; font-weight: 600; padding: .28rem .55rem; border-radius: 20px; }
+    .q-appr-approved { background: #dcfce7; color: #166534; }
+    .q-appr-rejected { background: #fee2e2; color: #991b1b; }
+    .q-appr-pending  { background: #fef3c7; color: #92400e; }
+
+    .q-actions { display: flex; gap: 2px; justify-content: center; }
+    .q-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+             border-radius: 8px; border: 1px solid transparent; background: transparent; color: #64748b;
+             text-decoration: none; transition: all .15s; cursor: pointer; }
+    .q-btn:hover { background: #f1f5f9; border-color: #e2e8f0; color: #1e40af; }
+    .q-btn.danger:hover { color: #dc2626; }
+    .q-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    .q-empty { text-align: center; padding: 3rem 1rem; color: #94a3b8; }
+    .q-empty i { font-size: 2.5rem; display: block; margin-bottom: .5rem; }
+
+    /* Bulk bar */
+    .q-bulkbar {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+        padding: .55rem .85rem; margin-bottom: .75rem;
+        display: none; align-items: center; gap: .75rem;
+    }
+    .q-bulkbar.show { display: flex; }
+    .q-bulkbar .bulk-msg { font-size: .85rem; font-weight: 600; color: #1e40af; }
+    .q-bulkbar .bulk-actions { margin-left: auto; display: flex; gap: .5rem; }
+
+    /* Checkbox column */
+    .q-check { width: 40px; text-align: center; }
+    .q-check input { width: 16px; height: 16px; cursor: pointer; }
+    .q-table tbody tr td.q-check { padding: .65rem .25rem; }
+    .q-table thead th.q-check { padding: .7rem .25rem; }
+
+    /* S.No column */
+    .q-sno { width: 50px; text-align: center; font-variant-numeric: tabular-nums; color: #64748b; font-weight: 600; }
+</style>
+
+<form id="antiForgeryForm" method="post" style="display:none;">@Html.AntiForgeryToken()</form>
+
+<!-- Toast container -->
+<div id="qToastStack" class="q-toast-stack"></div>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Quotations</h4>
+        <small class="text-muted">@Model.FilteredCount of @Model.TotalCount quotation(s)</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="Report" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-bar-chart me-1"></i> Reports
+        </a>
+        <a asp-action="Export" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-download me-1"></i> Export CSV
+        </a>
+        @if (canManage)
+        {
+            <a asp-action="Create" class="btn btn-primary btn-sm px-3">
+                <i class="bi bi-plus-lg me-1"></i> New Quotation
+            </a>
+        }
+    </div>
+</div>
+
+<!-- STATS -->
+<div class="q-stats">
+    <div class="q-stat" style="--bar:#1e40af;">
+        <div class="q-stat-label">Total Quoted</div>
+        <div class="q-stat-value">₹@Model.TotalQuotedValue.ToString("N0")</div>
+        <div class="q-stat-sub">Approved quotations value</div>
+    </div>
+    <div class="q-stat" style="--bar:#16a34a;">
+        <div class="q-stat-label">Accepted</div>
+        <div class="q-stat-value">₹@Model.AcceptedValue.ToString("N0")</div>
+        <div class="q-stat-sub">Confirmed business</div>
+    </div>
+    <div class="q-stat" style="--bar:#f59e0b;">
+        <div class="q-stat-label">Pending Approvals</div>
+        <div class="q-stat-value">@Model.PendingApprovals</div>
+        <div class="q-stat-sub">Waiting for review</div>
+    </div>
+    <div class="q-stat" style="--bar:#6366f1;">
+        <div class="q-stat-label">Total Quotations</div>
+        <div class="q-stat-value">@Model.TotalCount</div>
+        <div class="q-stat-sub">All time</div>
+    </div>
+</div>
+
+<!-- FILTERS -->
+<form method="get" asp-action="Index" class="q-filter">
+    <input type="text" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search number, lead, phone, project…" />
+    <select name="status" class="form-select form-select-sm" style="max-width:150px;">
+        @foreach (var s in new[] { "All", "Draft", "Sent", "Accepted", "Rejected", "Cancelled" })
+        {
+            <option value="@s" selected="@(Model.ActiveStatus == s)">@s</option>
+        }
+    </select>
+    <select name="approvalStatus" class="form-select form-select-sm" style="max-width:150px;">
+        @foreach (var s in new[] { "All", "Pending", "Approved", "Rejected" })
+        {
+            <option value="@s" selected="@(Model.ActiveApprovalStatus == s)">@s</option>
+        }
+    </select>
+    <select name="pageSize" class="form-select form-select-sm" style="max-width:90px;">
+        @foreach (var n in new[] { 10, 25, 50, 100 })
+        {
+            <option value="@n" selected="@(Model.PageSize == n)">@n</option>
+        }
+    </select>
+    <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+</form>
+
+<!-- BULK BAR -->
+<div id="qBulkBar" class="q-bulkbar">
+    <span class="bulk-msg"><span id="qBulkCount">0</span> selected</span>
+    <div class="bulk-actions">
+        <button type="button" class="btn btn-sm btn-danger" id="qBulkDeleteBtn">
+            <i class="bi bi-trash me-1"></i>Delete Selected
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="qBulkClearBtn">Clear</button>
+    </div>
+</div>
+
+<!-- TABLE -->
+<div class="q-table table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th class="q-check">
+                    <input type="checkbox" id="qSelectAll" title="Select all" />
+                </th>
+                <th class="q-sno">#</th>
+                <th>Number</th>
+                <th>Lead / Project</th>
+                <th>Created By</th>
+                <th>Date</th>
+                <th class="text-end">Amount</th>
+                <th>Status</th>
+                <th>Approval</th>
+                <th class="text-center" style="width:180px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @{
+            var sno = ((Model.Page - 1) * Model.PageSize) + 1;
+        }
+        @foreach (var q in Model.Quotations)
+        {
+            var statusClass = q.Status switch
+            {
+                "Sent"      => "q-badge-sent",
+                "Accepted"  => "q-badge-accepted",
+                "Rejected"  => "q-badge-rejected",
+                "Expired"   => "q-badge-expired",
+                "Cancelled" => "q-badge-cancelled",
+                _           => "q-badge-draft"
+            };
+            var apprClass = q.ApprovalStatus switch
+            {
+                "Approved" => "q-appr-approved",
+                "Rejected" => "q-appr-rejected",
+                _          => "q-appr-pending"
+            };
+            var isLocked = q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected";
+            <tr data-id="@q.Id">
+                <td class="q-check">
+                    <input type="checkbox" class="q-row-check" value="@q.Id" @(isLocked ? "disabled" : "") />
+                </td>
+                <td class="q-sno">@sno</td>
+                <td>
+                    <a asp-action="Details" asp-route-id="@q.Id" class="q-num">@q.QuotationNumber</a>
+                </td>
+                <td>
+                    <div class="q-lead">@(q.Lead?.FullName ?? "—")</div>
+                    <div class="q-lead-sub">
+                        @if (!string.IsNullOrWhiteSpace(q.ProjectName)) { <span>@q.ProjectName</span> }
+                        @if (!string.IsNullOrWhiteSpace(q.UnitNumber)) { <span> · Unit @q.UnitNumber</span> }
+                        @if (q.Lead?.Phone != null) { <span> · @q.Lead.Phone</span> }
+                    </div>
+                </td>
+                <td>
+                    <div style="font-size:.82rem;font-weight:600;">@(q.CreatedByDisplayName ?? "—")</div>
+                    <div class="q-lead-sub">@(q.CreatedByUserName ?? "")</div>
+                </td>
+                <td>
+                    <div style="font-size:.82rem;">@q.QuotationDate.ToString("dd MMM yy")</div>
+                    @if (q.ValidUntil.HasValue)
+                    {
+                        <div class="q-lead-sub">Valid till @q.ValidUntil.Value.ToString("dd MMM")</div>
+                    }
+                </td>
+                <td class="text-end q-amount">₹@q.GrandTotal.ToString("N0")</td>
+                <td><span class="q-badge @statusClass">@q.Status</span></td>
+                <td><span class="q-approval @apprClass">@q.ApprovalStatus</span></td>
+                <td>
+                    <div class="q-actions">
+                        <a asp-action="Details" asp-route-id="@q.Id" class="q-btn" title="View">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <a asp-action="Pdf" asp-route-id="@q.Id" target="_blank" class="q-btn" title="PDF preview">
+                            <i class="bi bi-file-pdf"></i>
+                        </a>
+                        <a asp-action="Pdf" asp-route-id="@q.Id" asp-route-download="true" class="q-btn" title="Download PDF">
+                            <i class="bi bi-download"></i>
+                        </a>
+                        @if (canManage && !isLocked)
+                        {
+                            <a asp-action="Edit" asp-route-id="@q.Id" class="q-btn" title="Edit">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <button type="button" class="q-btn danger btn-del-quotation"
+                                    data-id="@q.Id" data-title="@q.QuotationNumber" title="Delete">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        }
+                    </div>
+                </td>
+            </tr>
+            sno++;
+        }
+        @if (!Model.Quotations.Any())
+        {
+            <tr><td colspan="10">
+                <div class="q-empty">
+                    <i class="bi bi-file-earmark-plus"></i>
+                    No quotations found. <a asp-action="Create">Create the first one</a>.
+                </div>
+            </td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<!-- PAGINATION -->
+@if (Model.TotalPages > 1)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3 small">
+        <div class="text-muted">Page @Model.Page of @Model.TotalPages</div>
+        <div class="d-flex gap-1">
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page <= 1 ? "disabled" : "")"
+               asp-action="Index" asp-route-page="@(Model.Page - 1)"
+               asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus"
+               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize">Prev</a>
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page >= Model.TotalPages ? "disabled" : "")"
+               asp-action="Index" asp-route-page="@(Model.Page + 1)"
+               asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus"
+               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize">Next</a>
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    // ─── Toast ───
+    function qToast(msg, type = 'success') {
+        const stack = document.getElementById('qToastStack');
+        if (!stack) return;
+        const el = document.createElement('div');
+        el.className = 'q-toast ' + (type === 'error' ? 'error' : 'success');
+        el.innerHTML = `<i class="bi bi-${type === 'error' ? 'x-circle' : 'check-circle'}"></i><span>${msg}</span>`;
+        stack.appendChild(el);
+        setTimeout(() => el.remove(), 4000);
+    }
+    window.qToast = qToast;
+
+    // ─── Consume flash from sessionStorage (create/edit/delete/bulk/approve) ───
+    (function consumeFlash() {
+        const raw = sessionStorage.getItem('crmFlash');
+        if (!raw) return;
+        sessionStorage.removeItem('crmFlash');
+        try {
+            const { msg, type } = JSON.parse(raw);
+            if (msg) qToast(msg, type || 'success');
+        } catch {}
+    })();
+
+    // ─── Bulk selection ───
+    const selectAll = document.getElementById('qSelectAll');
+    const rowChecks = () => Array.from(document.querySelectorAll('.q-row-check:not(:disabled)'));
+    const bulkBar = document.getElementById('qBulkBar');
+    const bulkCount = document.getElementById('qBulkCount');
+
+    function refreshBulkUI() {
+        const n = rowChecks().filter(c => c.checked).length;
+        bulkBar.classList.toggle('show', n > 0);
+        bulkCount.textContent = n;
+        const all = rowChecks();
+        if (selectAll) {
+            selectAll.checked = all.length > 0 && n === all.length;
+            selectAll.indeterminate = n > 0 && n < all.length;
+        }
+        document.querySelectorAll('.q-row-check').forEach(c => {
+            c.closest('tr')?.classList.toggle('selected', c.checked);
+        });
+    }
+
+    selectAll?.addEventListener('change', () => {
+        rowChecks().forEach(c => c.checked = selectAll.checked);
+        refreshBulkUI();
+    });
+    document.addEventListener('change', e => {
+        if (e.target.classList.contains('q-row-check')) refreshBulkUI();
+    });
+    document.getElementById('qBulkClearBtn')?.addEventListener('click', () => {
+        document.querySelectorAll('.q-row-check').forEach(c => c.checked = false);
+        refreshBulkUI();
+    });
+
+    // ─── Single delete ───
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.btn-del-quotation');
+        if (!btn) return;
+        if (!confirm(`Delete quotation "${btn.dataset.title}"? This cannot be undone.`)) return;
+
+        const token = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value;
+        const fd = new FormData();
+        fd.append('id', btn.dataset.id);
+        fd.append('__RequestVerificationToken', token || '');
+
+        try {
+            const res = await fetch('/Quotations/Delete', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token || '', 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd
+            });
+            const data = await res.json();
+            if (data.ok) {
+                sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                location.reload();
+            } else {
+                qToast(data.message || 'Delete failed.', 'error');
+            }
+        } catch {
+            qToast('Network error.', 'error');
+        }
+    });
+
+    // ─── Bulk delete ───
+    document.getElementById('qBulkDeleteBtn')?.addEventListener('click', async () => {
+        const ids = rowChecks().filter(c => c.checked).map(c => c.value);
+        if (!ids.length) { qToast('Please select at least one quotation.', 'error'); return; }
+        if (!confirm(`Delete ${ids.length} quotation(s)? This cannot be undone.`)) return;
+
+        const btn = document.getElementById('qBulkDeleteBtn');
+        const oldHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting…';
+
+        const token = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value;
+        const fd = new FormData();
+        ids.forEach(id => fd.append('ids', id));
+        fd.append('__RequestVerificationToken', token || '');
+
+        try {
+            const res = await fetch('/Quotations/BulkDelete', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token || '', 'X-Requested-With': 'XMLHttpRequest' },
+                body: fd
+            });
+            const data = await res.json();
+            if (data.ok) {
+                sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                location.reload();
+            } else {
+                qToast(data.message || 'Bulk delete failed.', 'error');
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+        } catch {
+            qToast('Network error.', 'error');
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
+        }
+    });
+})();
+</script>
+}

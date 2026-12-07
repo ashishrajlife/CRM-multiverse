@@ -1,0 +1,302 @@
+@model MultiverseCRM.Models.Quotation
+@{
+    ViewData["Title"] = "Quotation " + Model.QuotationNumber;
+    var canManage = User.HasClaim("permission", "quotations.manage")
+        || User.FindFirst("IsSuperAdmin")?.Value == "true";
+
+    var fullName = User.FindFirst("FullName")?.Value;
+    var isCreator = !string.IsNullOrEmpty(fullName)
+                    && string.Equals(Model.CreatedByDisplayName, fullName, StringComparison.OrdinalIgnoreCase);
+    var canApprove = (User.HasClaim("permission", "quotations.approve")
+                    || User.FindFirst("IsSuperAdmin")?.Value == "true")
+                    && Model.ApprovalStatus == "Pending"
+                    && !isCreator;
+}
+
+<style>
+    .qd-wrap { max-width: 1100px; margin: 0 auto; }
+    .qd-hero {
+        background: linear-gradient(135deg, #1e40af 0%, #3b82f6 100%);
+        color: #fff; border-radius: 14px; padding: 1.5rem 1.75rem; margin-bottom: 1rem;
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;
+    }
+    .qd-hero h3 { font-weight: 800; margin: 0; font-size: 1.4rem; letter-spacing: -.01em; }
+    .qd-hero .qnum { opacity: .85; font-size: .85rem; margin-top: .2rem; }
+    .qd-hero .amount { font-size: 1.9rem; font-weight: 800; }
+    .qd-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1rem; }
+    .qd-title { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 700; color: #1e40af; margin-bottom: .85rem; padding-bottom: .35rem; border-bottom: 2px solid #e2e8f0; }
+    .qd-kv { display: flex; justify-content: space-between; padding: .35rem 0; font-size: .88rem; border-bottom: 1px dashed #f1f5f9; }
+    .qd-kv:last-child { border-bottom: none; }
+    .qd-kv span:first-child { color: #64748b; }
+    .qd-kv span:last-child { font-weight: 600; color: #0f172a; text-align: right; }
+    .qd-items thead th { background: #f8fafc; font-size: .7rem; text-transform: uppercase; color: #64748b; font-weight: 600; padding: .55rem .5rem; }
+    .qd-items tbody td { font-size: .86rem; padding: .55rem .5rem; border-bottom: 1px solid #f1f5f9; }
+    .qd-totals-row { display: flex; justify-content: space-between; padding: .4rem 0; font-size: .9rem; }
+    .qd-totals-row.grand { border-top: 2px solid #cbd5e1; margin-top: .4rem; padding-top: .6rem; font-size: 1.1rem; font-weight: 800; color: #1e40af; }
+    .qd-badge { font-size: .72rem; font-weight: 600; padding: .35rem .7rem; border-radius: 20px; text-transform: uppercase; letter-spacing: .04em; }
+    .qd-badge-draft    { background: #f1f5f9; color: #475569; }
+    .qd-badge-sent     { background: #dbeafe; color: #1e40af; }
+    .qd-badge-accepted { background: #dcfce7; color: #166534; }
+    .qd-badge-rejected { background: #fee2e2; color: #991b1b; }
+    .qd-badge-approved { background: #dcfce7; color: #166534; }
+    .qd-badge-pending  { background: #fef3c7; color: #92400e; }
+    .qd-actions .btn { font-size: .82rem; }
+    .qd-note { white-space: pre-line; font-size: .86rem; color: #334155; line-height: 1.5; }
+</style>
+
+<div class="qd-wrap">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <div>
+            <a asp-action="Index" class="text-decoration-none small text-muted"><i class="bi bi-arrow-left"></i> Back to list</a>
+        </div>
+        <div class="qd-actions d-flex gap-2 flex-wrap">
+            <a asp-action="Pdf" asp-route-id="@Model.Id" target="_blank" class="btn btn-sm btn-outline-danger"><i class="bi bi-file-pdf me-1"></i>Preview</a>
+            <a asp-action="Pdf" asp-route-id="@Model.Id" asp-route-download="true" class="btn btn-sm btn-outline-success"><i class="bi bi-download me-1"></i>Download PDF</a>
+            @if (canManage && Model.ApprovalStatus != "Approved" && Model.ApprovalStatus != "Rejected")
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-pencil me-1"></i>Edit
+                </a>
+            }
+            @if (canApprove && Model.ApprovalStatus == "Pending")
+            {
+                <button class="btn btn-sm btn-success" onclick="approve(@Model.Id)"><i class="bi bi-check2 me-1"></i>Approve</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="reject(@Model.Id)"><i class="bi bi-x me-1"></i>Reject</button>
+            }
+            @if (canManage && Model.ApprovalStatus == "Approved")
+            {
+                <div class="btn-group btn-group-sm">
+                    <button class="btn btn-outline-success dropdown-toggle" data-bs-toggle="dropdown">Client Response</button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="#" onclick="setStatus(@Model.Id,'Accepted');return false;">Accept</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="setStatus(@Model.Id,'Rejected');return false;">Reject</a></li>
+                        <li><a class="dropdown-item" href="#" onclick="setStatus(@Model.Id,'Cancelled');return false;">Cancel</a></li>
+                    </ul>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- HERO -->
+    <div class="qd-hero">
+        <div>
+            <h3>@(Model.Lead?.FullName ?? "—")</h3>
+            <div class="qnum">@Model.QuotationNumber &nbsp;·&nbsp; @Model.QuotationDate.ToString("dd MMM yyyy")</div>
+            <div class="mt-2 d-flex gap-2 flex-wrap">
+                <span class="qd-badge qd-badge-@(Model.Status.ToLower())">@Model.Status</span>
+                <span class="qd-badge qd-badge-@(Model.ApprovalStatus.ToLower())">Approval: @Model.ApprovalStatus</span>
+                @if (Model.ValidUntil.HasValue)
+                {
+                    <span class="qd-badge" style="background:rgba(255,255,255,.2);color:#fff;">Valid till @Model.ValidUntil.Value.ToString("dd MMM")</span>
+                }
+            </div>
+        </div>
+        <div class="text-end">
+            <div class="small opacity-75">Grand Total</div>
+            <div class="amount">₹@Model.GrandTotal.ToString("N0")</div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-8">
+            <!-- PROPERTY -->
+            @if (!string.IsNullOrWhiteSpace(Model.ProjectName) || !string.IsNullOrWhiteSpace(Model.Location))
+            {
+                <div class="qd-card">
+                    <div class="qd-title"><i class="bi bi-house-door me-1"></i>Property</div>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="qd-kv"><span>Project</span><span>@(Model.ProjectName ?? "—")</span></div>
+                            <div class="qd-kv"><span>Unit</span><span>@(Model.UnitNumber ?? "—")</span></div>
+                            <div class="qd-kv"><span>Type</span><span>@(Model.PropertyType ?? "—")</span></div>
+                        </div>
+                        <div class="col-6">
+                            <div class="qd-kv"><span>BHK</span><span>@(Model.BHK ?? "—")</span></div>
+                            <div class="qd-kv"><span>Area</span><span>@(Model.AreaSqft.HasValue ? Model.AreaSqft.Value.ToString("N0") + " sq.ft." : "—")</span></div>
+                            <div class="qd-kv"><span>Location</span><span>@(Model.Location ?? "—")</span></div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- ITEMS -->
+            <div class="qd-card">
+                <div class="qd-title"><i class="bi bi-list-check me-1"></i>Line Items</div>
+                <div class="table-responsive">
+                    <table class="table qd-items mb-0">
+                        <thead>
+                            <tr>
+                                <th>Description</th>
+                                <th class="text-end">Qty</th>
+                                <th>Unit</th>
+                                <th class="text-end">Rate</th>
+                                <th class="text-end">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        @foreach (var i in Model.Items.OrderBy(x => x.SortOrder))
+                        {
+                            <tr>
+                                <td>@i.Description</td>
+                                <td class="text-end">@i.Quantity.ToString("N2")</td>
+                                <td>@i.Unit</td>
+                                <td class="text-end">₹@i.Rate.ToString("N2")</td>
+                                <td class="text-end fw-semibold">₹@i.Amount.ToString("N2")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-md-6 offset-md-6">
+                        <div class="qd-totals-row"><span>Subtotal</span><strong>₹@Model.SubTotal.ToString("N2")</strong></div>
+                        @if (Model.Discount > 0)
+                        {
+                            <div class="qd-totals-row text-danger"><span>Discount</span><strong>- ₹@Model.Discount.ToString("N2")</strong></div>
+                        }
+                        <div class="qd-totals-row"><span>GST (@Model.TaxPercent.ToString("N2")%)</span><strong>₹@Model.TaxAmount.ToString("N2")</strong></div>
+                        <div class="qd-totals-row grand"><span>Grand Total</span><span>₹@Model.GrandTotal.ToString("N2")</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NOTES -->
+            @if (!string.IsNullOrWhiteSpace(Model.Notes) || !string.IsNullOrWhiteSpace(Model.PaymentPlan) || !string.IsNullOrWhiteSpace(Model.TermsAndConditions))
+            {
+                <div class="qd-card">
+                    <div class="qd-title"><i class="bi bi-chat-text me-1"></i>Notes & Terms</div>
+                    @if (!string.IsNullOrWhiteSpace(Model.Notes))
+                    {
+                        <div class="mb-3"><div class="fw-semibold small text-primary mb-1">Notes</div><div class="qd-note">@Model.Notes</div></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.PaymentPlan))
+                    {
+                        <div class="mb-3"><div class="fw-semibold small text-primary mb-1">Payment Plan</div><div class="qd-note">@Model.PaymentPlan</div></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.TermsAndConditions))
+                    {
+                        <div><div class="fw-semibold small text-primary mb-1">Terms & Conditions</div><div class="qd-note">@Model.TermsAndConditions</div></div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- SIDEBAR -->
+        <div class="col-md-4">
+            <div class="qd-card">
+                <div class="qd-title"><i class="bi bi-person me-1"></i>Client</div>
+                <div class="qd-kv"><span>Name</span><span>@(Model.Lead?.FullName ?? "—")</span></div>
+                <div class="qd-kv"><span>Phone</span><span>@(Model.Lead?.Phone ?? "—")</span></div>
+                <div class="qd-kv"><span>Email</span><span>@(Model.Lead?.Email ?? "—")</span></div>
+            </div>
+
+            <div class="qd-card">
+                <div class="qd-title"><i class="bi bi-info-circle me-1"></i>Meta</div>
+                <div class="qd-kv"><span>Created By</span><span>@(Model.CreatedByDisplayName ?? "—")</span></div>
+                <div class="qd-kv"><span>Created At</span><span>@Model.CreatedAt.ToString("dd MMM yyyy")</span></div>
+                <div class="qd-kv"><span>Last Updated</span><span>@Model.UpdatedAt.ToString("dd MMM yyyy")</span></div>
+                @if (Model.ApprovedAt.HasValue)
+                {
+                    <div class="qd-kv"><span>Approved By</span><span>@(Model.ApprovedBy ?? "—")</span></div>
+                    <div class="qd-kv"><span>Approved At</span><span>@Model.ApprovedAt.Value.ToString("dd MMM yyyy")</span></div>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.RejectionReason))
+                {
+                    <div class="alert alert-danger mt-2 mb-0 py-2 px-3 small"><strong>Rejection:</strong> @Model.RejectionReason</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<form id="antiForgeryForm" method="post" style="display:none;">@Html.AntiForgeryToken()</form>
+
+@section Scripts {
+    <script>
+(function () {
+    const raw = sessionStorage.getItem('crmFlash');
+    if (!raw) return;
+    sessionStorage.removeItem('crmFlash');
+    try {
+        const { msg, type } = JSON.parse(raw);
+        const stack = (() => {
+            let s = document.getElementById('qToastStack');
+            if (!s) {
+                s = document.createElement('div');
+                s.id = 'qToastStack';
+                s.className = 'q-toast-stack';
+                document.body.appendChild(s);
+            }
+            return s;
+        })();
+        const el = document.createElement('div');
+        el.className = 'q-toast ' + (type === 'error' ? 'error' : 'success');
+        el.innerHTML = `<i class="bi bi-${type === 'error' ? 'x-circle' : 'check-circle'}"></i><span>${msg}</span>`;
+        stack.appendChild(el);
+        setTimeout(() => el.remove(), 4000);
+    } catch {}
+})();
+</script>
+<style>
+    .q-toast-stack { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+    .q-toast { min-width: 260px; max-width: 400px; color: #fff; padding: 12px 18px; border-radius: 10px;
+               box-shadow: 0 10px 30px rgba(0,0,0,.18); display: flex; align-items: center; gap: 10px;
+               font-weight: 600; font-size: .9rem; animation: qToastIn .25s ease; }
+    .q-toast.success { background: #16a34a; }
+    .q-toast.error   { background: #dc2626; }
+    @@keyframes qToastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+</style>
+<script>
+async function approve(id) {
+    if (!confirm('Approve this quotation?')) return;
+    const r = await post('/Quotations/Approve', { id });
+    handle(r);
+}
+async function reject(id) {
+    const reason = prompt('Rejection reason:');
+    if (!reason) return;
+    const r = await post('/Quotations/Reject', { id, reason });
+    handle(r);
+}
+async function setStatus(id, status) {
+    if (!confirm(`Mark as ${status}?`)) return;
+    const r = await post('/Quotations/SetStatus', { id, status });
+    handle(r);
+}
+async function post(url, data) {
+    const token = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value;
+    const form = new FormData();
+    Object.keys(data).forEach(k => form.append(k, data[k]));
+    form.append('__RequestVerificationToken', token || '');
+    const res = await fetch(url, { method: 'POST', headers: { 'RequestVerificationToken': token || '' }, body: form });
+    return res.json();
+}
+function handle(r) {
+    if (r.ok) { alert(r.message); location.reload(); }
+    else alert(r.message || 'Failed');
+}
+</script>
+<script>
+(function () {
+    const pending = sessionStorage.getItem('mv_pending_toast');
+    if (pending) {
+        try {
+            const { msg, type } = JSON.parse(pending);
+            sessionStorage.removeItem('mv_pending_toast');
+            // Agar layout ka toast function hai to call karo, warna custom
+            if (typeof showToast === 'function') {
+                showToast(msg, type);
+            } else {
+                // Custom fallback
+                const bg = type === 'error' ? '#dc2626' : '#16a34a';
+                const div = document.createElement('div');
+                div.style.cssText = `position:fixed;top:20px;right:20px;z-index:9999;background:${bg};color:#fff;padding:12px 20px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);font-weight:600;font-size:.9rem;display:flex;align-items:center;gap:10px;`;
+                div.innerHTML = `<i class="bi bi-check-circle" style="font-size:1.2rem;"></i><span>${msg}</span>`;
+                document.body.appendChild(div);
+                setTimeout(() => div.remove(), 4000);
+            }
+        } catch {}
+    }
+})();
+</script>
+}

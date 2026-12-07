@@ -111,5 +111,13 @@ public class AccountController : Controller
     {
         return View();
     }
+
+    [Authorize]
+[HttpGet]
+public IActionResult DebugClaims()
+{
+    var claims = User.Claims.Select(c => new { c.Type, c.Value }).ToList();
+    return Json(claims);
+}
     
 }

@@ -21,6 +21,7 @@
     </PackageReference>
     <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />
     <PackageReference Include="Google.Apis.Sheets.v4" Version="1.78.0.4330" />
+    <PackageReference Include="QuestPDF" Version="2026.9.2" />
   </ItemGroup>
   <ItemGroup>
   <None Update="multiversecrm-ff3d6c3df5fc.json" CopyToOutputDirectory="PreserveNewest" />

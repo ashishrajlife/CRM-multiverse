@@ -38,6 +38,12 @@ public class AppDbContext : DbContext
     public DbSet<Plan> Plans { get; set; } = null!;
     public DbSet<DealProject> DealProjects { get; set; } = null!;
     public DbSet<DealProperty> DealProperties { get; set; } = null!;
+    public DbSet<Quotation> Quotations { get; set; } = null!;
+    public DbSet<QuotationItem> QuotationItems { get; set; } = null!;
+    public DbSet<Invoice> Invoices { get; set; } = null!;
+    public DbSet<InvoiceItem> InvoiceItems { get; set; } = null!;
+    public DbSet<Payment> Payments { get; set; } = null!;
+    public DbSet<NumberSequence> NumberSequences { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -125,8 +131,98 @@ public class AppDbContext : DbContext
             new Permission { Id = 9, Key = "settings.manage", Description = "Manage settings" },
             new Permission { Id = 10, Key = "leads.assign",   Description = "Assign leads to team" },
             new Permission { Id = 11, Key = "deals.approve",  Description = "Approve deals" },
-            new Permission { Id = 12, Key = "reports.view",   Description = "View reports" }
-        );
+            new Permission { Id = 12, Key = "reports.view",   Description = "View reports" },
+            new Permission { Id = 13, Key = "financial.view",     Description = "View quotations, invoices, payments" },
+            new Permission { Id = 14, Key = "financial.manage",   Description = "Create/edit quotations & invoices" },
+            new Permission { Id = 15, Key = "financial.approve",  Description = "Approve/reject quotations & invoices" },
+            new Permission { Id = 16, Key = "quotations.view",    Description = "View quotations" },
+            new Permission { Id = 17, Key = "quotations.manage",  Description = "Create/edit/delete quotations" },
+            new Permission { Id = 18, Key = "quotations.approve", Description = "Approve/reject quotations"}
+            );
+
+        // ═══════════════════════════════════════════════════
+//  FINANCIAL MODULE
+// ═══════════════════════════════════════════════════
+
+modelBuilder.Entity<Quotation>(b =>
+{
+    b.HasIndex(q => new { q.TenantId, q.QuotationNumber }).IsUnique();
+    b.HasIndex(q => q.DealId);
+    b.HasIndex(q => q.Status);
+    b.HasIndex(q => q.ApprovalStatus);
+
+    b.HasOne(q => q.Deal)
+     .WithMany()
+     .HasForeignKey(q => q.DealId)
+     .OnDelete(DeleteBehavior.Restrict);
+
+    b.HasMany(q => q.Items)
+     .WithOne(i => i.Quotation)
+     .HasForeignKey(i => i.QuotationId)
+     .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<QuotationItem>(b =>
+    {
+        b.HasIndex(i => new { i.QuotationId, i.SortOrder });
+    });
+
+    modelBuilder.Entity<Invoice>(b =>
+    {
+        b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
+        b.HasIndex(i => i.DealId);
+        b.HasIndex(i => i.QuotationId);
+        b.HasIndex(i => i.Status);
+        b.HasIndex(i => i.ApprovalStatus);
+        b.HasIndex(i => i.DueDate);
+
+        b.HasOne(i => i.Deal)
+        .WithMany()
+        .HasForeignKey(i => i.DealId)
+        .OnDelete(DeleteBehavior.Restrict);
+
+        b.HasOne(i => i.Quotation)
+        .WithMany()
+        .HasForeignKey(i => i.QuotationId)
+        .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasMany(i => i.Items)
+        .WithOne(x => x.Invoice)
+        .HasForeignKey(x => x.InvoiceId)
+        .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasMany(i => i.Payments)
+        .WithOne(p => p.Invoice)
+        .HasForeignKey(p => p.InvoiceId)
+        .OnDelete(DeleteBehavior.Cascade);
+    });
+
+    modelBuilder.Entity<InvoiceItem>(b =>
+    {
+        b.HasIndex(i => new { i.InvoiceId, i.SortOrder });
+    });
+
+    modelBuilder.Entity<Payment>(b =>
+    {
+        b.HasIndex(p => new { p.TenantId, p.ReceiptNumber }).IsUnique();
+        b.HasIndex(p => p.InvoiceId);
+        b.HasIndex(p => p.PaymentDate);
+    });
+
+    modelBuilder.Entity<NumberSequence>(b =>
+    {
+        b.HasIndex(n => new { n.TenantId, n.SequenceType, n.Year }).IsUnique();
+    });
+
+    // ═══════ Global query filters ═══════
+    modelBuilder.Entity<Quotation>()
+        .HasQueryFilter(q => !_tenant.HasTenant || q.TenantId == _tenant.TenantId);
+    modelBuilder.Entity<Invoice>()
+        .HasQueryFilter(i => !_tenant.HasTenant || i.TenantId == _tenant.TenantId);
+    modelBuilder.Entity<Payment>()
+        .HasQueryFilter(p => !_tenant.HasTenant || p.TenantId == _tenant.TenantId);
+    modelBuilder.Entity<NumberSequence>()
+        .HasQueryFilter(n => !_tenant.HasTenant || n.TenantId == _tenant.TenantId);
 
         // ═══════════════════════════════════════════════════
         //  Existing indexes / relations (unchanged)
@@ -229,11 +325,11 @@ public class AppDbContext : DbContext
             b.HasIndex(p => p.ProjectId);
             b.HasIndex(p => new { p.IsActive, p.Status });
             b.HasIndex(p => new { p.IsActive, p.CreatedAt });
-
+            b.Property(p => p.TotalPrice)
+            .HasPrecision(18, 2);
             b.HasIndex(p => new { p.ProjectId, p.UnitNumber })
              .IsUnique()
              .HasFilter("[ProjectId] IS NOT NULL");
-
             b.HasOne(p => p.Project).WithMany()
              .HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.SetNull);
 
@@ -355,5 +451,46 @@ public class AppDbContext : DbContext
             if (entry.State == EntityState.Added && entry.Entity.TenantId == 0)
                 entry.Entity.TenantId = _tenant.TenantId;
         }
+        
     }
+public async Task SyncRolePermissionsWithTemplatesAsync()
+{
+    // Key → Permission
+    var allPerms = await Permissions.ToListAsync();
+    var permByKey = allPerms
+        .GroupBy(p => p.Key)
+        .ToDictionary(g => g.Key, g => g.First());
+
+    var roles = await Roles
+        .Include(r => r.Permissions)
+        .ThenInclude(rp => rp.Permission)
+        .ToListAsync();
+
+    foreach (var role in roles)
+    {
+        if (!RoleTemplates.Templates.TryGetValue(role.Name, out var template))
+            continue;
+
+        var desiredKeys = template.Permissions.ToHashSet();
+        var currentKeys = role.Permissions
+            .Where(rp => rp.Permission != null)
+            .Select(rp => rp.Permission.Key)
+            .ToHashSet();
+
+        foreach (var key in desiredKeys.Except(currentKeys))
+        {
+            if (!permByKey.TryGetValue(key, out var permEntity))
+                continue;
+            role.Permissions.Add(new RolePermission
+            {
+                RoleId = role.Id,
+                PermissionId = permEntity.Id
+            });
+        }
+    }
+
+    await SaveChangesAsync();
+}
+
+
 }
