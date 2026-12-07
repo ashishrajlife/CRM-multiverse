@@ -28,6 +28,9 @@ public class DealsController : Controller
     private string CurrentUserDisplay =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
 
+    private int? CurrentUserId =>
+        int.TryParse(User.FindFirst("UserId")?.Value, out var id) ? id : null;
+
     private async Task PushDealNotificationAsync(NotificationType type, string title, string message, int? entityId = null)
     {
         try
@@ -817,166 +820,220 @@ public async Task<IActionResult> Delete(int id)
 
     // ---- BULK DELETE ----
     [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> BulkDelete([FromForm] List<int> ids)
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> BulkDelete([FromForm] List<int> ids)
+{
+    if (ids == null || ids.Count == 0)
+        return BadRequest(new { ok = false, message = "Please select at least one deal." });
+
+    ids = ids.Where(id => id > 0).Distinct().ToList();
+    if (ids.Count == 0)
+        return BadRequest(new { ok = false, message = "No valid deals selected." });
+
+    var deals = await _context.Deals
+        .Where(d => ids.Contains(d.Id))
+        .ToListAsync();
+
+    if (deals.Count == 0)
+        return NotFound(new { ok = false, message = "No matching deals found." });
+
+    var deletable = deals.Where(d => d.ApprovalStatus != "Approved").ToList();
+    var skipped = deals.Count - deletable.Count;
+
+    if (deletable.Count == 0)
+        return BadRequest(new { ok = false, message = "All selected deals are approved — cannot delete." });
+
+    _context.Deals.RemoveRange(deletable);
+    await _context.SaveChangesAsync();
+
+    foreach (var deal in deletable)
     {
-        if (ids == null || ids.Count == 0)
-        {
-            return BadRequest(new { ok = false, message = "Please select at least one deal." });
-        }
-
-        // Remove duplicate and invalid IDs
-        ids = ids.Where(id => id > 0).Distinct().ToList();
-
-        if (ids.Count == 0)
-        {
-            return BadRequest(new { ok = false, message = "No valid deals selected." });
-        }
-
-        var deals = await _context.Deals
-            .Where(d => ids.Contains(d.Id))
-            .ToListAsync();
-
-            // Approved deals skip karo
-            var deletable = deals.Where(d => d.ApprovalStatus != "Approved").ToList();
-            var skipped = deals.Count - deletable.Count;
-
-            if (deletable.Count == 0)
-            {
-                return BadRequest(new { ok = false, message = "All selected deals are approved — cannot delete." });
-            }
-
-            _context.Deals.RemoveRange(deletable);
-            await _context.SaveChangesAsync();
-
-            var msg = skipped > 0 
-                ? $"{deletable.Count} deal(s) deleted. {skipped} approved deal(s) were skipped." 
-                : $"{deletable.Count} deal(s) deleted successfully.";
-
-        if (deals.Count == 0)
-        {
-            return NotFound(new { ok = false, message = "No matching deals found." });
-        }
-
-        // Delete all selected deals in one database save
-        _context.Deals.RemoveRange(deals);
-        await _context.SaveChangesAsync();
-
-        // Activity log for each deleted deal
-        foreach (var deal in deals)
-        {
-            await _activity.LogAsync(
-                entity: "Deal",
-                action: "Deleted",
-                title: deal.Project ?? $"Deal #{deal.Id}",
-                detail: $"Bulk deleted · ₹{deal.Value:N0}",
-                url: Url.Action("Index", "Deals"),
-                entityId: deal.Id);
-        }
-
-        // One summary bell notification (same style as Leads)
-        await PushDealNotificationAsync(
-            NotificationType.Deleted,
-            $"{deals.Count} deal(s) deleted",
-            deals.Count <= 3
-                ? string.Join(", ", deals.Select(x => x.Project ?? $"Deal #{x.Id}"))
-                : $"{(deals[0].Project ?? $"Deal #{deals[0].Id}")} and {deals.Count - 1} more");
-
-        return Json(new
-        {
-            ok = true,
-            deletedCount = deals.Count,
-            message = $"{deals.Count} deal(s) deleted successfully."
-        });
+        await _activity.LogAsync(
+            entity: "Deal",
+            action: "Deleted",
+            title: deal.Project ?? $"Deal #{deal.Id}",
+            detail: $"Bulk deleted · ₹{deal.Value:N0}",
+            url: Url.Action("Index", "Deals"),
+            entityId: deal.Id);
     }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [RequirePermission("deals.approve")]
-        public async Task<IActionResult> Approve(int id)
-        {
-            var deal = await _context.Deals.FindAsync(id);
-            if (deal == null)
-                return Json(new { ok = false, message = "Deal not found." });
+    await PushDealNotificationAsync(
+        NotificationType.Deleted,
+        $"{deletable.Count} deal(s) deleted",
+        deletable.Count <= 3
+            ? string.Join(", ", deletable.Select(x => x.Project ?? $"Deal #{x.Id}"))
+            : $"{(deletable[0].Project ?? $"Deal #{deletable[0].Id}")} and {deletable.Count - 1} more");
 
-            if (deal.ApprovalStatus == "Approved")
-                return Json(new { ok = false, message = "Already approved." });
+    var msg = skipped > 0
+        ? $"{deletable.Count} deal(s) deleted. {skipped} approved deal(s) were skipped."
+        : $"{deletable.Count} deal(s) deleted successfully.";
 
-            // ═══ SEPARATION OF DUTIES ═══
-            var currentUserFullName = User.FindFirst("FullName")?.Value;
-            if (deal.OwnerDisplayName == currentUserFullName)
-                return Json(new { ok = false, message = "You cannot approve your own deal." });
+    return Json(new { ok = true, deletedCount = deletable.Count, message = msg });
+}
 
-        deal.ApprovalStatus = "Approved";
-        deal.ApprovedBy = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
-        deal.ApprovedAt = DateTime.UtcNow;
-        deal.RejectionReason = null;
+[HttpPost]
+[ValidateAntiForgeryToken]
+[RequirePermission("deals.approve")]
+public async Task<IActionResult> Approve(int id)
+{
+    var deal = await _context.Deals.FindAsync(id);
+    if (deal == null)
+        return Json(new { ok = false, message = "Deal not found." });
 
-        // Approve = Close (Won)
-        deal.Status = "Won";
-        deal.Stage = "Closed Won";
-        deal.ClosedAt = DateTime.UtcNow;
+    if (deal.ApprovalStatus == "Approved")
+        return Json(new { ok = false, message = "Already approved." });
 
-        deal.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+    var currentUserFullName = User.FindFirst("FullName")?.Value;
+    var currentRole = User.FindFirst(ClaimTypes.Role)?.Value;
 
-        await _activity.LogAsync("Deal", "Approved", deal.Project ?? $"Deal #{deal.Id}",
-            $"Approved by {deal.ApprovedBy} · Closed Won", Url.Action("Index", "Deals"), deal.Id);
+    if (!string.IsNullOrWhiteSpace(deal.OwnerDisplayName)
+        && string.Equals(deal.OwnerDisplayName, currentUserFullName, StringComparison.OrdinalIgnoreCase))
+        return Json(new { ok = false, message = "You cannot approve your own deal." });
 
-        await PushDealNotificationAsync(NotificationType.Updated,
-            $"Deal approved & closed: {deal.Project ?? $"Deal #{deal.Id}"}",
-            $"By {deal.ApprovedBy}", deal.Id);
+    var isPrivileged = User.FindFirst("IsSuperAdmin")?.Value == "true"
+                    || string.Equals(currentRole, "Admin", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(currentRole, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
 
-        return Json(new { ok = true, message = "Deal approved and closed (Won)." });
+    if (!isPrivileged && string.Equals(currentRole, "Manager", StringComparison.OrdinalIgnoreCase))
+    {
+        var ownerUserId = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Username == deal.OwnerUserName)
+            .Select(u => (int?)u.Id)
+            .FirstOrDefaultAsync();
+
+        var currentUserId = CurrentUserId;
+
+        if (ownerUserId is null || currentUserId is null)
+            return Json(new { ok = false, message = "Unable to verify reporting hierarchy." });
+
+        var inChain = await IsInReportingChainAsync(currentUserId.Value, ownerUserId.Value);
+        if (!inChain)
+            return Json(new { ok = false, message = "You can only approve your team's deals." });
     }
 
-   [HttpPost]
+    deal.ApprovalStatus = "Approved";
+    deal.ApprovedBy = currentUserFullName ?? User.Identity?.Name;
+    deal.ApprovedAt = DateTime.UtcNow;
+    deal.RejectionReason = null;
+
+    deal.Status = "Won";
+    deal.Stage = "Closed Won";
+    deal.ClosedAt = DateTime.UtcNow;
+    deal.UpdatedAt = DateTime.UtcNow;
+
+    await _context.SaveChangesAsync();
+
+    await _activity.LogAsync("Deal", "Approved", deal.Project ?? $"Deal #{deal.Id}",
+        $"Approved by {deal.ApprovedBy} · Closed Won", Url.Action("Index", "Deals"), deal.Id);
+
+    await PushDealNotificationAsync(NotificationType.Updated,
+        $"Deal approved & closed: {deal.Project ?? $"Deal #{deal.Id}"}",
+        $"By {deal.ApprovedBy}", deal.Id);
+
+    return Json(new { ok = true, message = "Deal approved and closed (Won)." });
+}
+
+
+
+[HttpPost]
 [ValidateAntiForgeryToken]
 [RequirePermission("deals.approve")]
 public async Task<IActionResult> Reject(int id, string reason)
 {
-        if (string.IsNullOrWhiteSpace(reason))
-            return Json(new { ok = false, message = "Rejection reason is required." });
-        
-        var deal = await _context.Deals.FindAsync(id);
-        if (deal == null)
-            return Json(new { ok = false, message = "Deal not found." });
-        
+    if (string.IsNullOrWhiteSpace(reason))
+        return Json(new { ok = false, message = "Rejection reason is required." });
+
+    var deal = await _context.Deals.FindAsync(id);
+    if (deal == null)
+        return Json(new { ok = false, message = "Deal not found." });
 
     var currentUserFullName = User.FindFirst("FullName")?.Value;
-    if (deal.OwnerDisplayName == currentUserFullName)
+    var currentRole = User.FindFirst(ClaimTypes.Role)?.Value;
+
+    // ═══ Separation of duties ═══
+    if (!string.IsNullOrWhiteSpace(deal.OwnerDisplayName)
+        && string.Equals(deal.OwnerDisplayName, currentUserFullName, StringComparison.OrdinalIgnoreCase))
         return Json(new { ok = false, message = "You cannot reject your own deal." });
 
-        // Hierarchy check (same as Approve)
-        var currentRole = User.FindFirst(ClaimTypes.Role)?.Value;
-        if (currentRole == "Manager")
-        {
-            var isTeamMember = await _context.Users
-                .Include(u => u.ReportsTo)
-                .AnyAsync(u => u.FullName == deal.OwnerDisplayName
-                            && u.ReportsTo != null
-                            && u.ReportsTo.FullName == currentUserFullName);
-            if (!isTeamMember)
-                return Json(new { ok = false, message = "You can only reject your team's deals." });
-        }
-        
-        deal.ApprovalStatus = "Rejected";
-        deal.ApprovedBy = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
-        deal.ApprovedAt = DateTime.UtcNow;
-        deal.RejectionReason = reason.Trim();
-        deal.UpdatedAt = DateTime.UtcNow;
-        
-        await _context.SaveChangesAsync();
-        
-        await _activity.LogAsync("Deal", "Rejected", deal.Project ?? $"Deal #{deal.Id}",
-            $"Rejected by {deal.ApprovedBy}: {reason}", Url.Action("Index", "Deals"), deal.Id);
-        
-        await PushDealNotificationAsync(NotificationType.Updated,
-            $"Deal rejected: {deal.Project ?? $"Deal #{deal.Id}"}",
-            reason, deal.Id);
-        
-        return Json(new { ok = true, message = "Deal rejected." });
+    // ═══ Hierarchy check ═══
+    var isPrivileged = User.FindFirst("IsSuperAdmin")?.Value == "true"
+                    || string.Equals(currentRole, "Admin", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(currentRole, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
+
+    if (!isPrivileged && string.Equals(currentRole, "Manager", StringComparison.OrdinalIgnoreCase))
+    {
+        // Resolve owner's UserId (deal.OwnerUserName is the login name)
+        var ownerUserId = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Username == deal.OwnerUserName)
+            .Select(u => (int?)u.Id)
+            .FirstOrDefaultAsync();
+
+        var currentUserId = CurrentUserId;
+
+        if (ownerUserId is null || currentUserId is null)
+            return Json(new { ok = false, message = "Unable to verify reporting hierarchy." });
+
+        var inChain = await IsInReportingChainAsync(currentUserId.Value, ownerUserId.Value);
+        if (!inChain)
+            return Json(new { ok = false, message = "You can only reject your team's deals." });
     }
 
+    deal.ApprovalStatus = "Rejected";
+    deal.ApprovedBy = currentUserFullName ?? User.Identity?.Name;
+    deal.ApprovedAt = DateTime.UtcNow;
+    deal.RejectionReason = reason.Trim();
+    deal.UpdatedAt = DateTime.UtcNow;
+
+    await _context.SaveChangesAsync();
+
+    await _activity.LogAsync("Deal", "Rejected", deal.Project ?? $"Deal #{deal.Id}",
+        $"Rejected by {deal.ApprovedBy}: {reason}", Url.Action("Index", "Deals"), deal.Id);
+
+    await PushDealNotificationAsync(NotificationType.Updated,
+        $"Deal rejected: {deal.Project ?? $"Deal #{deal.Id}"}",
+        reason, deal.Id);
+
+    return Json(new { ok = true, message = "Deal rejected." });
+}
+
+    /// <summary>
+    /// Returns true if <paramref name="managerUserId"/> is somewhere above
+    /// <paramref name="ownerUserId"/> in the reporting hierarchy — direct
+    /// or indirect report, at any depth. Cycle-safe.
+    /// </summary>
+    private async Task<bool> IsInReportingChainAsync(int managerUserId, int ownerUserId)
+    {
+        if (managerUserId <= 0 || ownerUserId <= 0)
+            return false;
+
+        if (managerUserId == ownerUserId)
+            return false;
+
+        // Pull the whole (tenant-scoped) reporting map once.
+        // TenantId filter is applied automatically by the global query filter,
+        // but we keep it explicit-safe here.
+        var map = await _context.Users
+            .AsNoTracking()
+            .Select(u => new { u.Id, u.ReportsToUserId })
+            .ToDictionaryAsync(u => u.Id, u => u.ReportsToUserId);
+
+        var visited = new HashSet<int>();
+        var current = ownerUserId;
+
+        while (visited.Add(current))
+        {
+            if (!map.TryGetValue(current, out var parentId) || parentId is null)
+                return false; // reached top of chain
+
+            if (parentId.Value == managerUserId)
+                return true;
+
+            current = parentId.Value;
+        }
+
+        return false; // cycle detected, no match
+    }
 
 }
