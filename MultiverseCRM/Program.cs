@@ -3,7 +3,9 @@ using MultiverseCRM.Data;
 using MultiverseCRM.Middleware;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
+using QuestPDF.Infrastructure;
 
+QuestPDF.Settings.License = LicenseType.Community;
 var builder = WebApplication.CreateBuilder(args);
 
 // ─────────────────────────────────────────────────────────
@@ -55,6 +57,8 @@ builder.Services.AddScoped<IPropertyMatchService, PropertyMatchService>();
 builder.Services.AddScoped<IFollowUpImportExportService, FollowUpImportExportService>();
 builder.Services.AddScoped<IPlanLimitService, PlanLimitService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
+builder.Services.AddScoped<INumberSequenceService, NumberSequenceService>();
+builder.Services.AddScoped<IPdfService, PdfService>();
 
 var app = builder.Build();
 
@@ -66,6 +70,8 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
     db.Database.Migrate();
+
+     await db.SyncRolePermissionsWithTemplatesAsync();
 
     // Fetch all existing tenants
     var tenantIds = db.Tenants

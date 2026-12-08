@@ -12,6 +12,8 @@ public static class RoleTemplates
                 "leads.view", "leads.create", "leads.delete", "leads.assign",
                 "deals.view", "deals.manage", "deals.approve",
                 "projects.view", "projects.manage",
+                "quotations.view", "quotations.manage", "quotations.approve",
+                "financial.view", "financial.manage", "financial.approve",
                 "users.manage", "settings.manage", "reports.view"
             }
         ),
@@ -23,6 +25,8 @@ public static class RoleTemplates
                 "leads.view", "leads.create", "leads.delete", "leads.assign",
                 "deals.view", "deals.manage", "deals.approve",
                 "projects.view", "projects.manage",
+                "quotations.view", "quotations.manage", "quotations.approve",
+                "financial.view", "financial.manage", "financial.approve",
                 "reports.view"
             }
         ),
@@ -38,7 +42,10 @@ public static class RoleTemplates
             "Own",
             new[] {
                 "leads.view", "leads.create",
-                "deals.view", "deals.manage"
+                "deals.view", "deals.manage",
+                "quotations.view", "quotations.manage",
+                "financial.view", "financial.manage"
+                // approve nahi
             }
         ),
         ["Receptionist"] = (

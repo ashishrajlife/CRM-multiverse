@@ -31,5 +31,6 @@ public class RequirePermissionAttribute : Attribute, IAuthorizationFilter
             // Normal request — 403 page ya redirect
             context.Result = new RedirectToActionResult("AccessDenied", "Account", null);
         }
+        
     }
 }

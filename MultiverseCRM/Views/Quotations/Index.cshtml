@@ -1,0 +1,1180 @@
+@model MultiverseCRM.ViewModels.QuotationListViewModel
+@{
+    ViewData["Title"] = "Quotations";
+    var canManage = User.HasClaim("permission", "quotations.manage")
+        || User.HasClaim("permission", "financial.manage")
+        || User.FindFirst("IsSuperAdmin")?.Value == "true";
+
+    var isAdminUser = User.FindFirst("IsSuperAdmin")?.Value == "true" || User.IsInRole("Admin");
+    var canApprove = isAdminUser || User.HasClaim("permission", "quotations.approve") || User.HasClaim("permission", "financial.approve");
+
+    string QuotationJson(MultiverseCRM.Models.Quotation q) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        q.Id,
+        q.QuotationNumber,
+        LeadId = q.LeadId,
+        LeadName = q.Lead?.FullName,
+        LeadPhone = q.Lead?.Phone,
+        LeadEmail = q.Lead?.Email,
+        QuotationDateStr = q.QuotationDate.ToString("yyyy-MM-dd"),
+        ValidUntilStr = q.ValidUntil?.ToString("yyyy-MM-dd"),
+        q.DealId,
+        q.ProjectName,
+        q.UnitNumber,
+        q.PropertyType,
+        q.BHK,
+        q.AreaSqft,
+        q.Location,
+        q.SubTotal,
+        q.TaxPercent,
+        q.TaxAmount,
+        q.Discount,
+        q.GrandTotal,
+        q.Status,
+        q.ApprovalStatus,
+        q.Notes,
+        q.PaymentPlan,
+        q.TermsAndConditions,
+        q.CreatedByDisplayName,
+        q.CreatedByUserName,
+        q.CreatedAt,
+        q.ApprovedBy,
+        q.ApprovedAt,
+        q.RejectionReason,
+        Items = q.Items.OrderBy(i => i.SortOrder).Select(i => new
+        {
+            i.Description, i.Quantity, i.Unit, i.Rate, i.Amount
+        }).ToList()
+    });
+}
+<style>
+    /* ─── Toast ─── */
+    .q-toast-stack { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+    .q-toast { min-width: 260px; max-width: 400px; color: #fff; padding: 12px 18px; border-radius: 10px;
+               box-shadow: 0 10px 30px rgba(0,0,0,.18); display: flex; align-items: center; gap: 10px;
+               font-weight: 600; font-size: .9rem; animation: qToastIn .25s ease; }
+    .q-toast.success { background: #16a34a; }
+    .q-toast.error   { background: #dc2626; }
+    @@keyframes qToastIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    .q-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+    .q-stat { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .9rem 1rem; position: relative; overflow: hidden; }
+    .q-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--bar, #1e40af); }
+    .q-stat-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: #64748b; font-weight: 600; }
+    .q-stat-value { font-size: 1.35rem; font-weight: 700; color: #0f172a; line-height: 1.1; margin-top: .2rem; }
+    .q-stat-sub { font-size: .72rem; color: #94a3b8; margin-top: .2rem; }
+
+    /* Filter */
+    .q-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
+                display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
+    .q-filter-group { display: flex; flex-direction: column; gap: .2rem; }
+    .q-filter-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em;
+                      color: #64748b; font-weight: 600; margin: 0; }
+    .q-filter input, .q-filter select { font-size: .85rem; }
+    .q-filter input[name="search"] { min-width: 220px; }
+    .q-filter input[type="date"] { width: 150px; }
+    .q-filter-actions { flex-direction: row; align-items: flex-end; gap: .5rem; }
+    @@media (max-width: 991.98px) {
+        .q-filter-group { flex: 1 1 45%; }
+        .q-filter-actions { flex: 1 1 100%; }
+    }
+
+    .q-table { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .q-table thead th { background: #f8fafc; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b;
+                        font-weight: 600; border-bottom: 1px solid #e2e8f0; padding: .7rem .75rem; white-space: nowrap; }
+    .q-table tbody td { padding: .65rem .75rem; font-size: .85rem; vertical-align: middle; }
+    .q-table tbody tr:hover { background: #f8fafc; }
+    .q-table tbody tr.selected { background: #eff6ff; }
+
+    .q-num { font-weight: 700; color: #1e40af; text-decoration: none; font-size: .82rem; }
+    .q-num:hover { text-decoration: underline; }
+    .q-lead { font-weight: 600; color: #0f172a; font-size: .85rem; }
+    .q-lead-sub { font-size: .72rem; color: #94a3b8; }
+    .q-amount { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+
+    .q-badge { font-size: .68rem; font-weight: 600; padding: .28rem .55rem; border-radius: 20px; text-transform: uppercase; letter-spacing: .04em; }
+    .q-badge-draft    { background: #f1f5f9; color: #475569; }
+    .q-badge-sent     { background: #dbeafe; color: #1e40af; }
+    .q-badge-accepted { background: #dcfce7; color: #166534; }
+    .q-badge-rejected { background: #fee2e2; color: #991b1b; }
+    .q-badge-expired  { background: #fef3c7; color: #92400e; }
+    .q-badge-cancelled{ background: #f3e8ff; color: #6b21a8; }
+
+    .q-approval { font-size: .68rem; font-weight: 600; padding: .28rem .55rem; border-radius: 20px; }
+    .q-appr-approved { background: #dcfce7; color: #166534; }
+    .q-appr-rejected { background: #fee2e2; color: #991b1b; }
+    .q-appr-pending  { background: #fef3c7; color: #92400e; }
+
+    .q-actions { display: flex; gap: 2px; justify-content: center; }
+    .q-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+             border-radius: 8px; border: 1px solid transparent; background: transparent; color: #64748b;
+             text-decoration: none; transition: all .15s; cursor: pointer; }
+    .q-btn:hover { background: #f1f5f9; border-color: #e2e8f0; color: #1e40af; }
+    .q-btn.danger:hover { color: #dc2626; }
+    .q-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .q-wa:hover { background: #dcfce7; border-color: #bbf7d0; }
+
+    .q-empty { text-align: center; padding: 3rem 1rem; color: #94a3b8; }
+    .q-empty i { font-size: 2.5rem; display: block; margin-bottom: .5rem; }
+
+    /* Bulk bar */
+    .q-bulkbar {
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+        padding: .55rem .85rem; margin-bottom: .75rem;
+        display: none; align-items: center; gap: .75rem;
+    }
+    .q-bulkbar.show { display: flex; }
+    .q-bulkbar .bulk-msg { font-size: .85rem; font-weight: 600; color: #1e40af; }
+    .q-bulkbar .bulk-actions { margin-left: auto; display: flex; gap: .5rem; }
+
+    /* Checkbox column */
+    .q-check { width: 40px; text-align: center; }
+    .q-check input { width: 16px; height: 16px; cursor: pointer; }
+    .q-check input:disabled { opacity: .4; cursor: not-allowed; }
+    .q-table tbody tr td.q-check { padding: .65rem .25rem; }
+    .q-table thead th.q-check { padding: .7rem .25rem; }
+
+    /* S.No column */
+    .q-sno { width: 50px; text-align: center; font-variant-numeric: tabular-nums; color: #64748b; font-weight: 600; }
+</style>
+
+<form id="antiForgeryForm" method="post" style="display:none;">@Html.AntiForgeryToken()</form>
+
+<!-- Toast container -->
+<div id="qToastStack" class="q-toast-stack"></div>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h4 class="mb-0 fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Quotations</h4>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a asp-action="Report" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-bar-chart me-1"></i> Reports
+        </a>
+        <a asp-action="Export" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-download me-1"></i> Export CSV
+        </a>
+        @if (canManage)
+        {
+            <button type="button" class="btn btn-primary btn-sm px-3"
+                    data-bs-toggle="modal" data-bs-target="#createQuotationModal">
+                <i class="bi bi-plus-lg me-1"></i> New Quotation
+            </button>
+        }
+    </div>
+</div>
+
+<!-- STATS -->
+<div class="q-stats">
+    <div class="q-stat" style="--bar:#1e40af;">
+        <div class="q-stat-label">Total Quoted</div>
+        <div class="q-stat-value">₹@Model.TotalQuotedValue.ToString("N0")</div>
+        <div class="q-stat-sub">Approved quotations value</div>
+    </div>
+    <div class="q-stat" style="--bar:#16a34a;">
+        <div class="q-stat-label">Accepted</div>
+        <div class="q-stat-value">₹@Model.AcceptedValue.ToString("N0")</div>
+        <div class="q-stat-sub">Confirmed business</div>
+    </div>
+    <div class="q-stat" style="--bar:#f59e0b;">
+        <div class="q-stat-label">Pending Approvals</div>
+        <div class="q-stat-value">@Model.PendingApprovals</div>
+        <div class="q-stat-sub">Waiting for review</div>
+    </div>
+    <div class="q-stat" style="--bar:#6366f1;">
+        <div class="q-stat-label">Total Quotations</div>
+        <div class="q-stat-value">@Model.TotalCount</div>
+        <div class="q-stat-sub">All time</div>
+    </div>
+</div>
+
+<!-- FILTERS -->
+<form method="get" asp-action="Index" class="q-filter">
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qSearch">Search</label>
+        <input id="qSearch" type="text" name="search" value="@Model.SearchTerm"
+               class="form-control form-control-sm"
+               placeholder="Number, lead, phone, project…" />
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qStatus">Status</label>
+        <select id="qStatus" name="status" class="form-select form-select-sm">
+            @foreach (var s in new[] { "All", "Draft", "Sent", "Accepted", "Rejected", "Cancelled" })
+            {
+                <option value="@s" selected="@(Model.ActiveStatus == s)">@s</option>
+            }
+        </select>
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qApproval">Approval</label>
+        <select id="qApproval" name="approvalStatus" class="form-select form-select-sm">
+            @foreach (var s in new[] { "All", "Pending", "Approved", "Rejected" })
+            {
+                <option value="@s" selected="@(Model.ActiveApprovalStatus == s)">@s</option>
+            }
+        </select>
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qDateFrom">From</label>
+        <input id="qDateFrom" type="date" name="dateFrom" value="@ViewBag.DateFrom"
+               class="form-control form-control-sm" aria-label="From date" />
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qDateTo">To</label>
+        <input id="qDateTo" type="date" name="dateTo" value="@ViewBag.DateTo"
+               class="form-control form-control-sm" aria-label="To date" />
+    </div>
+
+    <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
+    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+    <div class="q-filter-group q-filter-actions">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Filter</button>
+        <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+</form>
+
+<!-- BULK BAR -->
+<div id="qBulkBar" class="q-bulkbar">
+    <span class="bulk-msg"><span id="qBulkCount">0</span> selected</span>
+    <div class="bulk-actions">
+        <button type="button" class="btn btn-sm btn-danger" id="qBulkDeleteBtn">
+            <i class="bi bi-trash me-1"></i>Delete Selected
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="qBulkClearBtn">Clear</button>
+    </div>
+</div>
+
+<!-- TABLE -->
+<div class="q-table table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead>
+            <tr>
+                <th class="q-check">
+                    <input type="checkbox" id="qSelectAll" title="Select all" />
+                </th>
+                <th class="q-sno">#</th>
+                <th>Number</th>
+                <th>Lead / Project</th>
+                <th>Created By</th>
+                <th>Date</th>
+                <th class="text-end">Amount</th>
+                <th>Status</th>
+                <th>Approval</th>
+                <th class="text-center" style="width:180px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @{
+            var sno = ((Model.Page - 1) * Model.PageSize) + 1;
+        }
+        @foreach (var q in Model.Quotations)
+        {
+            var statusClass = q.Status switch
+            {
+                "Sent"      => "q-badge-sent",
+                "Accepted"  => "q-badge-accepted",
+                "Rejected"  => "q-badge-rejected",
+                "Expired"   => "q-badge-expired",
+                "Cancelled" => "q-badge-cancelled",
+                _           => "q-badge-draft"
+            };
+            var apprClass = q.ApprovalStatus switch
+            {
+                "Approved" => "q-appr-approved",
+                "Rejected" => "q-appr-rejected",
+                _          => "q-appr-pending"
+            };
+            var isLocked = q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected";
+            <tr data-id="@q.Id">
+                <td class="q-check" style="text-align:center;">
+                    <input type="checkbox" class="q-row-check" value="@q.Id"
+                           @(isLocked ? "disabled" : "") />
+                </td>
+                <td class="q-sno">@sno</td>
+                <td>
+                    <a asp-action="Details" asp-route-id="@q.Id" class="q-num">@q.QuotationNumber</a>
+                </td>
+                <td>
+                    <div class="q-lead">@(q.Lead?.FullName ?? "—")</div>
+                    <div class="q-lead-sub">
+                        @if (!string.IsNullOrWhiteSpace(q.ProjectName)) { <span>@q.ProjectName</span> }
+                        @if (!string.IsNullOrWhiteSpace(q.UnitNumber)) { <span> · Unit @q.UnitNumber</span> }
+                        @if (q.Lead?.Phone != null) { <span> · @q.Lead.Phone</span> }
+                    </div>
+                </td>
+                <td>
+                    <div style="font-size:.82rem;font-weight:600;">@(q.CreatedByDisplayName ?? "—")</div>
+                    <div class="q-lead-sub">@(q.CreatedByUserName ?? "")</div>
+                </td>
+                <td>
+                    <div style="font-size:.82rem;">@q.QuotationDate.ToString("dd MMM yy")</div>
+                    @if (q.ValidUntil.HasValue)
+                    {
+                        <div class="q-lead-sub">Valid till @q.ValidUntil.Value.ToString("dd MMM")</div>
+                    }
+                </td>
+                <td class="text-end q-amount">₹@q.GrandTotal.ToString("N0")</td>
+                <td><span class="q-badge @statusClass">@q.Status</span></td>
+                <td><span class="q-approval @apprClass">@q.ApprovalStatus</span></td>
+                <td>
+                <div class="q-actions">
+                    <button type="button" class="q-btn btn-view-quotation"
+                            data-quotation='@QuotationJson(q)'
+                            data-bs-toggle="modal" data-bs-target="#viewQuotationModal"
+                            title="View">
+                        <img src="~/logos/eye.png" alt="View" style="width:20px;height:20px;" />
+                    </button>
+                    <a asp-action="Pdf" asp-route-id="@q.Id" target="_blank" class="q-btn" title="PDF">
+                        <img src="~/logos/document.png" alt="doc" style="width:20px;height:20px;" />
+                    </a>
+                    <a asp-action="Pdf" asp-route-id="@q.Id" asp-route-download="true" class="q-btn" title="Download PDF">
+                       <img src="~/logos/download.png" alt="download" style="width:20px;height:20px;" />
+                    </a>
+                    @if (q.ApprovalStatus == "Approved")
+                    {
+                        <button type="button" class="q-btn q-wa btn-wa-share"
+                                data-quotation='@QuotationJson(q)' title="Share on WhatsApp">
+                            <img src="~/logos/whatsapp.png" alt="WhatsApp" style="width:20px;height:20px;" />
+                        </button>
+                    }
+                    else if (q.ApprovalStatus == "Rejected")
+                    {
+                        <span class="q-btn" title="Rejected" style="color:#dc2626;cursor:default;">
+                            <i class="bi bi-x-circle-fill"></i>
+                        </span>
+                    }
+                    @if (canManage && q.ApprovalStatus != "Approved" && q.ApprovalStatus != "Rejected")
+                    {
+                        <button type="button" class="q-btn btn-edit-quotation"
+                                data-quotation='@QuotationJson(q)'
+                                data-bs-toggle="modal" data-bs-target="#editQuotationModal"
+                                title="Edit">
+                             <img src="~/logos/pencil.png" alt="EDIT" style="width:20px;height:20px;" />
+                        </button>
+                        <button type="button" class="q-btn danger btn-delete-quotation"
+                                data-id="@q.Id"
+                                data-title="@q.QuotationNumber"
+                                data-bs-toggle="modal" data-bs-target="#deleteQuotationModal"
+                                title="Delete">
+                            <img src="~/logos/delete.png" alt="delete" style="width:20px;height:20px;" />
+                        </button>
+                    }
+                </div>
+            </td>
+            </tr>
+            sno++;
+        }
+        @if (!Model.Quotations.Any())
+        {
+            <tr><td colspan="10">
+                <div class="q-empty">
+                    <i class="bi bi-file-earmark-plus"></i>
+                    No quotations found. <a asp-action="Create">Create the first one</a>.
+                </div>
+            </td></tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<!-- PAGINATION -->
+@if (Model.TotalPages > 1)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3 small">
+        <div class="text-muted">Page @Model.Page of @Model.TotalPages</div>
+        <div class="d-flex gap-1">
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page <= 1 ? "disabled" : "")"
+               asp-action="Index" asp-route-page="@(Model.Page - 1)"
+               asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus"
+               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize"
+               asp-route-dateFrom="@ViewBag.DateFrom" asp-route-dateTo="@ViewBag.DateTo"
+               asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">Prev</a>
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page >= Model.TotalPages ? "disabled" : "")"
+               asp-action="Index" asp-route-page="@(Model.Page + 1)"
+               asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus"
+               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize"
+               asp-route-dateFrom="@ViewBag.DateFrom" asp-route-dateTo="@ViewBag.DateTo"
+               asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">Next</a>
+        </div>
+    </div>
+}
+
+<partial name="_CreateQuotationModal" />
+<partial name="_ViewQuotationModal" />
+<partial name="_EditQuotationModal" />
+<partial name="_DeleteQuotationModal" />
+<partial name="_RejectQuotationModal" />
+
+<div class="modal fade" id="approveShareModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-bottom">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-whatsapp text-success me-2"></i>Approve &amp; Share <span id="asQuoteNo" class="text-primary"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center gap-2 p-2 border rounded bg-light mb-3">
+                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:38px;height:38px;font-weight:700;" id="asAvatar">?</div>
+                    <div>
+                        <div class="fw-semibold" id="asLeadName">—</div>
+                        <div class="small text-muted" id="asLeadMeta">—</div>
+                    </div>
+                </div>
+                <label class="form-label small fw-medium">WhatsApp Number</label>
+                <input id="asPhone" class="form-control form-control-sm mb-3" placeholder="10 digit number" />
+                <a id="asPdfLink" href="#" target="_blank" class="btn btn-outline-danger btn-sm w-100 mb-3">
+                    <i class="bi bi-file-pdf me-1"></i><span id="asPdfName">Quotation.pdf</span> — Preview
+                </a>
+                <label class="form-label small fw-medium">Message Template</label>
+                <textarea id="asMessage" rows="6" class="form-control"></textarea>
+                <small class="text-muted">You can use {lead}, {number}, {amount}</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="asShareBtn"><i class="bi bi-whatsapp me-1"></i>Share</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
+    <style> .ts-dropdown { z-index: 2000; } </style>
+<script>
+(function () {
+
+    const IS_ADMIN = @(isAdminUser ? "true" : "false");
+    const CAN_APPROVE = @(canApprove ? "true" : "false");
+    const ME_USER = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(User.Identity?.Name ?? ""));
+    const ME_NAME = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(User.FindFirst("FullName")?.Value ?? ""));
+    const isMine = q => (q.CreatedByUserName && q.CreatedByUserName === ME_USER)
+                    || (q.CreatedByDisplayName && q.CreatedByDisplayName === ME_NAME);
+
+    // ═══════════════════════════════════════════════════════
+    //  TOAST
+    // ═══════════════════════════════════════════════════════
+    const crmToast = (msg, type = 'success', ms = 4000) => {
+        let stack = document.getElementById('crmToastStack');
+        if (!stack) {
+            stack = document.createElement('div');
+            stack.id = 'crmToastStack';
+            stack.className = 'crm-toast-stack';
+            stack.setAttribute('aria-live', 'polite');
+            document.body.appendChild(stack);
+        }
+        const isErr = type === 'error';
+        const el = document.createElement('div');
+        el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+        el.setAttribute('role', isErr ? 'alert' : 'status');
+        el.style.setProperty('--t-ms', ms + 'ms');
+        el.innerHTML =
+            '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+            (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+            '<div class="crm-toast__body"></div>' +
+            '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+            '<span class="crm-toast__bar"></span>';
+        el.querySelector('.crm-toast__body').textContent = msg;
+        const close = () => {
+            if (el.classList.contains('is-leaving')) return;
+            el.classList.add('is-leaving');
+            el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+        };
+        el.querySelector('.crm-toast__close').addEventListener('click', close);
+        el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+        stack.appendChild(el);
+    };
+
+    function qToast(msg, type = 'success') { crmToast(msg, type); }
+    window.qToast = qToast;
+
+    // ═══════════════════════════════════════════════════════
+    //  FLASH
+    // ═══════════════════════════════════════════════════════
+    (function () {
+        try {
+            const raw = sessionStorage.getItem('crmFlash');
+            if (!raw) return;
+            sessionStorage.removeItem('crmFlash');
+            const f = JSON.parse(raw);
+            crmToast(f.msg, f.type || 'success');
+        } catch (e) { }
+    })();
+
+    // ═══════════════════════════════════════════════════════
+    //  HELPERS
+    // ═══════════════════════════════════════════════════════
+    function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, c =>
+            ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function escAttr(s) { return esc(s).replace(/"/g, '&quot;'); }
+    function fmtDate(s) {
+        if (!s) return '—';
+        try {
+            return new Date(s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+        } catch { return s; }
+    }
+    function fmtMoney(v) {
+        return '₹' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // ═══════════════════════════════════════════════════════
+    //  EDIT MODAL — recalc totals
+    // ═══════════════════════════════════════════════════════
+    function recalcEditModal() {
+        const tbody = document.querySelector('#editItemsTable tbody');
+        if (!tbody) return;
+        let subtotal = 0;
+        tbody.querySelectorAll('tr').forEach(tr => {
+            const qty = parseFloat(tr.querySelector('.eq-qty')?.value) || 0;
+            const rate = parseFloat(tr.querySelector('.eq-rate')?.value) || 0;
+            const amt = qty * rate;
+            const amtEl = tr.querySelector('.eq-amt');
+            if (amtEl) amtEl.textContent = '₹' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+            subtotal += amt;
+        });
+        const discount = parseFloat(document.getElementById('editDiscount')?.value) || 0;
+        const taxPct = parseFloat(document.getElementById('editTaxPercent')?.value) || 0;
+        const taxable = Math.max(0, subtotal - discount);
+        const tax = Math.round(taxable * taxPct) / 100;
+        const $ = id => document.getElementById(id);
+        if ($('editSubtotal')) $('editSubtotal').textContent = '₹' + subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        if ($('editDiscountShow')) $('editDiscountShow').textContent = '- ₹' + discount.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        if ($('editTaxAmount')) $('editTaxAmount').textContent = '₹' + tax.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        if ($('editGrandTotal')) $('editGrandTotal').textContent = '₹' + (taxable + tax).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    }
+    window.recalcEditModal = recalcEditModal;
+
+    // Lead selectors
+    function initLeadSelect(elementId, onSelected) {
+        const element = document.getElementById(elementId);
+        if (!element || !window.TomSelect || element.tomselect) return element?.tomselect || null;
+
+        return new TomSelect(element, {
+            valueField: 'id',
+            labelField: 'name',
+            searchField: ['name', 'phone', 'email'],
+            placeholder: 'Search lead by name, phone or email…',
+            maxOptions: 25,
+            preload: 'focus',
+            openOnFocus: true,
+            dropdownParent: 'body',
+            loadThrottle: 250,
+            load: function (query, callback) {
+                query = (query || '').trim();
+                fetch('/Quotations/LeadSearch?term=' + encodeURIComponent(query.trim()), {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(response => {
+                    if (!response.ok) throw new Error('Lead search failed');
+                    return response.json();
+                })
+                .then(rows => callback(rows))
+                .catch(() => callback());
+            },
+            render: {
+                option: (item, escape) => `<div class="py-1">
+                    <div class="fw-semibold">${escape(item.name || '')}</div>
+                    <div class="small text-muted">${escape(item.phone || '')}${item.email ? ' · ' + escape(item.email) : ''}</div>
+                </div>`,
+                item: (item, escape) => `<div>${escape(item.name || '')}</div>`
+            },
+            onChange: function (value) {
+                const selected = this.options[value];
+                if (selected && onSelected) onSelected(selected);
+            }
+        });
+    }
+
+    const createLeadTS = initLeadSelect('createLeadSelect', lead => {
+        document.getElementById('createLeadAvatar').textContent = (lead.name || '?').charAt(0).toUpperCase();
+        document.getElementById('createLeadName').textContent = lead.name || '—';
+        document.getElementById('createLeadMeta').textContent = [lead.phone, lead.email].filter(Boolean).join(' · ') || '—';
+    });
+    window.editLeadTS = initLeadSelect('editLeadSelect', lead => {
+        document.getElementById('editLeadAvatar').textContent = (lead.name || '?').charAt(0).toUpperCase();
+        document.getElementById('editLeadName').textContent = lead.name || '—';
+        document.getElementById('editLeadMeta').textContent = [lead.phone, lead.email].filter(Boolean).join(' · ') || '—';
+    });
+
+    document.getElementById('createQuotationModal')?.addEventListener('hidden.bs.modal', () => {
+        if (createLeadTS) createLeadTS.clear(true);
+        document.getElementById('createLeadName').textContent = '—';
+        document.getElementById('createLeadMeta').textContent = '—';
+        document.getElementById('createLeadAvatar').textContent = '?';
+    });
+
+    // Items input / add / remove
+    document.addEventListener('input', (e) => {
+        if (e.target.matches('.eq-qty, .eq-rate, #editDiscount, #editTaxPercent')) recalcEditModal();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.eq-remove')) {
+            const tbody = document.querySelector('#editItemsTable tbody');
+            if (tbody && tbody.querySelectorAll('tr').length > 1) {
+                e.target.closest('tr').remove();
+                recalcEditModal();
+            }
+        }
+        if (e.target.id === 'editAddRow') {
+            const tbody = document.querySelector('#editItemsTable tbody');
+            if (!tbody) return;
+            const idx = tbody.querySelectorAll('tr').length;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td><input name="Items[${idx}].Description" class="form-control form-control-sm" required /></td>
+                <td><input name="Items[${idx}].Quantity" value="1" type="number" step="0.01" class="form-control form-control-sm eq-qty" /></td>
+                <td><input name="Items[${idx}].Unit" value="Unit" class="form-control form-control-sm" /></td>
+                <td><input name="Items[${idx}].Rate" type="number" step="0.01" class="form-control form-control-sm eq-rate" /></td>
+                <td class="eq-amt text-end">₹0.00</td>
+                <td><button type="button" class="btn btn-sm btn-link text-danger eq-remove"><i class="bi bi-x-lg"></i></button></td>`;
+            tbody.appendChild(tr);
+        }
+    });
+
+    // MAIN CLICK HANDLER
+    document.addEventListener('click', async (e) => {
+
+        const delBtn = e.target.closest('.btn-delete-quotation');
+        if (delBtn) {
+            document.getElementById('deleteQuotationId').value = delBtn.dataset.id;
+            document.getElementById('deleteQuotationTitle').textContent = delBtn.dataset.title || 'this quotation';
+            return;
+        }
+
+        const approveBtn = e.target.closest('.btn-approve-quotation');
+        if (approveBtn) {
+            if (!confirm('Approve this quotation?')) return;
+            const token = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value;
+            try {
+                const res = await fetch('/Quotations/Approve', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token || '', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new URLSearchParams({ id: approveBtn.dataset.id, __RequestVerificationToken: token || '' })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                    window.location.reload();
+                } else {
+                    qToast(data.message || 'Failed.', 'error');
+                }
+            } catch { qToast('Network error', 'error'); }
+            return;
+        }
+
+        const rejectBtn = e.target.closest('.btn-reject-quotation');
+        if (rejectBtn) {
+            document.getElementById('rejectQuotationId').value = rejectBtn.dataset.id;
+            document.getElementById('rejectQuotationTitle').textContent = rejectBtn.dataset.title || 'this quotation';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectQuotationModal')).show();
+            return;
+        }
+
+        // VIEW
+        const viewBtn = e.target.closest('.btn-view-quotation');
+        if (viewBtn) {
+            let q;
+            try { q = JSON.parse(viewBtn.dataset.quotation); } catch { return; }
+
+            const approveViewBtn = document.querySelector('#viewQuotationModal .btn-approve-quotation');
+            const rejectViewBtn = document.querySelector('#viewQuotationModal .btn-reject-quotation');
+            if (approveViewBtn && rejectViewBtn) {
+                if (q.ApprovalStatus === 'Pending' && CAN_APPROVE && (IS_ADMIN || !isMine(q))) {
+                    approveViewBtn.classList.remove('d-none');
+                    rejectViewBtn.classList.remove('d-none');
+                    approveViewBtn.dataset.id = q.Id;
+                    rejectViewBtn.dataset.id = q.Id;
+                    rejectViewBtn.dataset.title = q.QuotationNumber || '';
+                } else {
+                    approveViewBtn.classList.add('d-none');
+                    rejectViewBtn.classList.add('d-none');
+                }
+            }
+
+            document.getElementById('vqTitle').textContent = q.QuotationNumber || 'Quotation';
+            document.getElementById('vqSubtitle').textContent =
+                (q.LeadName || '—') + ' · ' + fmtDate(q.QuotationDateStr);
+
+            document.getElementById('vqGrandTotal').textContent = fmtMoney(q.GrandTotal);
+            document.getElementById('vqTax').textContent = fmtMoney(q.TaxAmount);
+            document.getElementById('vqDiscount').textContent = fmtMoney(q.Discount);
+
+            document.getElementById('vqLead').textContent = q.LeadName || '—';
+            document.getElementById('vqProject').textContent = q.ProjectName || '—';
+            document.getElementById('vqUnit').textContent = q.UnitNumber || '—';
+            document.getElementById('vqPropertyType').textContent = q.PropertyType || '—';
+            document.getElementById('vqBHK').textContent = q.BHK || '—';
+            document.getElementById('vqArea').textContent = q.AreaSqft ? Number(q.AreaSqft).toLocaleString('en-IN') + ' sq.ft.' : '—';
+            document.getElementById('vqLocation').textContent = q.Location || '—';
+
+            document.getElementById('vqStatus').textContent = q.Status || '—';
+            document.getElementById('vqApproval').textContent = q.ApprovalStatus || '—';
+            document.getElementById('vqCreatedBy').textContent = q.CreatedByDisplayName || '—';
+            document.getElementById('vqCreatedAt').textContent = fmtDate(q.CreatedAt);
+            document.getElementById('vqValidUntil').textContent = q.ValidUntilStr ? fmtDate(q.ValidUntilStr) : '—';
+            document.getElementById('vqApprovedBy').textContent = q.ApprovedBy || '—';
+
+            const tbody = document.querySelector('#vqItemsTable tbody');
+            tbody.innerHTML = '';
+            if (q.Items && q.Items.length) {
+                q.Items.forEach(i => {
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${esc(i.Description)}</td>
+                            <td class="text-end">${Number(i.Quantity).toFixed(2)}</td>
+                            <td>${esc(i.Unit || '—')}</td>
+                            <td class="text-end">₹${Number(i.Rate).toFixed(2)}</td>
+                            <td class="text-end fw-semibold">₹${Number(i.Amount).toFixed(2)}</td>
+                        </tr>`;
+                });
+            } else {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-muted text-center">No items</td></tr>';
+            }
+
+            const notesSection = document.getElementById('vqNotesSection');
+            const hasNotes = q.Notes || q.PaymentPlan || q.TermsAndConditions;
+            notesSection.style.display = hasNotes ? '' : 'none';
+            document.getElementById('vqNotes').textContent = q.Notes || '—';
+            document.getElementById('vqPlan').textContent = q.PaymentPlan || '—';
+            document.getElementById('vqTerms').textContent = q.TermsAndConditions || '—';
+            document.getElementById('vqPlanWrap').style.display = q.PaymentPlan ? '' : 'none';
+            document.getElementById('vqTermsWrap').style.display = q.TermsAndConditions ? '' : 'none';
+
+            document.getElementById('vqPreviewPdf').href = `/Quotations/Pdf/${q.Id}`;
+            document.getElementById('vqDownloadPdf').href = `/Quotations/Pdf/${q.Id}?download=true`;
+            return;
+        }
+
+        // EDIT
+        const editBtn = e.target.closest('.btn-edit-quotation');
+        if (!editBtn) return;
+
+        let q;
+        try { q = JSON.parse(editBtn.dataset.quotation); } catch { return; }
+
+        const form = document.getElementById('editQuotationForm');
+        if (!form) return;
+
+        document.getElementById('editQuotationId').value = q.Id;
+        if (window.editLeadTS) {
+            window.editLeadTS.clear(true);
+            if (q.LeadId) {
+                window.editLeadTS.addOption({ id: String(q.LeadId), name: q.LeadName || 'Lead', phone: q.LeadPhone || '', email: q.LeadEmail || '' });
+                window.editLeadTS.setValue(String(q.LeadId), true);
+            }
+        }
+        document.getElementById('editQuotationDate').value = q.QuotationDateStr || '';
+        document.getElementById('editValidUntil').value = q.ValidUntilStr || '';
+        document.getElementById('editDealId').value = q.DealId || '';
+        document.getElementById('editProjectName').value = q.ProjectName || '';
+        document.getElementById('editUnitNumber').value = q.UnitNumber || '';
+        document.getElementById('editPropertyType').value = q.PropertyType || '';
+        document.getElementById('editBHK').value = q.BHK || '';
+        document.getElementById('editAreaSqft').value = q.AreaSqft || '';
+        document.getElementById('editLocation').value = q.Location || '';
+        document.getElementById('editDiscount').value = q.Discount || 0;
+        document.getElementById('editTaxPercent').value = q.TaxPercent || 0;
+        document.getElementById('editNotes').value = q.Notes || '';
+        document.getElementById('editPaymentPlan').value = q.PaymentPlan || '';
+        document.getElementById('editTerms').value = q.TermsAndConditions || '';
+
+        document.getElementById('editLeadAvatar').textContent = (q.LeadName || '?').charAt(0).toUpperCase();
+        document.getElementById('editLeadName').textContent = q.LeadName || '—';
+        document.getElementById('editLeadMeta').textContent = [q.LeadPhone, q.LeadEmail].filter(Boolean).join(' · ') || '—';
+
+        const tbody = document.querySelector('#editItemsTable tbody');
+        tbody.innerHTML = '';
+        (q.Items || []).forEach((item, idx) => {
+            tbody.innerHTML += `
+                <tr>
+                    <td><input name="Items[${idx}].Description" value="${escAttr(item.Description)}" class="form-control form-control-sm" required /></td>
+                    <td><input name="Items[${idx}].Quantity" value="${item.Quantity}" type="number" step="0.01" class="form-control form-control-sm eq-qty" /></td>
+                    <td><input name="Items[${idx}].Unit" value="${escAttr(item.Unit || 'Unit')}" class="form-control form-control-sm" /></td>
+                    <td><input name="Items[${idx}].Rate" value="${item.Rate}" type="number" step="0.01" class="form-control form-control-sm eq-rate" /></td>
+                    <td class="eq-amt text-end">₹${Number(item.Amount).toFixed(2)}</td>
+                    <td><button type="button" class="btn btn-sm btn-link text-danger eq-remove"><i class="bi bi-x-lg"></i></button></td>
+                </tr>`;
+        });
+        if (!q.Items || q.Items.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td><input name="Items[0].Description" class="form-control form-control-sm" required /></td>
+                    <td><input name="Items[0].Quantity" value="1" type="number" step="0.01" class="form-control form-control-sm eq-qty" /></td>
+                    <td><input name="Items[0].Unit" value="Unit" class="form-control form-control-sm" /></td>
+                    <td><input name="Items[0].Rate" type="number" step="0.01" class="form-control form-control-sm eq-rate" /></td>
+                    <td class="eq-amt text-end">₹0.00</td>
+                    <td><button type="button" class="btn btn-sm btn-link text-danger eq-remove"><i class="bi bi-x-lg"></i></button></td>
+                </tr>`;
+        }
+
+        recalcEditModal();
+    });
+
+    // EDIT FORM SUBMIT
+    document.getElementById('editQuotationForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const submitBtn = form.querySelector('button[type="submit"]');
+        const oldHtml = submitBtn.innerHTML;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+        const summary = document.getElementById('eqValidationSummary');
+        summary?.classList.add('d-none');
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const ct = res.headers.get('content-type') || '';
+            if (ct.includes('application/json')) {
+                const data = await res.json();
+                if (data.ok) {
+                    sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                    window.location.reload();
+                } else {
+                    const errs = data.errors?.length ? data.errors : [data.message || 'Failed'];
+                    document.getElementById('eqValidationErrors').innerHTML = errs.map(x => `<li>${esc(x)}</li>`).join('');
+                    summary?.classList.remove('d-none');
+                    qToast(data.message || 'Failed', 'error');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = oldHtml;
+                }
+            } else {
+                window.location.reload();
+            }
+        } catch {
+            qToast('Network error', 'error');
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = oldHtml;
+        }
+    });
+
+    // DELETE FORM SUBMIT
+    document.getElementById('deleteQuotationForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const btn = document.getElementById('confirmDeleteQuotationBtn');
+        const oldHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting…';
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await res.json();
+            if (data.ok) {
+                sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                window.location.reload();
+            } else {
+                qToast(data.message || 'Delete failed.', 'error');
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+        } catch {
+            qToast('Network error', 'error');
+            btn.disabled = false;
+            btn.innerHTML = oldHtml;
+        }
+    });
+
+    // REJECT FORM SUBMIT
+    document.getElementById('rejectQuotationForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const form = e.target;
+        const token = form.querySelector('[name="__RequestVerificationToken"]').value;
+        const id = form.querySelector('[name="id"]').value;
+        const reason = form.querySelector('[name="reason"]').value;
+        if (!reason || !reason.trim()) { qToast('Reason is required.', 'error'); return; }
+
+        try {
+            const res = await fetch('/Quotations/Reject', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'RequestVerificationToken': token
+                },
+                body: new URLSearchParams({ id, reason, __RequestVerificationToken: token })
+            });
+            const data = await res.json();
+            if (data.ok) {
+                sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                bootstrap.Modal.getInstance(document.getElementById('rejectQuotationModal'))?.hide();
+                setTimeout(() => window.location.reload(), 300);
+            } else {
+                qToast(data.message || 'Failed.', 'error');
+            }
+        } catch {
+            qToast('Network error', 'error');
+        }
+    });
+
+    // WHATSAPP SHARE
+    let asQ = null, asBlob = null;
+    const asModalEl = document.getElementById('approveShareModal');
+    const TPL_KEY = 'qWaTemplate';
+    const DEFAULT_TPL = 'Hello {lead},\n\nPlease find attached your quotation {number} of {amount}.\n\nFeel free to contact us for any questions.\n\nThank you.';
+
+    function waPhone(raw) {
+        let d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
+        if (d.length === 10) d = '91' + d;
+        return d.length >= 11 ? d : '';
+    }
+    function fillTpl(t, q) {
+        return t.replace(/\{lead\}/g, q.LeadName || '')
+                .replace(/\{number\}/g, q.QuotationNumber || '')
+                .replace(/\{amount\}/g, fmtMoney(q.GrandTotal));
+    }
+    function openShareModal(q) {
+        asQ = q; asBlob = null;
+        document.getElementById('asQuoteNo').textContent = q.QuotationNumber || '';
+        document.getElementById('asAvatar').textContent = (q.LeadName || '?').charAt(0).toUpperCase();
+        document.getElementById('asLeadName').textContent = q.LeadName || '—';
+        document.getElementById('asLeadMeta').textContent = [q.LeadPhone, q.LeadEmail].filter(Boolean).join(' · ') || '—';
+        document.getElementById('asPhone').value = q.LeadPhone || '';
+        document.getElementById('asPdfName').textContent = (q.QuotationNumber || 'Quotation') + '.pdf';
+        document.getElementById('asPdfLink').href = '/Quotations/Pdf/' + q.Id;
+        document.getElementById('asMessage').value = localStorage.getItem(TPL_KEY) || DEFAULT_TPL;
+        document.getElementById('asShareBtn').disabled = false;
+
+        fetch('/Quotations/Pdf/' + q.Id + '?download=true', { credentials: 'same-origin' })
+            .then(r => r.ok ? r.blob() : null).then(b => { asBlob = b; }).catch(() => { });
+
+        bootstrap.Modal.getOrCreateInstance(asModalEl).show();
+    }
+
+    document.addEventListener('click', (e) => {
+        const waBtn = e.target.closest('.btn-wa-share');
+        if (!waBtn) return;
+        let q; try { q = JSON.parse(waBtn.dataset.quotation); } catch { return; }
+        if (q.ApprovalStatus !== 'Approved') return;
+        openShareModal(q);
+    });
+
+    document.getElementById('asShareBtn')?.addEventListener('click', async () => {
+        if (!asQ) return;
+        const btn = document.getElementById('asShareBtn');
+        const phone = waPhone(document.getElementById('asPhone').value);
+        if (!phone) { qToast('Enter a valid WhatsApp number.', 'error'); return; }
+        const tplRaw = document.getElementById('asMessage').value;
+        localStorage.setItem(TPL_KEY, tplRaw);
+        const text = fillTpl(tplRaw, asQ);
+
+        const file = asBlob ? new File([asBlob], (asQ.QuotationNumber || 'Quotation') + '.pdf', { type: 'application/pdf' }) : null;
+        const canShareFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+        const waWin = canShareFile ? null : window.open('', '_blank');
+
+        btn.disabled = true;
+        try {
+            if (canShareFile) {
+                await navigator.share({ files: [file], text, title: asQ.QuotationNumber });
+            } else {
+                if (asBlob) {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(asBlob);
+                    a.download = (asQ.QuotationNumber || 'Quotation') + '.pdf';
+                    document.body.appendChild(a); a.click(); a.remove();
+                }
+                const url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
+                if (waWin) waWin.location.href = url; else window.open(url, '_blank');
+            }
+            bootstrap.Modal.getInstance(asModalEl)?.hide();
+        } catch (err) {
+            waWin?.close();
+            if (err && err.name !== 'AbortError') qToast('Share failed. Please try again.', 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // BULK SELECTION + BULK DELETE
+    (function () {
+        const selectAll = document.getElementById('qSelectAll');
+        const bulkBar = document.getElementById('qBulkBar');
+        const countLabel = document.getElementById('qBulkCount');
+        const clearButton = document.getElementById('qBulkClearBtn');
+        const deleteButton = document.getElementById('qBulkDeleteBtn');
+        if (!selectAll || !bulkBar || !countLabel || !clearButton || !deleteButton) return;
+
+        const checkboxes = () => [...document.querySelectorAll('.q-row-check:not(:disabled)')];
+
+        function updateSelection() {
+            const boxes = checkboxes();
+            const selected = boxes.filter(cb => cb.checked);
+            countLabel.textContent = selected.length;
+            bulkBar.classList.toggle('show', selected.length > 0);
+            selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
+            selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
+            document.querySelectorAll('.q-row-check').forEach(cb => {
+                cb.closest('tr')?.classList.toggle('selected', cb.checked);
+            });
+        }
+
+        selectAll.addEventListener('change', () => {
+            checkboxes().forEach(cb => { cb.checked = selectAll.checked; });
+            updateSelection();
+        });
+
+        document.addEventListener('change', (ev) => {
+            if (ev.target.matches('.q-row-check')) updateSelection();
+        });
+
+        clearButton.addEventListener('click', () => {
+            document.querySelectorAll('.q-row-check').forEach(cb => { cb.checked = false; });
+            selectAll.checked = false;
+            selectAll.indeterminate = false;
+            updateSelection();
+        });
+
+        deleteButton.addEventListener('click', async () => {
+            const ids = [...new Set(
+                checkboxes()
+                    .filter(cb => cb.checked && !cb.disabled)
+                    .map(cb => Number(cb.value))
+                    .filter(id => Number.isInteger(id) && id > 0)
+            )];
+            if (!ids.length) { qToast('Please select at least one deletable quotation.', 'error'); return; }
+            if (!window.confirm(`Delete ${ids.length} quotation(s)? This cannot be undone.`)) return;
+
+            const token = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value;
+            const formData = new FormData();
+            ids.forEach(id => formData.append('ids', id));
+            formData.append('__RequestVerificationToken', token || '');
+
+            const oldHtml = deleteButton.innerHTML;
+            deleteButton.disabled = true;
+            deleteButton.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Deleting…';
+
+            try {
+                const res = await fetch('/Quotations/BulkDelete', {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': token || '', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: formData
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) throw new Error(data.message || 'Unable to delete.');
+                sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                window.location.reload();
+            } catch (err) {
+                qToast(err.message || 'Delete failed.', 'error');
+                deleteButton.disabled = false;
+                deleteButton.innerHTML = oldHtml;
+            }
+        });
+
+        updateSelection();
+    })();
+
+})();
+</script>
+<script>
+    // CREATE MODAL — Items + totals
+(function () {
+    const tbody = document.querySelector('#createItemsTable tbody');
+    if (!tbody) return;
+
+    function addRow() {
+        const idx = tbody.querySelectorAll('tr').length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td><input name="Items[${idx}].Description" class="form-control form-control-sm" required /></td>
+            <td><input name="Items[${idx}].Quantity" value="1" type="number" step="0.01" class="form-control form-control-sm cq-qty" /></td>
+            <td><input name="Items[${idx}].Unit" value="Unit" class="form-control form-control-sm" /></td>
+            <td><input name="Items[${idx}].Rate" type="number" step="0.01" class="form-control form-control-sm cq-rate" /></td>
+            <td class="cq-amt text-end">₹0.00</td>
+            <td><button type="button" class="btn btn-sm btn-link text-danger cq-remove"><i class="bi bi-x-lg"></i></button></td>`;
+        tbody.appendChild(tr);
+    }
+    addRow();
+
+    function recalc() {
+        let subtotal = 0;
+        tbody.querySelectorAll('tr').forEach(tr => {
+            const qty = parseFloat(tr.querySelector('.cq-qty')?.value) || 0;
+            const rate = parseFloat(tr.querySelector('.cq-rate')?.value) || 0;
+            const amt = qty * rate;
+            const amtEl = tr.querySelector('.cq-amt');
+            if (amtEl) amtEl.textContent = '₹' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+            subtotal += amt;
+        });
+        const discount = parseFloat(document.getElementById('createDiscount')?.value) || 0;
+        const taxPct = parseFloat(document.getElementById('createTaxPercent')?.value) || 0;
+        const taxable = Math.max(0, subtotal - discount);
+        const tax = Math.round(taxable * taxPct) / 100;
+        const $ = id => document.getElementById(id);
+        if ($('createSubtotal')) $('createSubtotal').textContent = '₹' + subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        if ($('createDiscountShow')) $('createDiscountShow').textContent = '- ₹' + discount.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        if ($('createTaxAmount')) $('createTaxAmount').textContent = '₹' + tax.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+        if ($('createGrandTotal')) $('createGrandTotal').textContent = '₹' + (taxable + tax).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+    }
+    tbody.addEventListener('input', e => { if (e.target.matches('.cq-qty, .cq-rate')) recalc(); });
+    document.getElementById('createDiscount')?.addEventListener('input', recalc);
+    document.getElementById('createTaxPercent')?.addEventListener('input', recalc);
+
+    tbody.addEventListener('click', e => {
+        if (e.target.closest('.cq-remove') && tbody.querySelectorAll('tr').length > 1) {
+            e.target.closest('tr').remove();
+            recalc();
+        }
+    });
+    document.getElementById('createAddRow')?.addEventListener('click', addRow);
+    recalc();
+})();
+
+// CREATE FORM SUBMIT — AJAX
+document.getElementById('createQuotationForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const oldHtml = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+    const summary = document.getElementById('cqValidationSummary');
+    summary?.classList.add('d-none');
+
+    try {
+        const res = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+            const data = await res.json();
+            if (data.ok) {
+                sessionStorage.setItem('crmFlash', JSON.stringify({ msg: data.message, type: 'success' }));
+                window.location.href = data.redirectUrl || '/Quotations';
+            } else {
+                const errs = data.errors?.length ? data.errors : [data.message || 'Failed'];
+                document.getElementById('cqValidationErrors').innerHTML = errs.map(x => `<li>${esc(x)}</li>`).join('');
+                summary?.classList.remove('d-none');
+                summary?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                qToast(data.message || 'Failed', 'error');
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = oldHtml;
+            }
+        } else {
+            window.location.href = '/Quotations';
+        }
+    } catch {
+        qToast('Network error', 'error');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = oldHtml;
+    }
+});
+</script>
+}
