@@ -1,5 +1,6 @@
 ﻿@using MultiverseCRM.Services
 @inject IPlanLimitService PlanLimits
+@inject IPlanFeatureService PlanFeatures
 @{
         var cc = ViewContext.RouteData.Values["controller"]?.ToString();
         var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
@@ -11,7 +12,6 @@
         ("Dashboard", "bi-grid-1x2",     "Dashboard",      null),
         ("Leads",     "bi-funnel",       "Leads",          "leads.view"),
         ("FollowUps", "bi-alarm",        "Follow-ups",     "leads.view"),
-        ("Ads",       "bi-megaphone",    "Marketing & Ads",null),
         ("Deals",     "bi-briefcase",    "Deals",          "deals.view"),
         ("Projects",  "bi-folder2-open", "Projects",       "projects.view"),
         ("Properties","bi-house",        "Properties",     "projects.view")
@@ -32,6 +32,10 @@
     bool CanNav(string? ctrl, string? perm) =>
         ctrl == "Quotations" ? canQuotations : (perm == null || Can(perm));
     var overdueBadge = ViewBag.OverdueBadge as int?;
+    var features = await PlanFeatures.GetFeaturesAsync();
+
+    bool HasFeature(string key) =>
+        features.TryGetValue(key, out var enabled) && enabled;
 }
 
 <!DOCTYPE html>
@@ -168,25 +172,35 @@
 
     <!-- 2. Scrollable Nav Area -->
     <ul class="nav flex-column sidebar-nav">
-        @if (isSuperAdmin)
-        {
-            <li class="nav-item">
-                <a asp-controller="SuperAdmin" asp-action="Index" class="nav-link @(cc == "SuperAdmin" ? "active" : "")">
-                    <i class="bi bi-shield-lock"></i><span>Super Admin</span>
-                </a>
-            </li>
-        }
+       
+@if (isSuperAdmin)
+{
+    <li class="nav-item">
+        <a asp-controller="SuperAdmin" asp-action="Index"
+           class="nav-link @(cc == "SuperAdmin" ? "active" : "")">
+            <i class="bi bi-shield-lock"></i>
+            <span>Super Admin</span>
+        </a>
+    </li>
+}
         else
         {
+            @* Existing CRM Modules *@
             @foreach (var n in nav)
             {
-                @if (n.RequiredPerm != null && !Can(n.RequiredPerm)) { continue; }
-                
+                if (n.RequiredPerm != null && !Can(n.RequiredPerm))
+                {
+                    continue;
+                }
+
                 if (n.Ctrl != null)
                 {
                     <li class="nav-item">
-                        <a asp-controller="@n.Ctrl" asp-action="Index" class="nav-link @(cc == n.Ctrl ? "active" : "")">
-                            <i class="bi @n.Icon"></i><span>@n.Label</span>
+                        <a asp-controller="@n.Ctrl"
+                        asp-action="Index"
+                        class="nav-link @(cc == n.Ctrl ? "active" : "")">
+                            <i class="bi @n.Icon"></i>
+                            <span>@n.Label</span>
                         </a>
                     </li>
                 }
@@ -194,15 +208,16 @@
                 {
                     <li class="nav-item">
                         <span class="nav-link nav-soon">
-                            <i class="bi @n.Icon"></i><span>@n.Label</span><em>Soon</em>
+                            <i class="bi @n.Icon"></i>
+                            <span>@n.Label</span>
+                            <em>Soon</em>
                         </span>
                     </li>
                 }
             }
-        }
 
         @* ═══ FINANCIAL ACCORDION GROUP ═══ *@
-        @if (canSeeFinancial)
+        @if (canSeeFinancial && !isSuperAdmin)
         {
         <li class="nav-item nav-group @(isFinancialPage ? "is-current" : "")" id="financialGroup">
                 <button type="button" class="nav-group-toggle" aria-expanded="false" aria-haspopup="true">
@@ -223,6 +238,53 @@
                     }
                 </ul>
             </li>
+        }
+        
+            @* Plan-Based Dummy Modules - Render Only Once *@
+
+            @if (HasFeature("Integrations"))
+            {
+                <li class="nav-item">
+                    <span class="nav-link nav-soon">
+                        <i class="bi bi-plug"></i>
+                        <span>Integrations</span>
+                        <em>Soon</em>
+                    </span>
+                </li>
+            }
+
+            @if (HasFeature("Marketing"))
+            {
+                <li class="nav-item">
+                    <span class="nav-link nav-soon">
+                        <i class="bi bi-megaphone"></i>
+                        <span>Marketing</span>
+                        <em>Soon</em>
+                    </span>
+                </li>
+            }
+
+            @if (HasFeature("Ads"))
+            {
+                <li class="nav-item">
+                    <span class="nav-link nav-soon">
+                        <i class="bi bi-graph-up-arrow"></i>
+                        <span>Ads</span>
+                        <em>Soon</em>
+                    </span>
+                </li>
+            }
+
+                @if (HasFeature("Attendance"))
+                {
+                    <li class="nav-item">
+                        <span class="nav-link nav-soon">
+                            <i class="bi bi-calendar-check"></i>
+                            <span>Attendance</span>
+                            <em>Soon</em>
+                        </span>
+                    </li>
+                }
         }
         @if (!isSuperAdmin && Can("settings.manage"))
         {
