@@ -5,47 +5,47 @@
         || User.HasClaim("permission", "financial.manage")
         || User.FindFirst("IsSuperAdmin")?.Value == "true";
 
-        var isAdminUser = User.FindFirst("IsSuperAdmin")?.Value == "true" || User.IsInRole("Admin");
-        var canApprove = isAdminUser || User.HasClaim("permission", "quotations.approve") || User.HasClaim("permission", "financial.approve");
+    var isAdminUser = User.FindFirst("IsSuperAdmin")?.Value == "true" || User.IsInRole("Admin");
+    var canApprove = isAdminUser || User.HasClaim("permission", "quotations.approve") || User.HasClaim("permission", "financial.approve");
 
-        string QuotationJson(MultiverseCRM.Models.Quotation q) => System.Text.Json.JsonSerializer.Serialize(new
+    string QuotationJson(MultiverseCRM.Models.Quotation q) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        q.Id,
+        q.QuotationNumber,
+        LeadId = q.LeadId,
+        LeadName = q.Lead?.FullName,
+        LeadPhone = q.Lead?.Phone,
+        LeadEmail = q.Lead?.Email,
+        QuotationDateStr = q.QuotationDate.ToString("yyyy-MM-dd"),
+        ValidUntilStr = q.ValidUntil?.ToString("yyyy-MM-dd"),
+        q.DealId,
+        q.ProjectName,
+        q.UnitNumber,
+        q.PropertyType,
+        q.BHK,
+        q.AreaSqft,
+        q.Location,
+        q.SubTotal,
+        q.TaxPercent,
+        q.TaxAmount,
+        q.Discount,
+        q.GrandTotal,
+        q.Status,
+        q.ApprovalStatus,
+        q.Notes,
+        q.PaymentPlan,
+        q.TermsAndConditions,
+        q.CreatedByDisplayName,
+        q.CreatedByUserName,
+        q.CreatedAt,
+        q.ApprovedBy,
+        q.ApprovedAt,
+        q.RejectionReason,
+        Items = q.Items.OrderBy(i => i.SortOrder).Select(i => new
         {
-            q.Id,
-            q.QuotationNumber,
-            LeadId = q.LeadId,
-            LeadName = q.Lead?.FullName,
-            LeadPhone = q.Lead?.Phone,
-            LeadEmail = q.Lead?.Email,
-            QuotationDateStr = q.QuotationDate.ToString("yyyy-MM-dd"),
-            ValidUntilStr = q.ValidUntil?.ToString("yyyy-MM-dd"),
-            q.DealId,
-            q.ProjectName,
-            q.UnitNumber,
-            q.PropertyType,
-            q.BHK,
-            q.AreaSqft,
-            q.Location,
-            q.SubTotal,
-            q.TaxPercent,
-            q.TaxAmount,
-            q.Discount,
-            q.GrandTotal,
-            q.Status,
-            q.ApprovalStatus,
-            q.Notes,
-            q.PaymentPlan,
-            q.TermsAndConditions,
-            q.CreatedByDisplayName,
-            q.CreatedByUserName,
-            q.CreatedAt,
-            q.ApprovedBy,
-            q.ApprovedAt,
-            q.RejectionReason,
-            Items = q.Items.OrderBy(i => i.SortOrder).Select(i => new
-            {
-                i.Description, i.Quantity, i.Unit, i.Rate, i.Amount
-            }).ToList()
-        });
+            i.Description, i.Quantity, i.Unit, i.Rate, i.Amount
+        }).ToList()
+    });
 }
 <style>
     /* ─── Toast ─── */
@@ -64,14 +64,19 @@
     .q-stat-value { font-size: 1.35rem; font-weight: 700; color: #0f172a; line-height: 1.1; margin-top: .2rem; }
     .q-stat-sub { font-size: .72rem; color: #94a3b8; margin-top: .2rem; }
 
+    /* Filter */
     .q-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
-                display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-    .q-filter input, .q-filter select { font-size: .85rem; min-width: 125px; }
-    .q-filter input[name="search"] { min-width: 220px; flex: 1 1 220px; }
-    @@media (max-width: 767.98px) {
-        .q-filter > * { flex: 1 1 100%; max-width: 100% !important; }
-        .q-table { overflow-x: auto; }
-        .q-bulkbar { flex-wrap: wrap; }
+                display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
+    .q-filter-group { display: flex; flex-direction: column; gap: .2rem; }
+    .q-filter-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em;
+                      color: #64748b; font-weight: 600; margin: 0; }
+    .q-filter input, .q-filter select { font-size: .85rem; }
+    .q-filter input[name="search"] { min-width: 220px; }
+    .q-filter input[type="date"] { width: 150px; }
+    .q-filter-actions { flex-direction: row; align-items: flex-end; gap: .5rem; }
+    @@media (max-width: 991.98px) {
+        .q-filter-group { flex: 1 1 45%; }
+        .q-filter-actions { flex: 1 1 100%; }
     }
 
     .q-table { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
@@ -107,6 +112,7 @@
     .q-btn:hover { background: #f1f5f9; border-color: #e2e8f0; color: #1e40af; }
     .q-btn.danger:hover { color: #dc2626; }
     .q-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .q-wa:hover { background: #dcfce7; border-color: #bbf7d0; }
 
     .q-empty { text-align: center; padding: 3rem 1rem; color: #94a3b8; }
     .q-empty i { font-size: 2.5rem; display: block; margin-bottom: .5rem; }
@@ -124,21 +130,12 @@
     /* Checkbox column */
     .q-check { width: 40px; text-align: center; }
     .q-check input { width: 16px; height: 16px; cursor: pointer; }
+    .q-check input:disabled { opacity: .4; cursor: not-allowed; }
     .q-table tbody tr td.q-check { padding: .65rem .25rem; }
     .q-table thead th.q-check { padding: .7rem .25rem; }
 
     /* S.No column */
     .q-sno { width: 50px; text-align: center; font-variant-numeric: tabular-nums; color: #64748b; font-weight: 600; }
-    .q-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
-     display: flex; flex-wrap: nowrap; gap: .5rem; align-items: center; }
-    .q-filter input, .q-filter select { font-size: .85rem; width: auto; flex: 0 0 auto; }
-    .q-filter input[name="search"] { flex: 1 1 200px; min-width: 160px; }
-    .q-filter input[type="date"] { width: 140px; }
-    .q-filter .btn { white-space: nowrap; flex: 0 0 auto; }
-    @@media (max-width: 991.98px) {
-        .q-filter { flex-wrap: wrap; }
-        .q-filter input[name="search"] { flex: 1 1 100%; }
-    }
 </style>
 
 <form id="antiForgeryForm" method="post" style="display:none;">@Html.AntiForgeryToken()</form>
@@ -149,7 +146,6 @@
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
         <h4 class="mb-0 fw-bold"><i class="bi bi-file-earmark-text me-2 text-primary"></i>Quotations</h4>
-        <small class="text-muted">@Model.FilteredCount of @Model.TotalCount quotation(s)</small>
     </div>
     <div class="d-flex gap-2 flex-wrap">
         <a asp-action="Report" class="btn btn-outline-secondary btn-sm">
@@ -194,33 +190,58 @@
 
 <!-- FILTERS -->
 <form method="get" asp-action="Index" class="q-filter">
-    <input type="text" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" style="max-width:220px;" placeholder="Search number, lead, phone, project…" />
-    <select name="status" class="form-select form-select-sm" style="max-width:150px;">
-        @foreach (var s in new[] { "All", "Draft", "Sent", "Accepted", "Rejected", "Cancelled" })
-        {
-            <option value="@s" selected="@(Model.ActiveStatus == s)">@s</option>
-        }
-    </select>
-    <select name="approvalStatus" class="form-select form-select-sm" style="max-width:150px;">
-        @foreach (var s in new[] { "All", "Pending", "Approved", "Rejected" })
-        {
-            <option value="@s" selected="@(Model.ActiveApprovalStatus == s)">@s</option>
-        }
-    </select>
-    <input type="date" name="dateFrom" value="@ViewBag.DateFrom" class="form-control form-control-sm" aria-label="From date" title="From date" />
-    <input type="date" name="dateTo" value="@ViewBag.DateTo" class="form-control form-control-sm" aria-label="To date" title="To date" />
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qSearch">Search</label>
+        <input id="qSearch" type="text" name="search" value="@Model.SearchTerm"
+               class="form-control form-control-sm"
+               placeholder="Number, lead, phone, project…" />
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qStatus">Status</label>
+        <select id="qStatus" name="status" class="form-select form-select-sm">
+            @foreach (var s in new[] { "All", "Draft", "Sent", "Accepted", "Rejected", "Cancelled" })
+            {
+                <option value="@s" selected="@(Model.ActiveStatus == s)">@s</option>
+            }
+        </select>
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qApproval">Approval</label>
+        <select id="qApproval" name="approvalStatus" class="form-select form-select-sm">
+            @foreach (var s in new[] { "All", "Pending", "Approved", "Rejected" })
+            {
+                <option value="@s" selected="@(Model.ActiveApprovalStatus == s)">@s</option>
+            }
+        </select>
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qDateFrom">From</label>
+        <input id="qDateFrom" type="date" name="dateFrom" value="@ViewBag.DateFrom"
+               class="form-control form-control-sm" aria-label="From date" />
+    </div>
+
+    <div class="q-filter-group">
+        <label class="q-filter-label" for="qDateTo">To</label>
+        <input id="qDateTo" type="date" name="dateTo" value="@ViewBag.DateTo"
+               class="form-control form-control-sm" aria-label="To date" />
+    </div>
+
     <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
-    <input type="hidden" name="pageSize" value="@Model.PageSize" /
+    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+    <div class="q-filter-group q-filter-actions">
         <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-funnel"></i> Filter</button>
         <a asp-action="Index" class="btn btn-sm btn-outline-secondary">Reset</a>
-    </form>
+    </div>
+</form>
 
 <!-- BULK BAR -->
-<div style="display:none; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:.55rem .85rem; margin-bottom:.75rem; align-items:center; gap:.75rem;">
-    <span style="font-size:.85rem; font-weight:600; color:#1e40af;">
-        <span id="qBulkCount">0</span> selected
-    </span>
-    <div style="margin-left:auto; display:flex; gap:.5rem;">
+<div id="qBulkBar" class="q-bulkbar">
+    <span class="bulk-msg"><span id="qBulkCount">0</span> selected</span>
+    <div class="bulk-actions">
         <button type="button" class="btn btn-sm btn-danger" id="qBulkDeleteBtn">
             <i class="bi bi-trash me-1"></i>Delete Selected
         </button>
@@ -271,7 +292,8 @@
             var isLocked = q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected";
             <tr data-id="@q.Id">
                 <td class="q-check" style="text-align:center;">
-                    <input type="checkbox" class="q-row-check" value="@q.Id" @(q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected" ? "disabled" : "") />
+                    <input type="checkbox" class="q-row-check" value="@q.Id"
+                           @(isLocked ? "disabled" : "") />
                 </td>
                 <td class="q-sno">@sno</td>
                 <td>
@@ -305,28 +327,41 @@
                             data-quotation='@QuotationJson(q)'
                             data-bs-toggle="modal" data-bs-target="#viewQuotationModal"
                             title="View">
-                        <i class="bi bi-eye"></i>
+                        <img src="~/logos/eye.png" alt="View" style="width:20px;height:20px;" />
                     </button>
                     <a asp-action="Pdf" asp-route-id="@q.Id" target="_blank" class="q-btn" title="PDF">
-                        <i class="bi bi-file-pdf"></i>
+                        <img src="~/logos/document.png" alt="doc" style="width:20px;height:20px;" />
                     </a>
                     <a asp-action="Pdf" asp-route-id="@q.Id" asp-route-download="true" class="q-btn" title="Download PDF">
-                        <i class="bi bi-download"></i>
+                       <img src="~/logos/download.png" alt="download" style="width:20px;height:20px;" />
                     </a>
+                    @if (q.ApprovalStatus == "Approved")
+                    {
+                        <button type="button" class="q-btn q-wa btn-wa-share"
+                                data-quotation='@QuotationJson(q)' title="Share on WhatsApp">
+                            <img src="~/logos/whatsapp.png" alt="WhatsApp" style="width:20px;height:20px;" />
+                        </button>
+                    }
+                    else if (q.ApprovalStatus == "Rejected")
+                    {
+                        <span class="q-btn" title="Rejected" style="color:#dc2626;cursor:default;">
+                            <i class="bi bi-x-circle-fill"></i>
+                        </span>
+                    }
                     @if (canManage && q.ApprovalStatus != "Approved" && q.ApprovalStatus != "Rejected")
                     {
                         <button type="button" class="q-btn btn-edit-quotation"
                                 data-quotation='@QuotationJson(q)'
                                 data-bs-toggle="modal" data-bs-target="#editQuotationModal"
                                 title="Edit">
-                            <i class="bi bi-pencil"></i>
+                             <img src="~/logos/pencil.png" alt="EDIT" style="width:20px;height:20px;" />
                         </button>
                         <button type="button" class="q-btn danger btn-delete-quotation"
                                 data-id="@q.Id"
                                 data-title="@q.QuotationNumber"
                                 data-bs-toggle="modal" data-bs-target="#deleteQuotationModal"
                                 title="Delete">
-                            <i class="bi bi-trash"></i>
+                            <img src="~/logos/delete.png" alt="delete" style="width:20px;height:20px;" />
                         </button>
                     }
                 </div>
@@ -356,11 +391,15 @@
             <a class="btn btn-sm btn-outline-secondary @(Model.Page <= 1 ? "disabled" : "")"
                asp-action="Index" asp-route-page="@(Model.Page - 1)"
                asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus"
-               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize" asp-route-dateFrom="@ViewBag.DateFrom" asp-route-dateTo="@ViewBag.DateTo" asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">Prev</a>
+               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize"
+               asp-route-dateFrom="@ViewBag.DateFrom" asp-route-dateTo="@ViewBag.DateTo"
+               asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">Prev</a>
             <a class="btn btn-sm btn-outline-secondary @(Model.Page >= Model.TotalPages ? "disabled" : "")"
                asp-action="Index" asp-route-page="@(Model.Page + 1)"
                asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus"
-               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize" asp-route-dateFrom="@ViewBag.DateFrom" asp-route-dateTo="@ViewBag.DateTo" asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">Next</a>
+               asp-route-approvalStatus="@Model.ActiveApprovalStatus" asp-route-pageSize="@Model.PageSize"
+               asp-route-dateFrom="@ViewBag.DateFrom" asp-route-dateTo="@ViewBag.DateTo"
+               asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">Next</a>
         </div>
     </div>
 }
@@ -370,6 +409,38 @@
 <partial name="_EditQuotationModal" />
 <partial name="_DeleteQuotationModal" />
 <partial name="_RejectQuotationModal" />
+
+<div class="modal fade" id="approveShareModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-bottom">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-whatsapp text-success me-2"></i>Approve &amp; Share <span id="asQuoteNo" class="text-primary"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center gap-2 p-2 border rounded bg-light mb-3">
+                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:38px;height:38px;font-weight:700;" id="asAvatar">?</div>
+                    <div>
+                        <div class="fw-semibold" id="asLeadName">—</div>
+                        <div class="small text-muted" id="asLeadMeta">—</div>
+                    </div>
+                </div>
+                <label class="form-label small fw-medium">WhatsApp Number</label>
+                <input id="asPhone" class="form-control form-control-sm mb-3" placeholder="10 digit number" />
+                <a id="asPdfLink" href="#" target="_blank" class="btn btn-outline-danger btn-sm w-100 mb-3">
+                    <i class="bi bi-file-pdf me-1"></i><span id="asPdfName">Quotation.pdf</span> — Preview
+                </a>
+                <label class="form-label small fw-medium">Message Template</label>
+                <textarea id="asMessage" rows="6" class="form-control"></textarea>
+                <small class="text-muted">You can use {lead}, {number}, {amount}</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-success" id="asShareBtn"><i class="bi bi-whatsapp me-1"></i>Share</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 @section Scripts {
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet">
@@ -386,7 +457,7 @@
                     || (q.CreatedByDisplayName && q.CreatedByDisplayName === ME_NAME);
 
     // ═══════════════════════════════════════════════════════
-    //  TOAST (Deals jaisa look/feel)
+    //  TOAST
     // ═══════════════════════════════════════════════════════
     const crmToast = (msg, type = 'success', ms = 4000) => {
         let stack = document.getElementById('crmToastStack');
@@ -423,7 +494,7 @@
     window.qToast = qToast;
 
     // ═══════════════════════════════════════════════════════
-    //  FLASH from previous page (Create/Edit/Delete/etc.)
+    //  FLASH
     // ═══════════════════════════════════════════════════════
     (function () {
         try {
@@ -480,7 +551,7 @@
     }
     window.recalcEditModal = recalcEditModal;
 
-    // Lead selectors: one shared endpoint, consistent IDs with modal markup.
+    // Lead selectors
     function initLeadSelect(elementId, onSelected) {
         const element = document.getElementById(elementId);
         if (!element || !window.TomSelect || element.tomselect) return element?.tomselect || null;
@@ -491,9 +562,9 @@
             searchField: ['name', 'phone', 'email'],
             placeholder: 'Search lead by name, phone or email…',
             maxOptions: 25,
-            preload: 'focus',          // click karte hi pehle 25 leads dikh jaayenge
+            preload: 'focus',
             openOnFocus: true,
-            dropdownParent: 'body',    // modal ke andar clip nahi hoga
+            dropdownParent: 'body',
             loadThrottle: 250,
             load: function (query, callback) {
                 query = (query || '').trim();
@@ -532,7 +603,6 @@
         document.getElementById('editLeadMeta').textContent = [lead.phone, lead.email].filter(Boolean).join(' · ') || '—';
     });
 
-    // ═══════════════════════════════════════════════════════
     document.getElementById('createQuotationModal')?.addEventListener('hidden.bs.modal', () => {
         if (createLeadTS) createLeadTS.clear(true);
         document.getElementById('createLeadName').textContent = '—';
@@ -540,8 +610,7 @@
         document.getElementById('createLeadAvatar').textContent = '?';
     });
 
-    //  ITEMS INPUT / ADD / REMOVE
-    // ═══════════════════════════════════════════════════════
+    // Items input / add / remove
     document.addEventListener('input', (e) => {
         if (e.target.matches('.eq-qty, .eq-rate, #editDiscount, #editTaxPercent')) recalcEditModal();
     });
@@ -570,12 +639,9 @@
         }
     });
 
-    // ═══════════════════════════════════════════════════════
-    //  MAIN CLICK HANDLER — View / Edit / Delete / Approve / Reject
-    // ═══════════════════════════════════════════════════════
+    // MAIN CLICK HANDLER
     document.addEventListener('click', async (e) => {
 
-        // ─── DELETE (open modal) ───
         const delBtn = e.target.closest('.btn-delete-quotation');
         if (delBtn) {
             document.getElementById('deleteQuotationId').value = delBtn.dataset.id;
@@ -583,7 +649,6 @@
             return;
         }
 
-        // ─── APPROVE ───
         const approveBtn = e.target.closest('.btn-approve-quotation');
         if (approveBtn) {
             if (!confirm('Approve this quotation?')) return;
@@ -605,38 +670,34 @@
             return;
         }
 
-        // ─── REJECT (open modal) ───
         const rejectBtn = e.target.closest('.btn-reject-quotation');
         if (rejectBtn) {
             document.getElementById('rejectQuotationId').value = rejectBtn.dataset.id;
             document.getElementById('rejectQuotationTitle').textContent = rejectBtn.dataset.title || 'this quotation';
-            // ── Reject modal kholo manually ──
             bootstrap.Modal.getOrCreateInstance(document.getElementById('rejectQuotationModal')).show();
             return;
         }
 
-        // ─── VIEW ───
+        // VIEW
         const viewBtn = e.target.closest('.btn-view-quotation');
         if (viewBtn) {
             let q;
             try { q = JSON.parse(viewBtn.dataset.quotation); } catch { return; }
 
-            // View modal me approve/reject buttons show/hide + data fill
-            // ── Approve/Reject buttons — sirf Pending pe dikhao ──
-                const approveViewBtn = document.querySelector('#viewQuotationModal .btn-approve-quotation');
-                const rejectViewBtn = document.querySelector('#viewQuotationModal .btn-reject-quotation');
-                if (approveViewBtn && rejectViewBtn) {
-                  if (q.ApprovalStatus === 'Pending' && CAN_APPROVE && (IS_ADMIN || !isMine(q))) {
-                        approveViewBtn.classList.remove('d-none');
-                        rejectViewBtn.classList.remove('d-none');
-                        approveViewBtn.dataset.id = q.Id;
-                        rejectViewBtn.dataset.id = q.Id;
-                        rejectViewBtn.dataset.title = q.QuotationNumber || '';
-                    } else {
-                        approveViewBtn.classList.add('d-none');
-                        rejectViewBtn.classList.add('d-none');
-                    }
+            const approveViewBtn = document.querySelector('#viewQuotationModal .btn-approve-quotation');
+            const rejectViewBtn = document.querySelector('#viewQuotationModal .btn-reject-quotation');
+            if (approveViewBtn && rejectViewBtn) {
+                if (q.ApprovalStatus === 'Pending' && CAN_APPROVE && (IS_ADMIN || !isMine(q))) {
+                    approveViewBtn.classList.remove('d-none');
+                    rejectViewBtn.classList.remove('d-none');
+                    approveViewBtn.dataset.id = q.Id;
+                    rejectViewBtn.dataset.id = q.Id;
+                    rejectViewBtn.dataset.title = q.QuotationNumber || '';
+                } else {
+                    approveViewBtn.classList.add('d-none');
+                    rejectViewBtn.classList.add('d-none');
                 }
+            }
 
             document.getElementById('vqTitle').textContent = q.QuotationNumber || 'Quotation';
             document.getElementById('vqSubtitle').textContent =
@@ -692,7 +753,7 @@
             return;
         }
 
-        // ─── EDIT ───
+        // EDIT
         const editBtn = e.target.closest('.btn-edit-quotation');
         if (!editBtn) return;
 
@@ -729,7 +790,6 @@
         document.getElementById('editLeadName').textContent = q.LeadName || '—';
         document.getElementById('editLeadMeta').textContent = [q.LeadPhone, q.LeadEmail].filter(Boolean).join(' · ') || '—';
 
-        // Items
         const tbody = document.querySelector('#editItemsTable tbody');
         tbody.innerHTML = '';
         (q.Items || []).forEach((item, idx) => {
@@ -758,9 +818,7 @@
         recalcEditModal();
     });
 
-    // ═══════════════════════════════════════════════════════
-    //  EDIT FORM SUBMIT — AJAX
-    // ═══════════════════════════════════════════════════════
+    // EDIT FORM SUBMIT
     document.getElementById('editQuotationForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.target;
@@ -802,9 +860,7 @@
         }
     });
 
-    // ═══════════════════════════════════════════════════════
-    //  DELETE FORM SUBMIT — AJAX
-    // ═══════════════════════════════════════════════════════
+    // DELETE FORM SUBMIT
     document.getElementById('deleteQuotationForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.target;
@@ -835,9 +891,7 @@
         }
     });
 
-    // ═══════════════════════════════════════════════════════
-    //  REJECT FORM SUBMIT — AJAX
-    // ═══════════════════════════════════════════════════════
+    // REJECT FORM SUBMIT
     document.getElementById('rejectQuotationForm')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const form = e.target;
@@ -868,9 +922,85 @@
         }
     });
 
-    // ═══════════════════════════════════════════════════════
-    //  BULK SELECTION + BULK DELETE
-    // ═══════════════════════════════════════════════════════
+    // WHATSAPP SHARE
+    let asQ = null, asBlob = null;
+    const asModalEl = document.getElementById('approveShareModal');
+    const TPL_KEY = 'qWaTemplate';
+    const DEFAULT_TPL = 'Hello {lead},\n\nPlease find attached your quotation {number} of {amount}.\n\nFeel free to contact us for any questions.\n\nThank you.';
+
+    function waPhone(raw) {
+        let d = String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
+        if (d.length === 10) d = '91' + d;
+        return d.length >= 11 ? d : '';
+    }
+    function fillTpl(t, q) {
+        return t.replace(/\{lead\}/g, q.LeadName || '')
+                .replace(/\{number\}/g, q.QuotationNumber || '')
+                .replace(/\{amount\}/g, fmtMoney(q.GrandTotal));
+    }
+    function openShareModal(q) {
+        asQ = q; asBlob = null;
+        document.getElementById('asQuoteNo').textContent = q.QuotationNumber || '';
+        document.getElementById('asAvatar').textContent = (q.LeadName || '?').charAt(0).toUpperCase();
+        document.getElementById('asLeadName').textContent = q.LeadName || '—';
+        document.getElementById('asLeadMeta').textContent = [q.LeadPhone, q.LeadEmail].filter(Boolean).join(' · ') || '—';
+        document.getElementById('asPhone').value = q.LeadPhone || '';
+        document.getElementById('asPdfName').textContent = (q.QuotationNumber || 'Quotation') + '.pdf';
+        document.getElementById('asPdfLink').href = '/Quotations/Pdf/' + q.Id;
+        document.getElementById('asMessage').value = localStorage.getItem(TPL_KEY) || DEFAULT_TPL;
+        document.getElementById('asShareBtn').disabled = false;
+
+        fetch('/Quotations/Pdf/' + q.Id + '?download=true', { credentials: 'same-origin' })
+            .then(r => r.ok ? r.blob() : null).then(b => { asBlob = b; }).catch(() => { });
+
+        bootstrap.Modal.getOrCreateInstance(asModalEl).show();
+    }
+
+    document.addEventListener('click', (e) => {
+        const waBtn = e.target.closest('.btn-wa-share');
+        if (!waBtn) return;
+        let q; try { q = JSON.parse(waBtn.dataset.quotation); } catch { return; }
+        if (q.ApprovalStatus !== 'Approved') return;
+        openShareModal(q);
+    });
+
+    document.getElementById('asShareBtn')?.addEventListener('click', async () => {
+        if (!asQ) return;
+        const btn = document.getElementById('asShareBtn');
+        const phone = waPhone(document.getElementById('asPhone').value);
+        if (!phone) { qToast('Enter a valid WhatsApp number.', 'error'); return; }
+        const tplRaw = document.getElementById('asMessage').value;
+        localStorage.setItem(TPL_KEY, tplRaw);
+        const text = fillTpl(tplRaw, asQ);
+
+        const file = asBlob ? new File([asBlob], (asQ.QuotationNumber || 'Quotation') + '.pdf', { type: 'application/pdf' }) : null;
+        const canShareFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+        const waWin = canShareFile ? null : window.open('', '_blank');
+
+        btn.disabled = true;
+        try {
+            if (canShareFile) {
+                await navigator.share({ files: [file], text, title: asQ.QuotationNumber });
+            } else {
+                if (asBlob) {
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(asBlob);
+                    a.download = (asQ.QuotationNumber || 'Quotation') + '.pdf';
+                    document.body.appendChild(a); a.click(); a.remove();
+                }
+                const url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
+                if (waWin) waWin.location.href = url; else window.open(url, '_blank');
+            }
+            bootstrap.Modal.getInstance(asModalEl)?.hide();
+        } catch (err) {
+            waWin?.close();
+            if (err && err.name !== 'AbortError') qToast('Share failed. Please try again.', 'error');
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    // BULK SELECTION + BULK DELETE
     (function () {
         const selectAll = document.getElementById('qSelectAll');
         const bulkBar = document.getElementById('qBulkBar');
@@ -910,8 +1040,13 @@
         });
 
         deleteButton.addEventListener('click', async () => {
-            const ids = [...new Set(checkboxes().filter(cb => cb.checked).map(cb => Number(cb.value)).filter(id => Number.isInteger(id) && id > 0))];
-            if (!ids.length) { qToast('Please select at least one quotation.', 'error'); return; }
+            const ids = [...new Set(
+                checkboxes()
+                    .filter(cb => cb.checked && !cb.disabled)
+                    .map(cb => Number(cb.value))
+                    .filter(id => Number.isInteger(id) && id > 0)
+            )];
+            if (!ids.length) { qToast('Please select at least one deletable quotation.', 'error'); return; }
             if (!window.confirm(`Delete ${ids.length} quotation(s)? This cannot be undone.`)) return;
 
             const token = document.querySelector('#antiForgeryForm input[name="__RequestVerificationToken"]')?.value;
@@ -946,7 +1081,7 @@
 })();
 </script>
 <script>
-    // ═══ CREATE MODAL — Items + totals ═══
+    // CREATE MODAL — Items + totals
 (function () {
     const tbody = document.querySelector('#createItemsTable tbody');
     if (!tbody) return;
@@ -963,7 +1098,7 @@
             <td><button type="button" class="btn btn-sm btn-link text-danger cq-remove"><i class="bi bi-x-lg"></i></button></td>`;
         tbody.appendChild(tr);
     }
-    addRow(); // ek row default
+    addRow();
 
     function recalc() {
         let subtotal = 0;
@@ -999,7 +1134,7 @@
     recalc();
 })();
 
-// ═══ CREATE FORM SUBMIT — AJAX ═══
+// CREATE FORM SUBMIT — AJAX
 document.getElementById('createQuotationForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.target;

@@ -80,9 +80,9 @@ public class QuotationsController : Controller
         string? search, string status = "All", string approvalStatus = "All",
         string sortBy = "CreatedAt", string sortOrder = "desc",
         DateTime? dateFrom = null, DateTime? dateTo = null,
-        int page = 1, int pageSize = 10)
+        int page = 1, int pageSize = 5)
     {
-        pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 10;
+        pageSize = new[] {5, 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 5;
 
         var q = _context.Quotations.AsNoTracking().Include(x => x.Lead).AsQueryable();
 
@@ -804,7 +804,9 @@ public async Task<IActionResult> Export()
 [ValidateAntiForgeryToken]
 public async Task<IActionResult> BulkDelete([FromForm] int[] ids)
 {
-        if (!Can("quotations.manage")) return Forbid();
+    if (!Can("quotations.manage"))
+        return Json(new { ok = false, message = "You don't have permission to delete quotations." });
+
     var selectedIds = (ids ?? Array.Empty<int>()).Where(id => id > 0).Distinct().ToArray();
     if (selectedIds.Length == 0)
         return Json(new { ok = false, message = "Select at least one quotation." });
@@ -816,6 +818,7 @@ public async Task<IActionResult> BulkDelete([FromForm] int[] ids)
     if (quotations.Count == 0)
         return Json(new { ok = false, message = "Selected quotations were not found." });
 
+    // Locked rows: never delete approved or rejected
     var blocked = quotations
         .Where(q => q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected")
         .ToList();
@@ -837,10 +840,17 @@ public async Task<IActionResult> BulkDelete([FromForm] int[] ids)
 
     var missing = selectedIds.Length - quotations.Count;
     var message = $"{allowed.Count} quotation(s) deleted.";
-    if (blocked.Count > 0) message += $" {blocked.Count} approved/rejected quotation(s) were skipped.";
-    if (missing > 0) message += $" {missing} selected quotation(s) were not found.";
+    if (blocked.Count > 0) message += $" {blocked.Count} approved/rejected skipped.";
+    if (missing > 0) message += $" {missing} not found.";
 
-    return Json(new { ok = allowed.Count > 0, message, deleted = allowed.Count, skipped = blocked.Count, missing });
+    return Json(new
+    {
+        ok = allowed.Count > 0,
+        message,
+        deleted = allowed.Count,
+        skipped = blocked.Count,
+        missing
+    });
 }
 
     // Helpers
