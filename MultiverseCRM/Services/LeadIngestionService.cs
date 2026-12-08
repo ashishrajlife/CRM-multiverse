@@ -21,7 +21,7 @@ public class LeadIngestionService : ILeadIngestionService
         _notifications = notifications;
     }
 
-    public async Task<LeadIngestionResult> IngestAsync(int tenantId, InboundLeadDto dto, CancellationToken ct = default)
+   public async Task<LeadIngestionResult> IngestAsync(int tenantId, InboundLeadDto dto, CancellationToken ct = default)
     {
         var config = await _db.TenantIntegrationConfigs
             .IgnoreQueryFilters()
@@ -79,6 +79,7 @@ public class LeadIngestionService : ILeadIngestionService
         }
 
         var now = DateTime.UtcNow;
+        var todayIst = IstTime.ToIst(now).Date;
 
         if (existingLead != null)
         {
@@ -91,9 +92,38 @@ public class LeadIngestionService : ILeadIngestionService
                                (string.IsNullOrWhiteSpace(dto.Remark) ? "" : $" — {dto.Remark.Trim()}");
 
             existingLead.LatestRemark = reengageNote;
-            existingLead.RemarkDate = now;
+            existingLead.RemarkDate = todayIst;
             if (!string.IsNullOrWhiteSpace(config.DefaultStaff))
                 existingLead.RemarkAssignedTo = config.DefaultStaff;
+
+            var pendingFollowUp = await _db.FollowUps
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(f =>
+                    f.TenantId == tenantId &&
+                    f.LeadId == existingLead.Id &&
+                    f.Status == FollowUpStatus.Pending, ct);
+
+            if (pendingFollowUp != null)
+            {
+                pendingFollowUp.DueDate = todayIst;
+                pendingFollowUp.Remark = reengageNote;
+                pendingFollowUp.AssignedTo = config.DefaultStaff ?? existingLead.Staff;
+                pendingFollowUp.UpdatedAt = now;
+            }
+            else
+            {
+                _db.FollowUps.Add(new FollowUp
+                {
+                    TenantId = tenantId,
+                    LeadId = existingLead.Id,
+                    DueDate = todayIst,
+                    Remark = reengageNote,
+                    AssignedTo = config.DefaultStaff ?? existingLead.Staff,
+                    Status = FollowUpStatus.Pending,
+                    CreatedAt = now,
+                    CreatedBy = dto.Provider
+                });
+            }
 
             await _db.SaveChangesAsync(ct);
             await WriteLogAsync(tenantId, dto, existingLead.Id, "Duplicate", "Matched existing lead; marked re-engaged.", ct);
@@ -107,6 +137,10 @@ public class LeadIngestionService : ILeadIngestionService
             IntegrationProviders.Housing => "Housing.com",
             _ => dto.Provider
         };
+
+        var remarkText = string.IsNullOrWhiteSpace(dto.Remark)
+            ? $"New lead from {sourceLabel}"
+            : dto.Remark.Trim();
 
         var lead = new Lead
         {
@@ -128,8 +162,8 @@ public class LeadIngestionService : ILeadIngestionService
             Location = dto.Location,
             City = dto.City,
             Price = dto.Price,
-            LatestRemark = dto.Remark,
-            RemarkDate = string.IsNullOrWhiteSpace(dto.Remark) ? null : now,
+            LatestRemark = remarkText,
+            RemarkDate = todayIst,
             Tags = config.DefaultTags,
             PageId = dto.PageId,
             FormId = dto.FormId,
@@ -141,18 +175,32 @@ public class LeadIngestionService : ILeadIngestionService
         };
 
         _db.Leads.Add(lead);
+
+        _db.FollowUps.Add(new FollowUp
+        {
+            TenantId = tenantId,
+            Lead = lead,
+            DueDate = todayIst,
+            Remark = remarkText,
+            AssignedTo = config.DefaultStaff,
+            Status = FollowUpStatus.Pending,
+            CreatedAt = now,
+            CreatedBy = sourceLabel
+        });
+
         config.LastSyncedAt = now;
         config.LastError = null;
         config.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+
         await WriteLogAsync(tenantId, dto, lead.Id, "Processed", null, ct);
 
         if (_notifications != null)
         {
             try
             {
-              var notif = new Notification
+                var notif = new Notification
                 {
                     UserName = string.IsNullOrWhiteSpace(config.DefaultStaff) ? null : config.DefaultStaff,
                     Title = $"New {sourceLabel} Lead",

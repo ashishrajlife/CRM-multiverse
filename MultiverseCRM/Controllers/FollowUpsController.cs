@@ -43,8 +43,7 @@ public class FollowUpsController : Controller
         }
     }
 
-    private static DateTime TodayIst() =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, GetIstTz()).Date;
+    private static DateTime TodayIst() => IstTime.ToIst(DateTime.UtcNow).Date;
 
     private const int OverdueAfterDays = 2;
 
@@ -140,10 +139,10 @@ public class FollowUpsController : Controller
             });
         }
 
-        var closedRows   = enriched.Where(l => l.IsClosed).ToList();
-        var overdueRows  = enriched.Where(l => !l.IsClosed && l.DisplayDiff < 0).ToList();
-        var todayRows    = enriched.Where(l => !l.IsClosed && l.DisplayDiff == 0).ToList();
-        var upcomingRows = enriched.Where(l => !l.IsClosed && l.DisplayDiff > 0).ToList();
+            var closedRows   = enriched.Where(l => l.IsClosed).ToList();
+            var overdueRows  = enriched.Where(l => !l.IsClosed && l.ActualDiff < 0).ToList();
+            var todayRows    = enriched.Where(l => !l.IsClosed && l.ActualDiff == 0).ToList();
+            var upcomingRows = enriched.Where(l => !l.IsClosed && l.ActualDiff > 0).ToList();
 
       // Load Assigned Staff directly from Users table
         var staffOptions = await _context.Users
