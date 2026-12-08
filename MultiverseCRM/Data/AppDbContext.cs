@@ -44,6 +44,8 @@ public class AppDbContext : DbContext
     public DbSet<InvoiceItem> InvoiceItems { get; set; } = null!;
     public DbSet<Payment> Payments { get; set; } = null!;
     public DbSet<NumberSequence> NumberSequences { get; set; } = null!;
+    public DbSet<TenantIntegrationConfig> TenantIntegrationConfigs => Set<TenantIntegrationConfig>();
+    public DbSet<IntegrationInboundLog> IntegrationInboundLogs => Set<IntegrationInboundLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -423,6 +425,14 @@ modelBuilder.Entity<Quotation>(b =>
             .WithMany()
             .HasForeignKey(t => t.PlanId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<IntegrationInboundLog>(b =>
+        {
+            b.HasOne(x => x.CreatedLead)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedLeadId)
+            .OnDelete(DeleteBehavior.SetNull);
+        });    
 
     }
 

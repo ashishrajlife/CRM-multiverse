@@ -1,0 +1,295 @@
+@model List<MultiverseCRM.Models.TenantIntegrationConfig>
+@using MultiverseCRM.Models
+@{
+    ViewData["Title"] = "Integrations";
+    var baseUrl = (ViewBag.BaseUrl as string ?? "").TrimEnd('/');
+    var logs = ViewBag.RecentLogs as List<IntegrationInboundLog> ?? new List<IntegrationInboundLog>();
+
+ string GetTitle(string p) => p switch
+{
+    IntegrationProviders.Housing => "Housing.com",
+    IntegrationProviders.NinetyNineAcres => "99acres",
+    IntegrationProviders.Meta => "Meta Lead Ads",
+    IntegrationProviders.WhatsApp => "WhatsApp Cloud",
+    IntegrationProviders.Olx => "OLX",
+    IntegrationProviders.MagicBricks => "MagicBricks",
+    IntegrationProviders.NoBroker => "NoBroker",
+    _ => p
+};
+
+string GetSlug(string p) => p switch
+{
+    IntegrationProviders.Housing => "housing",
+    IntegrationProviders.NinetyNineAcres => "99acres",
+    IntegrationProviders.Meta => "meta",
+    IntegrationProviders.WhatsApp => "whatsapp",
+    IntegrationProviders.Olx => "olx",
+    IntegrationProviders.MagicBricks => "magicbricks",
+    IntegrationProviders.NoBroker => "nobroker",
+    _ => p.ToLowerInvariant()
+};
+
+string GetIcon(string p) => p switch
+{
+    IntegrationProviders.Housing => "bi-building-check",
+    IntegrationProviders.NinetyNineAcres => "bi-houses",
+    IntegrationProviders.Meta => "bi-meta",
+    IntegrationProviders.WhatsApp => "bi-whatsapp",
+    IntegrationProviders.Olx => "bi-tag",
+    IntegrationProviders.MagicBricks => "bi-bricks",
+    IntegrationProviders.NoBroker => "bi-house-check",
+    _ => "bi-plug"
+};
+}
+
+<div class="container-fluid py-2">
+    @* <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold">Lead Source Integrations</h4>
+             <small class="text-muted">Connect Housing.com, 99acres, Meta, and WhatsApp to push leads directly into your tenant Leads table.</small>
+        </div>
+    </div> *@
+
+    <!-- 4 Provider Cards -->
+    <div class="row g-3 mb-4">
+        @foreach (var cfg in Model)
+        {
+            var title = GetTitle(cfg.Provider);
+            var slug = GetSlug(cfg.Provider);
+            var icon = GetIcon(cfg.Provider);
+            var webhookUrl = $"{baseUrl}/webhooks/{slug}/{cfg.WebhookToken}";
+
+            <div class="col-12 col-md-6 col-xl-3">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-primary-subtle text-primary p-2 rounded-3 fs-5">
+                                    <i class="bi @icon"></i>
+                                </span>
+                                <div>
+                                    <h6 class="mb-0 fw-bold">@title</h6>
+                                    <small class="text-muted">@cfg.Provider</small>
+                                </div>
+                            </div>
+                            <span class="badge @(cfg.IsEnabled ? "bg-success" : "bg-secondary")">
+                                @(cfg.IsEnabled ? "Active" : "Disabled")
+                            </span>
+                        </div>
+
+                        <div class="mt-2 mb-3">
+                            <label class="form-label small text-muted mb-1">Webhook Endpoint URL</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control font-monospace" value="@webhookUrl" readonly id="url_@cfg.Id" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="copyWebhook('@cfg.Id')" title="Copy URL">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="small text-muted mb-3">
+                            <div><strong>Status:</strong> @(cfg.DefaultStatus) · <strong>Priority:</strong> @(cfg.DefaultPriority)</div>
+                            <div><strong>Last Lead Sync:</strong> @(cfg.LastSyncedAt.HasValue ? cfg.LastSyncedAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt") : "Never")</div>
+                            @if (!string.IsNullOrWhiteSpace(cfg.LastError))
+                            {
+                                <div class="text-danger text-truncate mt-1" title="@cfg.LastError">
+                                    <i class="bi bi-exclamation-triangle"></i> @cfg.LastError
+                                </div>
+                            }
+                        </div>
+
+                        <div class="mt-auto d-flex flex-wrap gap-2">
+                            <button type="button"
+                                    class="btn btn-sm btn-primary flex-grow-1"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#configModal"
+                                    data-id="@cfg.Id"
+                                    data-title="@title"
+                                    data-enabled="@cfg.IsEnabled.ToString().ToLower()"
+                                    data-secret="@cfg.WebhookSecret"
+                                    data-verify="@cfg.VerifyToken"
+                                    data-account="@cfg.ExternalAccountId"
+                                    data-project="@cfg.DefaultProjectId"
+                                    data-staff="@cfg.DefaultStaff"
+                                    data-status="@cfg.DefaultStatus"
+                                    data-priority="@cfg.DefaultPriority"
+                                    data-tags="@cfg.DefaultTags">
+                                <i class="bi bi-sliders me-1"></i>Configure
+                            </button>
+
+                            <form asp-action="SendTestLead" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="provider" value="@cfg.Provider" />
+                                <button type="submit" class="btn btn-sm btn-outline-success" title="Push a sample test lead">
+                                    <i class="bi bi-send-check"></i> Test
+                                </button>
+                            </form>
+
+                            <form asp-action="RotateToken" method="post" class="d-inline" onsubmit="return confirm('Generate a new webhook URL? Old URL will stop working.');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="id" value="@cfg.Id" />
+                                <button type="submit" class="btn btn-sm btn-outline-warning" title="Rotate Webhook Token">
+                                    <i class="bi bi-arrow-repeat"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+    
+
+    @* <!-- Recent Inbound Webhook Logs -->
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+            <h6 class="mb-0 fw-bold"><i class="bi bi-activity me-1"></i>Recent Inbound Lead Logs</h6>
+            <span class="badge bg-light text-dark border">Latest 20</span>
+        </div>
+        <div class="table-responsive table-scroll-area">
+            <table class="table table-bordered table-hover align-middle mb-0 small">
+                <thead class="table-light">
+                    <tr>
+                        <th>Time</th>
+                        <th>Source</th>
+                        <th>External ID</th>
+                        <th>Lead ID</th>
+                        <th>Result</th>
+                        <th>Note / Error</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (logs.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No inbound webhook activity yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var l in logs)
+                        {
+                            var badgeClass = l.ProcessingStatus switch
+                            {
+                                "Processed" => "bg-success",
+                                "Duplicate" => "bg-info text-dark",
+                                "Failed" => "bg-danger",
+                                _ => "bg-secondary"
+                            };
+                            <tr>
+                                <td class="text-nowrap">@l.ReceivedAt.ToLocalTime().ToString("dd MMM, hh:mm:ss tt")</td>
+                                <td class="fw-semibold">@l.Provider</td>
+                                <td class="font-monospace">@(l.ExternalLeadId ?? "-")</td>
+                                <td>@(l.CreatedLeadId.HasValue ? $"#{l.CreatedLeadId}" : "-")</td>
+                                <td><span class="badge @badgeClass">@l.ProcessingStatus</span></td>
+                                <td>@(l.ErrorMessage ?? "OK")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div> *@
+</div>
+
+<!-- Configure Integration Modal -->
+<div class="modal fade" id="configModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <form asp-action="SaveConfig" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" id="cfgId" />
+
+            <div class="modal-header">
+                <h5 class="modal-title" id="cfgModalTitle">Configure Integration</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" name="isEnabled" value="true" id="cfgEnabled" />
+                    <label class="form-check-label fw-semibold" for="cfgEnabled">Enable Inbound Lead Sync</label>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Webhook Secret / API Key (Optional)</label>
+                        <input type="text" name="webhookSecret" id="cfgSecret" class="form-control" placeholder="Header: X-Webhook-Secret" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Verify Token (Meta / WhatsApp GET)</label>
+                        <input type="text" name="verifyToken" id="cfgVerify" class="form-control" placeholder="e.g. my_verify_token_123" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Meta / WhatsApp Access Token</label>
+                        <input type="password" name="accessToken" id="cfgAccess" class="form-control" placeholder="Leave blank to keep existing" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Page ID / Phone Number ID</label>
+                        <input type="text" name="externalAccountId" id="cfgAccount" class="form-control" />
+                    </div>
+
+                    <hr class="my-2" />
+
+                    <div class="col-md-4">
+                        <label class="form-label">Default Lead Status</label>
+                        <input type="text" name="defaultStatus" id="cfgStatus" class="form-control" value="Fresh Lead" disabled />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Default Priority</label>
+                        <select name="defaultPriority" id="cfgPriority" class="form-select">
+                            <option value="Low">Low</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="High">High</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Assign Staff (Optional)</label>
+                        <input type="text" name="defaultStaff" id="cfgStaff" class="form-control" placeholder="Staff username/name" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Default Project ID (Optional)</label>
+                        <input type="number" name="defaultProjectId" id="cfgProject" class="form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Default Tags</label>
+                        <input type="text" name="defaultTags" id="cfgTags" class="form-control" placeholder="e.g. portal,hot" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save Settings</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function copyWebhook(id) {
+            const input = document.getElementById('url_' + id);
+            if (!input) return;
+            navigator.clipboard?.writeText(input.value).then(() => {
+                window.crmToast && window.crmToast('Webhook URL copied!', 'success', 2000);
+            });
+        }
+
+        document.getElementById('configModal')?.addEventListener('show.bs.modal', function (event) {
+            const btn = event.relatedTarget;
+            if (!btn) return;
+            document.getElementById('cfgId').value = btn.dataset.id || '';
+            document.getElementById('cfgModalTitle').textContent = 'Configure ' + (btn.dataset.title || '');
+            document.getElementById('cfgEnabled').checked = btn.dataset.enabled === 'true';
+            document.getElementById('cfgSecret').value = btn.dataset.secret || '';
+            document.getElementById('cfgVerify').value = btn.dataset.verify || '';
+            document.getElementById('cfgAccess').value = '';
+            document.getElementById('cfgAccount').value = btn.dataset.account || '';
+            document.getElementById('cfgStatus').value = btn.dataset.status || 'Fresh Lead';
+            document.getElementById('cfgPriority').value = btn.dataset.priority || 'Medium';
+            document.getElementById('cfgStaff').value = btn.dataset.staff || '';
+            document.getElementById('cfgProject').value = btn.dataset.project || '';
+            document.getElementById('cfgTags').value = btn.dataset.tags || '';
+        });
+    </script>
+}
