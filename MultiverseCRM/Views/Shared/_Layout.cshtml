@@ -245,14 +245,14 @@
             @if (HasFeature("Integrations"))
             {
                 <li class="nav-item">
-                    <span class="nav-link nav-soon">
+                    <a asp-controller="Integrations"
+                    asp-action="Index"
+                    class="nav-link @(cc == "Integrations" ? "active" : "")">
                         <i class="bi bi-plug"></i>
                         <span>Integrations</span>
-                        <em>Soon</em>
-                    </span>
+                    </a>
                 </li>
             }
-
             @if (HasFeature("Marketing"))
             {
                 <li class="nav-item">

@@ -60,6 +60,8 @@ builder.Services.AddScoped<IPermissionService, PermissionService>();
 builder.Services.AddScoped<INumberSequenceService, NumberSequenceService>();
 builder.Services.AddScoped<IPdfService, PdfService>();
 builder.Services.AddScoped<IPlanFeatureService, PlanFeatureService>();
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<ILeadIngestionService, LeadIngestionService>();
 
 var app = builder.Build();
 
@@ -139,7 +141,7 @@ _ = Task.Run(async () =>
         await Task.Delay(TimeSpan.FromHours(6));
     }
 });
-
+app.MapControllers();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Account}/{action=Login}/{id?}");
