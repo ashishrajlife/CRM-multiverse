@@ -79,6 +79,7 @@ public class QuotationsController : Controller
     public async Task<IActionResult> Index(
         string? search, string status = "All", string approvalStatus = "All",
         string sortBy = "CreatedAt", string sortOrder = "desc",
+        DateTime? dateFrom = null, DateTime? dateTo = null,
         int page = 1, int pageSize = 10)
     {
         pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 10;
@@ -90,12 +91,27 @@ public class QuotationsController : Controller
             search = search.Trim();
             q = q.Where(x => x.QuotationNumber.Contains(search)
                 || (x.ProjectName != null && x.ProjectName.Contains(search))
-                || x.Lead.FullName.Contains(search)
-                || (x.Lead.Phone != null && x.Lead.Phone.Contains(search)));
+                || (x.Lead != null && x.Lead.FullName.Contains(search))
+                || (x.Lead != null && x.Lead.Phone != null && x.Lead.Phone.Contains(search)));
         }
 
-        if (status != "All") q = q.Where(x => x.Status == status);
-        if (approvalStatus != "All") q = q.Where(x => x.ApprovalStatus == approvalStatus);
+        var allowedStatuses = new[] { "Draft", "Sent", "Accepted", "Rejected", "Expired", "Cancelled" };
+        var allowedApprovalStatuses = new[] { "Pending", "Approved", "Rejected" };
+        if (allowedStatuses.Contains(status, StringComparer.OrdinalIgnoreCase))
+            q = q.Where(x => x.Status == status);
+        else status = "All";
+
+        if (allowedApprovalStatuses.Contains(approvalStatus, StringComparer.OrdinalIgnoreCase))
+            q = q.Where(x => x.ApprovalStatus == approvalStatus);
+        else approvalStatus = "All";
+
+        if (dateFrom.HasValue)
+            q = q.Where(x => x.QuotationDate >= dateFrom.Value.Date);
+        if (dateTo.HasValue)
+        {
+            var exclusiveTo = dateTo.Value.Date.AddDays(1);
+            q = q.Where(x => x.QuotationDate < exclusiveTo);
+        }
 
         var asc = sortOrder.Equals("asc", StringComparison.OrdinalIgnoreCase);
         q = sortBy switch
@@ -130,6 +146,8 @@ public class QuotationsController : Controller
             PendingApprovals = await _context.Quotations.CountAsync(x => x.ApprovalStatus == "Pending"),
         };
 
+        ViewBag.DateFrom = dateFrom?.ToString("yyyy-MM-dd");
+        ViewBag.DateTo = dateTo?.ToString("yyyy-MM-dd");
         SetFlags();
         return View(vm);
     }
@@ -179,18 +197,18 @@ public class QuotationsController : Controller
 
     // ═══════════════════════ LEAD SEARCH (typeahead) ═══════════════════════
     [HttpGet]
-    [RequirePermission("quotations.manage")]
-    public async Task<IActionResult> LeadSearch(string? term)
+        public async Task<IActionResult> LeadSearch(string? term)
     {
+        if (!Can("quotations.manage")) return Forbid();
         term = term?.Trim();
         var q = _context.Leads.AsNoTracking().AsQueryable();
 
-        if (!string.IsNullOrEmpty(term))
+        if (!string.IsNullOrWhiteSpace(term))
             q = q.Where(l => l.FullName.Contains(term)
                 || (l.Phone != null && l.Phone.Contains(term))
                 || (l.Email != null && l.Email.Contains(term)));
 
-        var rows = await q.OrderBy(l => l.FullName).Take(15)
+        var rows = await q.OrderBy(l => l.FullName).Take(25)
             .Select(l => new { id = l.Id, name = l.FullName, phone = l.Phone, email = l.Email })
             .ToListAsync();
 
@@ -293,12 +311,12 @@ public class QuotationsController : Controller
             {
                 ok = true,
                 message = $"Quotation {number} created.",
-                redirectUrl = Url.Action("Details", "Quotations", new { id = quotation.Id })
+                redirectUrl = Url.Action(nameof(Index), "Quotations")
             });
         }
 
         Toast($"Quotation {number} created.");
-        return RedirectToAction(nameof(Details), new { id = quotation.Id });
+        return RedirectToAction(nameof(Index));
     }
 
     // ═══════════════════════ EDIT ═══════════════════════
@@ -384,13 +402,13 @@ public class QuotationsController : Controller
     // ═══════════════════════ DELETE ═══════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("quotations.manage")]
-    public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int id)
     {
+        if (!Can("quotations.manage")) return Forbid();
         var q = await _context.Quotations.FindAsync(id);
         if (q == null) return Json(new { ok = false, message = "Quotation not found." });
-        if (q.ApprovalStatus == "Approved")
-            return Json(new { ok = false, message = "Approved quotation cannot be deleted." });
+        if (q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected")
+            return Json(new { ok = false, message = "Approved or rejected quotations are locked and cannot be deleted." });
 
         var number = q.QuotationNumber;
         _context.Quotations.Remove(q);
@@ -637,16 +655,19 @@ public class QuotationsController : Controller
     // null = allowed, warna error message
     private async Task<string?> CheckApprovalScopeAsync(Quotation q, string verb)
     {
-        var fullName = User.FindFirst("FullName")?.Value;
         var role = User.FindFirst(ClaimTypes.Role)?.Value;
 
-        if (q.CreatedByDisplayName != null && q.CreatedByDisplayName == fullName)
+        // Admin / SuperAdmin → kuch bhi kar sakta hai (apni quotation bhi)
+        var isAdmin = IsSuperAdmin
+            || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+        if (isAdmin) return null;
+
+        // Baaki sab: jisne banayi woh approve/reject nahi kar sakta
+        if (IsCreator(q))
             return $"You cannot {verb} your own quotation.";
 
-        var isPrivileged = IsSuperAdmin
-            || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
-
-        if (!isPrivileged && string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase))
+        // Manager: sirf apni team ki
+        if (string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase))
         {
             var ownerId = await _context.Users
                 .Where(u => u.Username == q.CreatedByUserName)
@@ -781,45 +802,54 @@ public async Task<IActionResult> Export()
 
 [HttpPost]
 [ValidateAntiForgeryToken]
-[RequirePermission("quotations.manage")]
 public async Task<IActionResult> BulkDelete([FromForm] int[] ids)
 {
-    if (ids == null || ids.Length == 0)
-        return Json(new { ok = false, message = "No quotations selected." });
+        if (!Can("quotations.manage")) return Forbid();
+    var selectedIds = (ids ?? Array.Empty<int>()).Where(id => id > 0).Distinct().ToArray();
+    if (selectedIds.Length == 0)
+        return Json(new { ok = false, message = "Select at least one quotation." });
 
     var quotations = await _context.Quotations
-        .Where(q => ids.Contains(q.Id))
+        .Where(q => selectedIds.Contains(q.Id))
         .ToListAsync();
 
-    if (!quotations.Any())
-        return Json(new { ok = false, message = "Selected quotations not found." });
+    if (quotations.Count == 0)
+        return Json(new { ok = false, message = "Selected quotations were not found." });
 
-    var blocked = quotations.Where(q => q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected").ToList();
-    var allowed = quotations.Where(q => q.ApprovalStatus != "Approved" && q.ApprovalStatus != "Rejected").ToList();
+    var blocked = quotations
+        .Where(q => q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected")
+        .ToList();
+    var allowed = quotations
+        .Where(q => q.ApprovalStatus != "Approved" && q.ApprovalStatus != "Rejected")
+        .ToList();
 
     if (allowed.Count > 0)
     {
         _context.Quotations.RemoveRange(allowed);
         await _context.SaveChangesAsync();
 
-        foreach (var q in allowed)
+        foreach (var quotation in allowed)
         {
-            await _activity.LogAsync("Quotation", "Deleted", q.QuotationNumber, "",
-                Url.Action("Index", "Quotations"), q.Id);
+            await _activity.LogAsync("Quotation", "Deleted", quotation.QuotationNumber, "",
+                Url.Action("Index", "Quotations"), quotation.Id);
         }
     }
 
-    var skipped = blocked.Count;
-    var msg = $"{allowed.Count} quotation(s) deleted.";
-    if (skipped > 0) msg += $" {skipped} skipped (approved/rejected locked).";
+    var missing = selectedIds.Length - quotations.Count;
+    var message = $"{allowed.Count} quotation(s) deleted.";
+    if (blocked.Count > 0) message += $" {blocked.Count} approved/rejected quotation(s) were skipped.";
+    if (missing > 0) message += $" {missing} selected quotation(s) were not found.";
 
-    return Json(new { ok = true, message = msg });
+    return Json(new { ok = allowed.Count > 0, message, deleted = allowed.Count, skipped = blocked.Count, missing });
 }
 
-// Helpers me add karo
-private bool IsCreator(Quotation q)
-{
-    var fullName = User.FindFirst("FullName")?.Value;
-    return q.CreatedByDisplayName != null && q.CreatedByDisplayName == fullName;
-}
+    // Helpers
+    private bool IsCreator(Quotation q)
+    {
+        if (!string.IsNullOrEmpty(q.CreatedByUserName) &&
+            string.Equals(q.CreatedByUserName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase))
+            return true;
+        var fullName = User.FindFirst("FullName")?.Value;
+        return q.CreatedByDisplayName != null && q.CreatedByDisplayName == fullName;
+    }
 }

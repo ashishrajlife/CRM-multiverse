@@ -1,0 +1,150 @@
+<div class="modal fade" id="createQuotationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"
+         style="max-width: 95vw; width: 95vw; max-height: 92vh;">
+        <div class="modal-content border-0 shadow-lg"
+             style="max-height: 92vh; display: flex; flex-direction: column;">
+
+            <div class="modal-header border-bottom" style="flex-shrink: 0;">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i> New Quotation</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <form asp-action="Create" method="post" id="createQuotationForm"
+                  style="display: flex; flex-direction: column; flex: 1; overflow: hidden;">
+                @Html.AntiForgeryToken()
+
+                <div class="modal-body" style="overflow-y: auto; flex: 1;">
+                    <div id="cqValidationSummary" class="alert alert-danger d-none" role="alert">
+                        <strong><i class="bi bi-exclamation-triangle me-1"></i>Please fix these errors:</strong>
+                        <ul class="mb-0 mt-2" id="cqValidationErrors"></ul>
+                    </div>
+
+                    <div class="row g-3">
+                        <!-- LEAD -->
+                        <div class="col-md-6">
+                                <label class="form-label small fw-medium">Lead <span class="text-danger">*</span></label>
+                                <select name="LeadId" id="createLeadSelect" class="form-select" required>
+                                    <option value="">— Search & select lead —</option>
+                                </select>
+                                <small class="text-muted">Type to search lead by name, phone or email</small>
+                            </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Selected Lead</label>
+                            <div id="createLeadCard" class="d-flex align-items-center gap-2 p-2 border rounded bg-light">
+                                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style="width:38px;height:38px;font-weight:700;" id="createLeadAvatar">?</div>
+                                <div>
+                                    <div class="fw-semibold" id="createLeadName">—</div>
+                                    <div class="small text-muted" id="createLeadMeta">—</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- DATES -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Quotation Date</label>
+                            <input name="QuotationDate" id="createQuotationDate" type="date" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Valid Until</label>
+                            <input name="ValidUntil" id="createValidUntil" type="date" class="form-control" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Deal (optional)</label>
+                            <input name="DealId" id="createDealId" type="number" class="form-control" />
+                        </div>
+
+                        <!-- PROPERTY -->
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Project Name</label>
+                            <input name="ProjectName" id="createProjectName" class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium">Unit Number</label>
+                            <input name="UnitNumber" id="createUnitNumber" class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium">Property Type</label>
+                            <select name="PropertyType" id="createPropertyType" class="form-select">
+                                <option value="">—</option>
+                                <option>Apartment</option><option>Villa</option><option>Plot</option><option>Commercial</option><option>Penthouse</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium">BHK</label>
+                            <select name="BHK" id="createBHK" class="form-select">
+                                <option value="">—</option>
+                                <option>1 BHK</option><option>2 BHK</option><option>3 BHK</option><option>4 BHK</option><option>5+ BHK</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-medium">Area (sq.ft.)</label>
+                            <input name="AreaSqft" id="createAreaSqft" type="number" step="0.01" class="form-control" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Location</label>
+                            <input name="Location" id="createLocation" class="form-control" />
+                        </div>
+
+                        <!-- ITEMS -->
+                        <div class="col-12">
+                            <label class="form-label small fw-medium">Line Items</label>
+                            <div class="table-responsive">
+                                <table class="table table-sm mb-0" id="createItemsTable">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width:45%">Description</th>
+                                            <th style="width:10%">Qty</th>
+                                            <th style="width:12%">Unit</th>
+                                            <th style="width:15%">Rate</th>
+                                            <th style="width:15%" class="text-end">Amount</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <button type="button" id="createAddRow" class="btn btn-sm btn-outline-primary mt-2">
+                                <i class="bi bi-plus-lg me-1"></i>Add Item
+                            </button>
+                        </div>
+
+                        <!-- TOTALS -->
+                        <div class="col-md-6">
+                            <label class="form-label small fw-medium">Discount (₹)</label>
+                            <input name="Discount" id="createDiscount" type="number" step="0.01" class="form-control" value="0" />
+                            <label class="form-label small fw-medium mt-2">GST %</label>
+                            <input name="TaxPercent" id="createTaxPercent" type="number" step="0.01" class="form-control" value="5" />
+                        </div>
+                        <div class="col-md-6">
+                            <div class="bg-light rounded p-3">
+                                <div class="d-flex justify-content-between py-1"><span>Subtotal</span><strong id="createSubtotal">₹0.00</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>Discount</span><strong id="createDiscountShow" class="text-danger">- ₹0.00</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>GST</span><strong id="createTaxAmount">₹0.00</strong></div>
+                                <div class="d-flex justify-content-between pt-2 mt-2 border-top" style="font-size:1.05rem;font-weight:800;color:#1e40af;"><span>Grand Total</span><strong id="createGrandTotal">₹0.00</strong></div>
+                            </div>
+                        </div>
+
+                        <!-- NOTES -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Notes</label>
+                            <textarea name="Notes" id="createNotes" class="form-control" rows="4"></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Payment Plan</label>
+                            <textarea name="PaymentPlan" id="createPaymentPlan" class="form-control" rows="4"></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-medium">Terms & Conditions</label>
+                            <textarea name="TermsAndConditions" id="createTerms" class="form-control" rows="4"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer" style="flex-shrink: 0; border-top: 1px solid #dee2e6;">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle me-1"></i>Save Quotation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

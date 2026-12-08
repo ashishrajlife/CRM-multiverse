@@ -1,0 +1,145 @@
+@{
+    var canApproveView = (User.HasClaim("permission", "quotations.approve")
+                       || User.FindFirst("IsSuperAdmin")?.Value == "true");
+}
+<div class="modal fade" id="viewQuotationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"
+         style="max-width:95vw;width:95vw;max-height:92vh;">
+        <div class="modal-content border-0 shadow-lg"
+             style="max-height:92vh;display:flex;flex-direction:column;">
+            <div class="modal-header border-bottom" style="background:linear-gradient(135deg,#eff6ff,#dbeafe);flex-shrink:0;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-flex align-items-center justify-content-center rounded-3"
+                         style="width:44px;height:44px;background:#1e40af;color:#fff;">
+                        <i class="bi bi-file-earmark-text-fill"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-0 fw-bold" id="vqTitle">Quotation Details</h6>
+                        <small class="text-muted" id="vqSubtitle">—</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body p-4" style="overflow-y:auto;flex:1;">
+                <!-- KPI cards -->
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="p-3 rounded-3" style="background:#eff6ff;border:1px solid #bfdbfe;">
+                            <small class="text-muted d-block">Grand Total</small>
+                            <strong class="fs-5 text-primary" id="vqGrandTotal">—</strong>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded-3" style="background:#ecfdf5;border:1px solid #a7f3d0;">
+                            <small class="text-muted d-block">GST</small>
+                            <strong class="fs-5 text-success" id="vqTax">—</strong>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded-3" style="background:#fef3c7;border:1px solid #fde68a;">
+                            <small class="text-muted d-block">Discount</small>
+                            <strong class="fs-5 text-warning" id="vqDiscount">—</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="vq-section">
+                    <h6 class="vq-section-title"><i class="bi bi-person-badge me-2"></i>Lead & Property</h6>
+                    <div class="vq-grid">
+                        <div><small>Lead</small><b id="vqLead">—</b></div>
+                        <div><small>Project</small><b id="vqProject">—</b></div>
+                        <div><small>Unit</small><b id="vqUnit">—</b></div>
+                        <div><small>Property Type</small><b id="vqPropertyType">—</b></div>
+                        <div><small>BHK</small><b id="vqBHK">—</b></div>
+                        <div><small>Area</small><b id="vqArea">—</b></div>
+                        <div><small>Location</small><b id="vqLocation">—</b></div>
+                    </div>
+                </div>
+
+                <div class="vq-section">
+                    <h6 class="vq-section-title"><i class="bi bi-list-check me-2"></i>Line Items</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0" id="vqItemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Description</th>
+                                    <th class="text-end">Qty</th>
+                                    <th>Unit</th>
+                                    <th class="text-end">Rate</th>
+                                    <th class="text-end">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="vq-section">
+                    <h6 class="vq-section-title"><i class="bi bi-info-circle me-2"></i>Status & Meta</h6>
+                    <div class="vq-grid">
+                        <div><small>Status</small><b id="vqStatus">—</b></div>
+                        <div><small>Approval</small><b id="vqApproval">—</b></div>
+                        <div><small>Created By</small><b id="vqCreatedBy">—</b></div>
+                        <div><small>Created At</small><b id="vqCreatedAt">—</b></div>
+                        <div><small>Valid Until</small><b id="vqValidUntil">—</b></div>
+                        <div><small>Approved By</small><b id="vqApprovedBy">—</b></div>
+                    </div>
+                </div>
+
+                <div class="vq-section" id="vqNotesSection" style="display:none;">
+                    <h6 class="vq-section-title"><i class="bi bi-journal-text me-2"></i>Notes & Terms</h6>
+                    <div class="p-3 rounded-3 mb-2" style="background:#f8fafc;border:1px solid #e2e8f0;">
+                        <small class="text-muted d-block mb-1">Notes</small>
+                        <div id="vqNotes" class="small" style="white-space:pre-wrap;">—</div>
+                    </div>
+                    <div class="p-3 rounded-3 mb-2" style="background:#f8fafc;border:1px solid #e2e8f0;" id="vqPlanWrap">
+                        <small class="text-muted d-block mb-1">Payment Plan</small>
+                        <div id="vqPlan" class="small" style="white-space:pre-wrap;">—</div>
+                    </div>
+                    <div class="p-3 rounded-3" style="background:#f8fafc;border:1px solid #e2e8f0;" id="vqTermsWrap">
+                        <small class="text-muted d-block mb-1">Terms & Conditions</small>
+                        <div id="vqTerms" class="small" style="white-space:pre-wrap;">—</div>
+                    </div>
+                </div>
+            </div>
+
+         <div class="modal-footer" style="flex-shrink:0;">
+    <a id="vqPreviewPdf" href="#" target="_blank" class="btn btn-outline-danger">
+        <i class="bi bi-file-pdf me-1"></i>Preview PDF
+    </a>
+    <a id="vqDownloadPdf" href="#" class="btn btn-outline-success">
+        <i class="bi bi-download me-1"></i>Download PDF
+    </a>
+
+    <!-- APPROVE / REJECT — sirf tab dikhega jab Pending ho -->
+    <button type="button" class="btn btn-success btn-approve-quotation d-none" data-id="">
+        <i class="bi bi-check2 me-1"></i>Approve
+    </button>
+    <button type="button" class="btn btn-danger btn-reject-quotation d-none"
+            data-id="" data-title="">
+        <i class="bi bi-x me-1"></i>Reject
+    </button>
+
+    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+</div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .vq-section { margin-bottom: 20px; }
+    .vq-section-title {
+        font-size: .82rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: .06em; color: #1e40af;
+        padding-bottom: 6px; margin-bottom: 12px;
+        border-bottom: 2px solid #dbeafe;
+    }
+    .vq-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px 20px;
+    }
+    .vq-grid > div { display: flex; flex-direction: column; gap: 3px; }
+    .vq-grid small { color: #64748b; font-size: .72rem; }
+    .vq-grid b { color: #1e293b; font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+</style>
