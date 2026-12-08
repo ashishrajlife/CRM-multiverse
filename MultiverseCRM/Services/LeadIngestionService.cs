@@ -135,6 +135,9 @@ public class LeadIngestionService : ILeadIngestionService
         {
             IntegrationProviders.NinetyNineAcres => "99acres",
             IntegrationProviders.Housing => "Housing.com",
+            IntegrationProviders.MagicBricks => "MagicBricks",
+            IntegrationProviders.NoBroker => "NoBroker",
+            IntegrationProviders.Olx => "OLX",
             _ => dto.Provider
         };
 

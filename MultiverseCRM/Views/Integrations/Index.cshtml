@@ -5,41 +5,50 @@
     var baseUrl = (ViewBag.BaseUrl as string ?? "").TrimEnd('/');
     var logs = ViewBag.RecentLogs as List<IntegrationInboundLog> ?? new List<IntegrationInboundLog>();
 
-    string GetTitle(string p) => p switch
-    {
-        IntegrationProviders.Housing => "Housing.com",
-        IntegrationProviders.NinetyNineAcres => "99acres",
-        IntegrationProviders.Meta => "Meta Lead Ads",
-        IntegrationProviders.WhatsApp => "WhatsApp Cloud",
-        _ => p
-    };
+ string GetTitle(string p) => p switch
+{
+    IntegrationProviders.Housing => "Housing.com",
+    IntegrationProviders.NinetyNineAcres => "99acres",
+    IntegrationProviders.Meta => "Meta Lead Ads",
+    IntegrationProviders.WhatsApp => "WhatsApp Cloud",
+    IntegrationProviders.Olx => "OLX",
+    IntegrationProviders.MagicBricks => "MagicBricks",
+    IntegrationProviders.NoBroker => "NoBroker",
+    _ => p
+};
 
-    string GetSlug(string p) => p switch
-    {
-        IntegrationProviders.Housing => "housing",
-        IntegrationProviders.NinetyNineAcres => "99acres",
-        IntegrationProviders.Meta => "meta",
-        IntegrationProviders.WhatsApp => "whatsapp",
-        _ => p.ToLowerInvariant()
-    };
+string GetSlug(string p) => p switch
+{
+    IntegrationProviders.Housing => "housing",
+    IntegrationProviders.NinetyNineAcres => "99acres",
+    IntegrationProviders.Meta => "meta",
+    IntegrationProviders.WhatsApp => "whatsapp",
+    IntegrationProviders.Olx => "olx",
+    IntegrationProviders.MagicBricks => "magicbricks",
+    IntegrationProviders.NoBroker => "nobroker",
+    _ => p.ToLowerInvariant()
+};
 
-    string GetIcon(string p) => p switch
-    {
-        IntegrationProviders.Housing => "bi-building-check",
-        IntegrationProviders.NinetyNineAcres => "bi-houses",
-        IntegrationProviders.Meta => "bi-meta",
-        IntegrationProviders.WhatsApp => "bi-whatsapp",
-        _ => "bi-plug"
-    };
+string GetIcon(string p) => p switch
+{
+    IntegrationProviders.Housing => "bi-building-check",
+    IntegrationProviders.NinetyNineAcres => "bi-houses",
+    IntegrationProviders.Meta => "bi-meta",
+    IntegrationProviders.WhatsApp => "bi-whatsapp",
+    IntegrationProviders.Olx => "bi-tag",
+    IntegrationProviders.MagicBricks => "bi-bricks",
+    IntegrationProviders.NoBroker => "bi-house-check",
+    _ => "bi-plug"
+};
 }
 
 <div class="container-fluid py-2">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    @* <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <h4 class="mb-0 fw-bold">Lead Source Integrations</h4>
-            <small class="text-muted">Connect Housing.com, 99acres, Meta, and WhatsApp to push leads directly into your tenant Leads table.</small>
+             <small class="text-muted">Connect Housing.com, 99acres, Meta, and WhatsApp to push leads directly into your tenant Leads table.</small>
         </div>
-    </div>
+    </div> *@
 
     <!-- 4 Provider Cards -->
     <div class="row g-3 mb-4">
@@ -129,8 +138,9 @@
             </div>
         }
     </div>
+    
 
-    <!-- Recent Inbound Webhook Logs -->
+    @* <!-- Recent Inbound Webhook Logs -->
     <div class="card shadow-sm border-0">
         <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
             <h6 class="mb-0 fw-bold"><i class="bi bi-activity me-1"></i>Recent Inbound Lead Logs</h6>
@@ -179,7 +189,7 @@
                 </tbody>
             </table>
         </div>
-    </div>
+    </div> *@
 </div>
 
 <!-- Configure Integration Modal -->
@@ -222,7 +232,7 @@
 
                     <div class="col-md-4">
                         <label class="form-label">Default Lead Status</label>
-                        <input type="text" name="defaultStatus" id="cfgStatus" class="form-control" value="Fresh Lead" />
+                        <input type="text" name="defaultStatus" id="cfgStatus" class="form-control" value="Fresh Lead" disabled />
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Default Priority</label>

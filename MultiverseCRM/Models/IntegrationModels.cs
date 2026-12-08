@@ -4,12 +4,24 @@ namespace MultiverseCRM.Models;
 
 public static class IntegrationProviders
 {
-    public const string Housing = "Housing";
     public const string NinetyNineAcres = "NinetyNineAcres";
+    public const string Housing = "Housing";
     public const string Meta = "Meta";
     public const string WhatsApp = "WhatsApp";
+    public const string Olx = "Olx";
+    public const string MagicBricks = "MagicBricks";
+    public const string NoBroker = "NoBroker";
 
-    public static readonly string[] All = [Housing, NinetyNineAcres, Meta, WhatsApp];
+    public static readonly string[] All =
+    [
+        Housing,
+        NinetyNineAcres,
+        Meta,
+        WhatsApp,
+        Olx,
+        MagicBricks,
+        NoBroker
+    ];
 }
 
 public class TenantIntegrationConfig : ITenantEntity
