@@ -299,9 +299,9 @@
                                 <div class="d-flex align-items-center gap-2">
                                     <span class="lead-avatar">@Format.Initials(d.Lead?.FullName ?? d.Project ?? "D")</span>
                                     <div style="min-width:0">
-                                        <div class="fw-semibold text-dark text-truncate">@(d.Project ?? $"Deal #{d.Id}")</div>
+                                        <div class="fw-semibold text-dark text-truncate">@(d.Project ?? $"Deal")</div>
                                         @if (d.Lead != null) {
-                                            <div class="deal-lead-label"><i class="bi bi-person"></i>@d.Lead.FullName</div>
+                                            <div style="font-size:14px;" class="fw-semibold text-dark text-truncate deal-lead-label"><i class="bi bi-person"></i>@d.Lead.FullName</div>
                                         } else {
                                             <div class="deal-lead-label"><i class="bi bi-person-dash"></i>No lead</div>
                                         }

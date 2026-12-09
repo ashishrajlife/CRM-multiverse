@@ -59,6 +59,7 @@ public class AccountController : Controller
             new("IsSuperAdmin", user.IsSuperAdmin.ToString().ToLower()),
             new(ClaimTypes.Role, user.Role?.Name ?? "User"),
             new Claim("UserId", user.Id.ToString()),
+            new Claim("CompanyName", tenant?.Name ?? ""),
         };
 
         // ═══ Permissions claims ═══
