@@ -46,6 +46,7 @@ public class AppDbContext : DbContext
     public DbSet<NumberSequence> NumberSequences { get; set; } = null!;
     public DbSet<TenantIntegrationConfig> TenantIntegrationConfigs => Set<TenantIntegrationConfig>();
     public DbSet<IntegrationInboundLog> IntegrationInboundLogs => Set<IntegrationInboundLog>();
+    public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -329,14 +330,18 @@ modelBuilder.Entity<Quotation>(b =>
             b.HasIndex(p => new { p.IsActive, p.CreatedAt });
             b.Property(p => p.TotalPrice)
             .HasPrecision(18, 2);
+            b.Property(e => e.PricePerSqft).HasPrecision(18, 2);
+            b.Property(e => e.SuperBuiltUpArea).HasPrecision(18, 2);
             b.HasIndex(p => new { p.ProjectId, p.UnitNumber })
              .IsUnique()
              .HasFilter("[ProjectId] IS NOT NULL");
+            
             b.HasOne(p => p.Project).WithMany()
              .HasForeignKey(p => p.ProjectId).OnDelete(DeleteBehavior.SetNull);
 
             b.HasMany(p => p.Images).WithOne(i => i.Property)
              .HasForeignKey(i => i.PropertyId).OnDelete(DeleteBehavior.Cascade);
+
         });
 
         modelBuilder.Entity<PropertyImage>(b =>
@@ -433,6 +438,30 @@ modelBuilder.Entity<Quotation>(b =>
             .HasForeignKey(x => x.CreatedLeadId)
             .OnDelete(DeleteBehavior.SetNull);
         });    
+        
+        modelBuilder.Entity<AttendancePunch>()
+            .HasQueryFilter(e => !_tenant.HasTenant || e.TenantId == _tenant.TenantId);
+
+        // 3. Relationships & index configuration
+        modelBuilder.Entity<AttendancePunch>(entity =>
+        {
+            entity.Property(e => e.Latitude).HasPrecision(9, 6);
+             entity.Property(e => e.Longitude).HasPrecision(9, 6);
+            entity.ToTable("AttendancePunches");
+
+            entity.HasIndex(e => new { e.TenantId, e.UserId, e.PunchedAtUtc })
+                .HasDatabaseName("IX_AttendancePunches_Tenant_User_Time");
+
+            entity.HasOne(e => e.Tenant)
+                .WithMany()
+                .HasForeignKey(e => e.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
     }
 

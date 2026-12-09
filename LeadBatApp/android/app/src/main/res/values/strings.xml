@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LeadBat</string>
+    <string name="title_activity_main">LeadBat</string>
+    <string name="package_name">com.leadbat.attendance</string>
+    <string name="custom_url_scheme">com.leadbat.attendance</string>
+</resources>

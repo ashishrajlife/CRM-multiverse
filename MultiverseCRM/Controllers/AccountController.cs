@@ -88,7 +88,14 @@ public class AccountController : Controller
             ? Url.Action("Index", "SuperAdmin") 
             : Url.Action("Index", "Dashboard");
 
-        return Json(new { success = true, redirectUrl = redirectUrl });
+        return Json(new
+        {
+            success = true,
+            redirectUrl = redirectUrl,
+            fullName = user.FullName,
+            tenantName = tenant.Name,
+            role = user.Role?.Name ?? "User"
+        });
     }
 
     public async Task<IActionResult> Logout()
