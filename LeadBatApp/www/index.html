@@ -878,6 +878,43 @@
     .punch-selfie-link:hover {
       text-decoration: underline;
     }
+    .punch-in-banner {
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--success-dark);
+    }
+
+    .shift-summary-box {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+    }
+
+    .shift-summary-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .shift-summary-line span:first-child {
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .shift-summary-line span:last-child {
+      color: var(--ink);
+      font-weight: 800;
+      text-align: right;
+    }
   </style>
 </head>
 <body>
@@ -916,13 +953,13 @@
           <span>Role</span>
           <span id="drawerRoleVal">Field User</span>
         </div>
-        <div class="drawer-kv">
+        <!-- <div class="drawer-kv">
           <span>Session</span>
-          <span id="drawerLoginTime">—</span>
+          <span id="drawerLoginTime">—</span> -->
         </div>
       </div>
 
-      <div class="drawer-section-label">Actions</div>
+      <!-- <div class="drawer-section-label">Actions</div>
       <button type="button" class="drawer-nav-btn" onclick="syncServerPunches(true)">
         Sync Punches from Server
       </button>
@@ -932,7 +969,7 @@
       <button type="button" class="drawer-nav-btn" onclick="clearLocalLogs()">
         Clear Cached History
       </button>
-    </div>
+    </div> -->
 
     <div class="drawer-foot">
       <button type="button" class="btn-drawer-logout" onclick="logoutUser()">
@@ -1086,8 +1123,7 @@
 
           <div class="history-card">
             <div class="section-header">
-              <h3 class="section-title">Recent Punches</h3>
-              <span id="punchCountLabel" style="font-size:12px; color:var(--ink-faint); font-weight:600;">0 punches</span>
+              <h3 id="summaryCardTitle" class="section-title">Today's Status</h3>
             </div>
             <div id="historyList" class="history-list">
               <div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>
@@ -1228,7 +1264,59 @@
       showToast('Cached punch history cleared.', 'info');
     }
 
-   function renderDashboardStats() {
+ function parsePunchDate(item) {
+      if (!item || !item.punchedAtUtc) return null;
+      const raw = String(item.punchedAtUtc);
+      const normalized = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`;
+      const d = new Date(normalized);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatDateTimeIst(item) {
+      const d = parsePunchDate(item);
+      if (!d) return item && item.timeText ? item.timeText : '--';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    }
+
+    function formatDateOnlyIst(item) {
+      const d = parsePunchDate(item);
+      if (!d) {
+        return new Date().toLocaleDateString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        });
+      }
+      return d.toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function calcWorkingHoursText(inItem, outItem) {
+      const dIn = parsePunchDate(inItem);
+      const dOut = parsePunchDate(outItem);
+      if (!dIn || !dOut || dOut.getTime() < dIn.getTime()) {
+        return '0 hr 0 min';
+      }
+      const totalMins = Math.floor((dOut.getTime() - dIn.getTime()) / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return `${hrs} hr ${mins} min`;
+    }
+
+    function renderDashboardStats() {
       const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
       const list = getSavedPunches().filter(p =>
         !session || (
@@ -1237,12 +1325,11 @@
         )
       );
 
+      const titleEl = document.getElementById('summaryCardTitle');
       const listEl = document.getElementById('historyList');
-      const countEl = document.getElementById('punchCountLabel');
-      countEl.textContent = `${list.length} ${list.length === 1 ? 'punch' : 'punches'}`;
 
-      const checkIns = list.filter(p => p.punchType === 'CheckIn');
-      const checkOuts = list.filter(p => p.punchType === 'CheckOut');
+      const checkIns = list.filter(p => String(p.punchType).toLowerCase() === 'checkin');
+      const checkOuts = list.filter(p => String(p.punchType).toLowerCase() === 'checkout');
 
       document.getElementById('tileFirstIn').textContent = checkIns.length
         ? checkIns[0].timeText
@@ -1252,32 +1339,68 @@
         ? checkOuts[0].timeText
         : 'Not punched';
 
-      if (list.length) {
-        document.getElementById('shiftStatusPill').textContent =
-          list[0].punchType === 'CheckIn' ? 'Punched In' : 'Punched Out';
-      } else {
-        document.getElementById('shiftStatusPill').textContent = 'Ready';
-      }
-
       if (!list.length) {
+        titleEl.textContent = "Today's Status";
+        document.getElementById('shiftStatusPill').textContent = 'Ready';
+        updatePunchButtonsState(null);
         listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>';
         return;
       }
 
-      listEl.innerHTML = list.map(item => {
-        const isIn = item.punchType === 'CheckIn';
-        const fullSelfie = resolveSelfieUrl(item.selfieUrl);
-        return `
+      const latest = list[0];
+      const latestType = String(latest.punchType).toLowerCase();
+      document.getElementById('shiftStatusPill').textContent =
+        latestType === 'checkin' ? 'Punched In' : 'Punched Out';
+      updatePunchButtonsState(latest.punchType);
+
+      if (latestType === 'checkin') {
+        titleEl.textContent = 'Check-In Status';
+        const inDateTime = formatDateTimeIst(latest);
+        const fullSelfie = resolveSelfieUrl(latest.selfieUrl);
+        listEl.innerHTML = `
+          <div class="punch-in-banner">
+            you punched in today at ${inDateTime}
+          </div>
           <div class="punch-row">
-            <div class="punch-row-top">
-              <span class="${isIn ? 'badge-in' : 'badge-out'}">${isIn ? 'Punch In' : 'Punch Out'}</span>
-              <span>${item.timeText}</span>
-            </div>
-            <div class="punch-sub">GPS: ${Number(item.latitude).toFixed(6)}, ${Number(item.longitude).toFixed(6)} (±${Math.round(item.accuracy || 0)}m)</div>
+            <div class="punch-sub">GPS: ${Number(latest.latitude).toFixed(6)}, ${Number(latest.longitude).toFixed(6)} (±${Math.round(latest.accuracy || 0)}m)</div>
             ${fullSelfie ? `<a class="punch-selfie-link" href="${fullSelfie}" target="_blank" rel="noopener">View Selfie</a>` : ''}
           </div>
         `;
-      }).join('');
+      } else {
+        titleEl.textContent = "Today's Summary";
+        const latestOut = latest;
+        const matchedIn = checkIns.find(i => {
+          const dOut = parsePunchDate(latestOut);
+          const dIn = parsePunchDate(i);
+          return !dOut || !dIn || dIn.getTime() <= dOut.getTime();
+        }) || checkIns[0] || null;
+
+        const dateText = formatDateOnlyIst(latestOut);
+        const punchInTimeText = matchedIn ? matchedIn.timeText : '--';
+        const punchOutTimeText = latestOut.timeText || '--';
+        const workingHourText = matchedIn ? calcWorkingHoursText(matchedIn, latestOut) : '--';
+
+        listEl.innerHTML = `
+          <div class="shift-summary-box">
+            <div class="shift-summary-line">
+              <span>Date :</span>
+              <span>${dateText}</span>
+            </div>
+            <div class="shift-summary-line">
+              <span>working hour :</span>
+              <span>${workingHourText}</span>
+            </div>
+            <div class="shift-summary-line">
+              <span>punchin time :</span>
+              <span>${punchInTimeText}</span>
+            </div>
+            <div class="shift-summary-line">
+              <span>punchout time :</span>
+              <span>${punchOutTimeText}</span>
+            </div>
+          </div>
+        `;
+      }
     }
 
     async function syncServerPunches(notify = false) {
@@ -1306,6 +1429,7 @@
           longitude: p.longitude,
           accuracy: p.accuracyMeters || 0,
           selfieUrl: p.selfieUrl || '',
+          punchedAtUtc: p.punchedAtUtc || '',
           timeText: p.punchedAtIst || formatUtcToLocalTime(p.punchedAtUtc)
         }));
 
@@ -1340,7 +1464,6 @@
       document.getElementById('drawerCompanyVal').textContent = companyDisplay;
       document.getElementById('drawerUsernameVal').textContent = session.username;
       document.getElementById('drawerRoleVal').textContent = session.role || 'Field User';
-      document.getElementById('drawerLoginTime').textContent = session.loginTimeText || 'Active';
 
       menuBtn.classList.add('visible');
       topStatusText.textContent = 'Active';
@@ -1433,8 +1556,8 @@
 
       const btnIn = document.getElementById('btnCheckIn');
       const btnOut = document.getElementById('btnCheckOut');
-      btnIn.disabled = true;
-      btnOut.disabled = true;
+      if (punchType === 'CheckIn') btnIn.disabled = true;
+      if (punchType === 'CheckOut') btnOut.disabled = true;
 
       try {
         let photoWebPath = '';
@@ -1494,6 +1617,7 @@
 
         const created = await res.json();
         await syncServerPunches(false);
+        updatePunchButtonsState(punchType);
 
         if (!created || !created.id) {
           renderDashboardStats();
@@ -1503,14 +1627,35 @@
       } catch (err) {
         showToast(err.message || 'Punch failed.', 'err');
       } finally {
-        btnIn.disabled = false;
-        btnOut.disabled = false;
+        renderDashboardStats();
       }
     }
 
     const existingSession = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
     if (existingSession && existingSession.company && existingSession.username) {
       populateUserUI(existingSession);
+    }
+
+    function updatePunchButtonsState(latestPunchType) {
+      const btnIn = document.getElementById('btnCheckIn');
+      const btnOut = document.getElementById('btnCheckOut');
+      if (!btnIn || !btnOut) return;
+
+      const type = String(latestPunchType || '').toLowerCase();
+
+      if (type === 'checkin') {
+        // Punch In ho chuka hai -> sirf Punch In disabled, Punch Out active
+        btnIn.disabled = true;
+        btnOut.disabled = false;
+      } else if (type === 'checkout') {
+        // Punch Out ho chuka hai -> sirf Punch Out disabled, Punch In active
+        btnIn.disabled = false;
+        btnOut.disabled = true;
+      } else {
+        // Abhi koi punch nahi hua -> Punch In active, Punch Out disabled
+        btnIn.disabled = false;
+        btnOut.disabled = true;
+      }
     }
   </script>
 </body>
