@@ -1,0 +1,201 @@
+@model MultiverseCRM.Controllers.AttendanceController.AttendanceDashboardVm
+@{
+    ViewData["Title"] = "Attendance Reports";
+}
+
+<div class="container-fluid py-3">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h4 class="mb-0 fw-bold">Attendance &amp; Check-In Reports</h4>
+            <small class="text-muted">Workspace: <strong>@Model.TenantName</strong> (All times in IST)</small>
+        </div>
+        <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-clockwise me-1"></i> Reset Filters
+        </a>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Active Today</div>
+                    <div class="fs-4 fw-bold mt-1">@Model.ActiveEmployeesToday</div>
+                    <div class="small text-muted">Employees punched today</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Today Check-Ins</div>
+                    <div class="fs-4 fw-bold text-success mt-1">@Model.TodayCheckIns</div>
+                    <div class="small text-muted">Punch In records</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Today Check-Outs</div>
+                    <div class="fs-4 fw-bold text-warning mt-1">@Model.TodayCheckOuts</div>
+                    <div class="small text-muted">Punch Out records</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase fw-semibold">Filtered Punches</div>
+                    <div class="fs-4 fw-bold text-primary mt-1">@Model.TotalPunches</div>
+                    <div class="small text-muted">@Model.FromDate to @Model.ToDate</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" asp-controller="Attendance" asp-action="Index" class="row g-2 align-items-end">
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Employee</label>
+                    <select name="employeeId" class="form-select form-select-sm">
+                        <option value="">All Employees</option>
+                        @foreach (var emp in Model.Employees)
+                        {
+                            <option value="@emp.Id" selected="@(Model.SelectedUserId == emp.Id)">@emp.Label</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">From Date (IST)</label>
+                    <input type="date" name="fromDate" value="@Model.FromDate" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">To Date (IST)</label>
+                    <input type="date" name="toDate" value="@Model.ToDate" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Search</label>
+                    <input type="text" name="q" value="@Model.SearchQuery" placeholder="Name, username, area..." class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-primary btn-sm">
+                        <i class="bi bi-funnel me-1"></i> Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Attendance Table -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Employee</th>
+                            <th>Type</th>
+                            <th>Time (IST)</th>
+                            <th>Location / GPS</th>
+                            <th class="text-center">Selfie</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Rows.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    No attendance records found for the selected filters.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in Model.Rows)
+                            {
+                                var isCheckIn = string.Equals(r.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase);
+                                var mapsUrl = $"https://www.google.com/maps?q={r.Latitude},{r.Longitude}";
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@r.EmployeeName</div>
+                                        <div class="small text-muted">@@@r.Username &middot; @r.RoleName</div>
+                                    </td>
+                                    <td>
+                                        @if (isCheckIn)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Punch In</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Punch Out</span>
+                                        }
+                                    </td>
+                                    <td class="small fw-medium">@r.PunchedAtIst</td>
+                                    <td class="small">
+                                        @if (!string.IsNullOrWhiteSpace(r.LocationAddress))
+                                        {
+                                            <div class="fw-medium text-dark">@r.LocationAddress</div>
+                                        }
+                                        <a href="@mapsUrl" target="_blank" rel="noopener" class="text-decoration-none">
+                                            @r.Latitude.ToString("0.000000"), @r.Longitude.ToString("0.000000")
+                                            @if (r.AccuracyMeters.HasValue)
+                                            {
+                                                <span class="text-muted">(±@Math.Round(r.AccuracyMeters.Value)m)</span>
+                                            }
+                                        </a>
+                                    </td>
+                                    <td class="text-center">
+                                        @if (!string.IsNullOrWhiteSpace(r.SelfieUrl))
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    onclick="openSelfieModal('@r.SelfieUrl', '@r.EmployeeName', '@r.PunchType - @r.PunchedAtIst')">
+                                                <i class="bi bi-image me-1"></i> View
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">No photo</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Selfie Modal -->
+<div class="modal fade" id="selfieModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h6 class="modal-title mb-0" id="selfieModalTitle">Attendance Selfie</h6>
+                    <small class="text-muted" id="selfieModalSub"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center">
+                <img id="selfieModalImg" src="" alt="Selfie" class="img-fluid rounded" style="max-height: 420px;" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function openSelfieModal(url, empName, meta) {
+        document.getElementById('selfieModalTitle').textContent = empName || 'Attendance Selfie';
+        document.getElementById('selfieModalSub').textContent = meta || '';
+        document.getElementById('selfieModalImg').src = url;
+        const modalEl = document.getElementById('selfieModal');
+        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+        modal.show();
+    }
+</script>
