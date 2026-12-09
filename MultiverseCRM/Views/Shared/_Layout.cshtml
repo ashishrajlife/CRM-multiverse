@@ -36,6 +36,8 @@
 
     bool HasFeature(string key) =>
         features.TryGetValue(key, out var enabled) && enabled;
+
+    var showFinancial = canSeeFinancial && HasFeature("Financial");
 }
 
 <!DOCTYPE html>
@@ -217,7 +219,7 @@
             }
 
         @* ═══ FINANCIAL ACCORDION GROUP ═══ *@
-        @if (canSeeFinancial && !isSuperAdmin)
+        @if (showFinancial && !isSuperAdmin)
         {
         <li class="nav-item nav-group @(isFinancialPage ? "is-current" : "")" id="financialGroup">
                 <button type="button" class="nav-group-toggle" aria-expanded="false" aria-haspopup="true">
@@ -339,16 +341,21 @@
                         <i class="bi bi-bell"></i>
                         <span class="badge-count" id="bellDot" hidden>0</span>
                     </button>
-                      <div class="text-end d-none d-sm-block ms-1">
-                                @{ var companyName = User.FindFirst("TenantName")?.Value; }
-                                <div class="fw-semibold" style="font-size:.9rem;color:var(--ink);">
-                                    @User.FindFirst("FullName")?.Value
-                                    @if (!string.IsNullOrWhiteSpace(companyName))
-                                    {
-                                        <span style="font-weight:500;color:var(--ink-soft);">[@companyName]</span>
-                                    }
-                                </div>
+                        <div class="text-end d-none d-sm-block ms-1">
+                        @{
+                            var companyName = User.FindFirst("TenantName")?.Value;
+                            var roleName = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+                            var bracketText = string.Join(" / ", new[] { companyName, roleName }
+                                .Where(s => !string.IsNullOrWhiteSpace(s)));
+                        }
+                        <div class="fw-semibold" style="font-size:.9rem;color:var(--ink);">
+                            @User.FindFirst("FullName")?.Value
+                            @if (!string.IsNullOrWhiteSpace(bracketText))
+                            {
+                                <span style="font-weight:500;color:var(--ink-soft);">[@bracketText]</span>
+                            }
                         </div>
+                    </div>
                     <div class="avatar">
                         @(User.Identity?.Name?.Substring(0,1).ToUpper() ?? "A")
                     </div>
