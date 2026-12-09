@@ -31,6 +31,37 @@ public class DealsController : Controller
     private int? CurrentUserId =>
         int.TryParse(User.FindFirst("UserId")?.Value, out var id) ? id : null;
 
+    private string CurrentRole => User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+
+    private bool IsAdminUser =>
+        User.FindFirst("IsSuperAdmin")?.Value == "true"
+        || string.Equals(CurrentRole, "Admin", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(CurrentRole, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsManagerUser =>
+        string.Equals(CurrentRole, "Manager", StringComparison.OrdinalIgnoreCase);
+    private string PendingStatusForCurrentUser =>
+        (IsAdminUser || IsManagerUser) ? "PendingAdmin" : "Pending";    
+    // Single source of truth: kya current user is deal ko edit/delete kar sakta hai?
+    private bool CanModifyDeal(Deal d)
+    {
+        if (d.ApprovalStatus is "Approved" or "Rejected") return false;   // final
+        if (IsAdminUser) return true;
+
+        var isCreator = !string.IsNullOrWhiteSpace(d.CreatedByUserName)
+            && string.Equals(d.CreatedByUserName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase);
+
+        if (IsManagerUser)
+        {
+            if (d.ApprovalStatus == "Pending") return true;           // executive ki deal, manager ke paas
+            if (d.ApprovalStatus == "PendingAdmin") return isCreator; // apni deal, admin ke paas
+            return false;
+        }
+
+        // Sales executive / baaki: sirf apni deal, jab tak manager ne action nahi liya
+        return isCreator && d.ApprovalStatus == "Pending";
+    }
+
     private async Task PushDealNotificationAsync(NotificationType type, string title, string message, int? entityId = null)
     {
         try
@@ -105,8 +136,12 @@ public class DealsController : Controller
 
         var query = FilteredQuery(stage, status, search, owner, sortBy, sortOrder);
 
-         if (!string.IsNullOrWhiteSpace(approvalStatus) && approvalStatus != "All")
-        query = query.Where(d => d.ApprovalStatus == approvalStatus);
+        if (!string.IsNullOrWhiteSpace(approvalStatus) && approvalStatus != "All")
+        {
+            query = approvalStatus == "Pending"
+                ? query.Where(d => d.ApprovalStatus == "Pending" || d.ApprovalStatus == "PendingAdmin")
+                : query.Where(d => d.ApprovalStatus == approvalStatus);
+        }
 
         var filteredCount = await query.CountAsync();
         var totalPages = Math.Max(1, (int)Math.Ceiling(filteredCount / (double)pageSize));
@@ -183,12 +218,13 @@ public class DealsController : Controller
         var canApprove = User.HasClaim("permission", "deals.approve")
                         || User.FindFirst("IsSuperAdmin")?.Value == "true";
         ViewBag.CanApprove = canApprove;
+        ViewBag.ModifiableDealIds = pageDeals.Where(CanModifyDeal).Select(d => d.Id).ToHashSet();
         ViewBag.CurrentUserFullName = User.FindFirst("FullName")?.Value;
         ViewBag.CurrentUserRole = User.FindFirst(ClaimTypes.Role)?.Value;
         
         // Pending count
         ViewBag.PendingApprovals = await _context.Deals
-            .CountAsync(d => d.ApprovalStatus == "Pending");   
+          .CountAsync(d => d.ApprovalStatus == "Pending" || d.ApprovalStatus == "PendingAdmin");
 
         var vm = new DealListViewModel
         {
@@ -316,8 +352,10 @@ public class DealsController : Controller
         deal.UpdatedAt = DateTime.UtcNow;
         deal.OwnerUserName ??= User.Identity?.Name;
         deal.OwnerDisplayName ??= ActorDisplayName(User);
-        deal.Stage ??= "New";
-        deal.Status ??= "Open";
+        deal.Stage = (deal.Stage is null or "Closed Won" or "Closed Lost") ? "New" : deal.Stage;
+        deal.Status = "Open";
+        deal.ClosedAt = null;
+        deal.ApprovalStatus = PendingStatusForCurrentUser;
         deal.CreatedByUserName = User.Identity?.Name;
         deal.CreatedByDisplayName = ActorDisplayName(User);
 
@@ -365,33 +403,22 @@ public async Task<IActionResult> Edit(Deal deal, List<int>? ProjectIds, List<int
         TempData["Error"] = "Deal not found.";
         return RedirectToAction(nameof(Index));
     }
-
-    // ═══ APPROVED LOCK ═══
-    if (existing.ApprovalStatus == "Approved")
-    {
-        // Sirf Status update karo
-        if (!string.IsNullOrWhiteSpace(deal.Status) && deal.Status != existing.Status)
+        // ═══ FINAL LOCK (Approved / Rejected) ═══
+        if (existing.ApprovalStatus is "Approved" or "Rejected")
         {
-            existing.Status = deal.Status;
-            existing.ClosedAt = deal.Status is "Won" or "Lost" ? DateTime.UtcNow : null;
-            existing.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-            
-            await _activity.LogAsync("Deal", "StatusChanged", 
-                existing.Project ?? $"Deal #{existing.Id}",
-                $"Status: → {existing.Status} (approved deal)", 
-                Url.Action("Index", "Deals"), existing.Id);
-            
-            TempData["Success"] = "Status updated. Other fields are locked because deal is approved.";
+            TempData["Error"] = "Final decision is already taken. This deal cannot be edited.";
+            return RedirectToAction(nameof(Index));
         }
-        else
+        if (existing.ApprovalStatus == "PendingAdmin" && !IsAdminUser)
         {
-            TempData["Success"] = "No changes. Approved deal is locked.";
+            TempData["Error"] = "Manager has already approved this deal. Only admin can modify it now.";
+            return RedirectToAction(nameof(Index));
         }
-        return RedirectToAction(nameof(Index));
-    }
-
-
+        if (!CanModifyDeal(existing))
+        {
+            TempData["Error"] = "You can no longer edit this deal.";
+            return RedirectToAction(nameof(Index));
+        }
         existing.BHK = deal.BHK;
         existing.Location = deal.Location;
         existing.City = deal.City;
@@ -406,7 +433,6 @@ public async Task<IActionResult> Edit(Deal deal, List<int>? ProjectIds, List<int
         existing.BrokerName = deal.BrokerName;
         existing.BrokerMobile = deal.BrokerMobile;
         existing.BrokerPercent = deal.BrokerPercent;
-        existing.ApprovalStatus = "Pending";
         existing.ApprovedBy = null;
         existing.ApprovedAt = null;
         existing.RejectionReason = null;
@@ -418,13 +444,10 @@ public async Task<IActionResult> Edit(Deal deal, List<int>? ProjectIds, List<int
             existing.BrokerAmount = null;
 
         // Stage/Status/Owner — inline se aayega, agar diya
-        if (!string.IsNullOrWhiteSpace(deal.Stage)) existing.Stage = deal.Stage;
-        if (!string.IsNullOrWhiteSpace(deal.Status))
-        {
-            if (existing.Status != deal.Status)
-                existing.ClosedAt = deal.Status is "Won" or "Lost" ? DateTime.UtcNow : null;
-            existing.Status = deal.Status;
-        }
+        if (!string.IsNullOrWhiteSpace(deal.Stage))
+        existing.Stage = (deal.Stage is "Closed Won" or "Closed Lost") ? "New" : deal.Stage;
+        existing.Status = "Open";
+        existing.ClosedAt = null;
         if (!string.IsNullOrWhiteSpace(deal.OwnerDisplayName))
             existing.OwnerDisplayName = deal.OwnerDisplayName;
 
@@ -584,11 +607,11 @@ public async Task<IActionResult> Delete(int id)
     }
     
     // Approved deal delete mat karo
-    if (deal.ApprovalStatus == "Approved")
-    {
-        TempData["Error"] = "Approved deals cannot be deleted. Please contact admin.";
-        return RedirectToAction(nameof(Index));
-    }
+        if (!CanModifyDeal(deal))
+        {
+            TempData["Error"] = "You can no longer delete this deal.";
+            return RedirectToAction(nameof(Index));
+        }
         if (deal != null)
         {
             var dealTitle = deal.Project ?? $"Deal #{deal.Id}";
@@ -628,6 +651,9 @@ public async Task<IActionResult> Delete(int id)
     {
         var d = await _context.Deals.FindAsync(req.Id);
         if (d == null) return NotFound();
+
+                if (d.ApprovalStatus is "Approved" or "Rejected" || req.Stage is "Closed Won" or "Closed Lost")
+            return Json(new { ok = false, message = "Closed stages are set only through approval." });
 
         var oldStage = d.Stage;
         d.Stage = req.Stage;
@@ -837,7 +863,7 @@ public async Task<IActionResult> BulkDelete([FromForm] List<int> ids)
     if (deals.Count == 0)
         return NotFound(new { ok = false, message = "No matching deals found." });
 
-    var deletable = deals.Where(d => d.ApprovalStatus != "Approved").ToList();
+        var deletable = deals.Where(CanModifyDeal).ToList();
     var skipped = deals.Count - deletable.Count;
 
     if (deletable.Count == 0)
@@ -993,7 +1019,11 @@ public async Task<IActionResult> Reject(int id, string reason)
     deal.ApprovedBy = currentUserFullName;
     deal.ApprovedAt = DateTime.UtcNow;
     deal.RejectionReason = reason.Trim();
+    deal.Status = "Lost";
+    deal.Stage = "Closed Lost";
+    deal.ClosedAt = DateTime.UtcNow;
     deal.UpdatedAt = DateTime.UtcNow;
+
     await _context.SaveChangesAsync();
 
     await _activity.LogAsync("Deal", "Rejected", deal.Project ?? $"Deal #{deal.Id}",
