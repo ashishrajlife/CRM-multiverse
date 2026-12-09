@@ -275,14 +275,16 @@
                 </li>
             }
 
-                @if (HasFeature("Attendance"))
+               @if (HasFeature("Attendance"))
                 {
+                    var isAttendance = ViewContext.RouteData.Values["controller"]?.ToString() == "Attendance";
                     <li class="nav-item">
-                        <span class="nav-link nav-soon">
+                        <a class="nav-link @(isAttendance ? "active" : "")"
+                        asp-controller="Attendance"
+                        asp-action="Index">
                             <i class="bi bi-calendar-check"></i>
                             <span>Attendance</span>
-                            <em>Soon</em>
-                        </span>
+                        </a>
                     </li>
                 }
         }

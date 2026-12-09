@@ -50,6 +50,9 @@ public class Quotation : ITenantEntity
     // ═══ Audit ═══
     [MaxLength(128)] public string? CreatedByUserName { get; set; }
     [MaxLength(200)] public string? CreatedByDisplayName { get; set; }
+
+    [MaxLength(200)] public string? ManagerApprovedBy { get; set; }
+    public DateTime? ManagerApprovedAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

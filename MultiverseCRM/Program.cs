@@ -63,6 +63,19 @@ builder.Services.AddScoped<IPlanFeatureService, PlanFeatureService>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<ILeadIngestionService, LeadIngestionService>();
 
+
+// builder.Services ke saath (AddControllersWithViews ke aas-paas)
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("LeadRatCors", policy =>
+    {
+        policy.SetIsOriginAllowed(_ => true)
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials();
+    });
+});
+
 var app = builder.Build();
 
 // ─────────────────────────────────────────────────────────
@@ -100,7 +113,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
-
+app.UseCors("LeadRatCors");
 app.UseAuthentication();
 app.UseMiddleware<TenantResolutionMiddleware>();   // ← SaaS: tenant resolve
 app.Use(async (context, next) =>

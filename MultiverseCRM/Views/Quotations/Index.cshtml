@@ -30,7 +30,7 @@
         q.TaxAmount,
         q.Discount,
         q.GrandTotal,
-        q.Status,
+        @* q.Status, *@
         q.ApprovalStatus,
         q.Notes,
         q.PaymentPlan,
@@ -181,6 +181,11 @@
         <div class="q-stat-value">@Model.PendingApprovals</div>
         <div class="q-stat-sub">Waiting for review</div>
     </div>
+    <div class="q-stat" style="--bar:#dc2626;">
+        <div class="q-stat-label">Pending Admin</div>
+        <div class="q-stat-value">@Model.PendingAdminApprovals</div>
+        <div class="q-stat-sub">Manager approved, awaiting admin</div>
+    </div>
     <div class="q-stat" style="--bar:#6366f1;">
         <div class="q-stat-label">Total Quotations</div>
         <div class="q-stat-value">@Model.TotalCount</div>
@@ -197,20 +202,20 @@
                placeholder="Number, lead, phone, project…" />
     </div>
 
-    <div class="q-filter-group">
+    @* <div class="q-filter-group">
         <label class="q-filter-label" for="qStatus">Status</label>
         <select id="qStatus" name="status" class="form-select form-select-sm">
-            @foreach (var s in new[] { "All", "Draft", "Sent", "Accepted", "Rejected", "Cancelled" })
+            @foreach (var s in new[] { "All", "PendingAdmin", "Draft", "Sent", "Accepted", "Rejected", "Cancelled" })
             {
                 <option value="@s" selected="@(Model.ActiveStatus == s)">@s</option>
             }
         </select>
-    </div>
+    </div> *@
 
     <div class="q-filter-group">
         <label class="q-filter-label" for="qApproval">Approval</label>
         <select id="qApproval" name="approvalStatus" class="form-select form-select-sm">
-            @foreach (var s in new[] { "All", "Pending", "Approved", "Rejected" })
+            @foreach (var s in new[] { "All", "PendingAdmin","Pending", "Approved", "Rejected" })
             {
                 <option value="@s" selected="@(Model.ActiveApprovalStatus == s)">@s</option>
             }
@@ -257,13 +262,13 @@
                 <th class="q-check">
                     <input type="checkbox" id="qSelectAll" title="Select all" />
                 </th>
-                <th class="q-sno">#</th>
+                <th class="q-sno">Sno</th>
                 <th>Number</th>
                 <th>Lead / Project</th>
                 <th>Created By</th>
                 <th>Date</th>
                 <th class="text-end">Amount</th>
-                <th>Status</th>
+                @* <th>Status</th> *@
                 <th>Approval</th>
                 <th class="text-center" style="width:180px;">Actions</th>
             </tr>
@@ -274,7 +279,7 @@
         }
         @foreach (var q in Model.Quotations)
         {
-            var statusClass = q.Status switch
+            @* var statusClass = q.Status switch
             {
                 "Sent"      => "q-badge-sent",
                 "Accepted"  => "q-badge-accepted",
@@ -282,12 +287,13 @@
                 "Expired"   => "q-badge-expired",
                 "Cancelled" => "q-badge-cancelled",
                 _           => "q-badge-draft"
-            };
+            }; *@
             var apprClass = q.ApprovalStatus switch
             {
                 "Approved" => "q-appr-approved",
                 "Rejected" => "q-appr-rejected",
-                _          => "q-appr-pending"
+               "PendingAdmin" => "q-appr-pendingadmin",
+                _              => "q-appr-pending"
             };
             var isLocked = q.ApprovalStatus == "Approved" || q.ApprovalStatus == "Rejected";
             <tr data-id="@q.Id">
@@ -319,7 +325,7 @@
                     }
                 </td>
                 <td class="text-end q-amount">₹@q.GrandTotal.ToString("N0")</td>
-                <td><span class="q-badge @statusClass">@q.Status</span></td>
+                @* <td><span class="q-badge @statusClass">@q.Status</span></td> *@
                 <td><span class="q-approval @apprClass">@q.ApprovalStatus</span></td>
                 <td>
                 <div class="q-actions">
@@ -687,16 +693,30 @@
             const approveViewBtn = document.querySelector('#viewQuotationModal .btn-approve-quotation');
             const rejectViewBtn = document.querySelector('#viewQuotationModal .btn-reject-quotation');
             if (approveViewBtn && rejectViewBtn) {
-                if (q.ApprovalStatus === 'Pending' && CAN_APPROVE && (IS_ADMIN || !isMine(q))) {
+                const canApproveNow = 
+                    (q.ApprovalStatus === 'Pending' || q.ApprovalStatus === 'PendingAdmin') 
+                    && CAN_APPROVE 
+                    && (IS_ADMIN || !isMine(q));
+
+               if (canApproveNow) {
                     approveViewBtn.classList.remove('d-none');
                     rejectViewBtn.classList.remove('d-none');
+                    
                     approveViewBtn.dataset.id = q.Id;
                     rejectViewBtn.dataset.id = q.Id;
                     rejectViewBtn.dataset.title = q.QuotationNumber || '';
+                    
+                    // Label change
+                    if (q.ApprovalStatus === 'PendingAdmin' && IS_ADMIN) {
+                        approveViewBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Final Approve (Admin)';
+                    } else {
+                        approveViewBtn.innerHTML = '<i class="bi bi-check2 me-1"></i>Approve';
+                    }
                 } else {
                     approveViewBtn.classList.add('d-none');
                     rejectViewBtn.classList.add('d-none');
                 }
+
             }
 
             document.getElementById('vqTitle').textContent = q.QuotationNumber || 'Quotation';
@@ -715,8 +735,8 @@
             document.getElementById('vqArea').textContent = q.AreaSqft ? Number(q.AreaSqft).toLocaleString('en-IN') + ' sq.ft.' : '—';
             document.getElementById('vqLocation').textContent = q.Location || '—';
 
-            document.getElementById('vqStatus').textContent = q.Status || '—';
-            document.getElementById('vqApproval').textContent = q.ApprovalStatus || '—';
+            @* document.getElementById('vqStatus').textContent = q.Status || '—'; *@
+            document.getElementById('vqApproval').textContent = q.ApprovalStatus  + (q.ApprovedBy ? ` (by ${q.ApprovedBy})` : '');
             document.getElementById('vqCreatedBy').textContent = q.CreatedByDisplayName || '—';
             document.getElementById('vqCreatedAt').textContent = fmtDate(q.CreatedAt);
             document.getElementById('vqValidUntil').textContent = q.ValidUntilStr ? fmtDate(q.ValidUntilStr) : '—';

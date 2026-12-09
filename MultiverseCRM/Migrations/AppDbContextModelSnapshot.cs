@@ -119,6 +119,71 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("ActivityReads");
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.AttendancePunch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double?>("AccuracyMeters")
+                        .HasColumnType("float");
+
+                    b.Property<string>("CompanySubdomain")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DeviceInfo")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("LocationAddress")
+                        .HasMaxLength(350)
+                        .HasColumnType("nvarchar(350)");
+
+                    b.Property<decimal>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("PunchType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("PunchedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SelfieUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "UserId", "PunchedAtUtc")
+                        .HasDatabaseName("IX_AttendancePunches_Tenant_User_Time");
+
+                    b.ToTable("AttendancePunches", (string)null);
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.Deal", b =>
                 {
                     b.Property<int>("Id")
@@ -194,6 +259,13 @@ namespace MultiverseCRM.Migrations
                     b.Property<string>("LostReason")
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
+
+                    b.Property<DateTime?>("ManagerApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ManagerApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(512)
@@ -1498,6 +1570,7 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal?>("PricePerSqft")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("ProjectId")
@@ -1516,6 +1589,7 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<decimal?>("SuperBuiltUpArea")
+                        .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("TenantId")
@@ -1655,6 +1729,13 @@ namespace MultiverseCRM.Migrations
                     b.Property<string>("Location")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime?>("ManagerApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ManagerApprovedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(1000)
@@ -2035,6 +2116,25 @@ namespace MultiverseCRM.Migrations
                         .HasForeignKey("PropertiesBookedId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.AttendancePunch", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MultiverseCRM.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Deal", b =>

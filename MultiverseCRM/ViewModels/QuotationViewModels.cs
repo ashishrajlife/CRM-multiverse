@@ -69,6 +69,7 @@ public class QuotationListViewModel
     public decimal TotalQuotedValue { get; set; }
     public decimal AcceptedValue { get; set; }
     public int PendingApprovals { get; set; }
+    public int PendingAdminApprovals {get; set;}
 
     public int TotalPages => Math.Max(1, (int)Math.Ceiling(FilteredCount / (double)Math.Max(1, PageSize)));
 }

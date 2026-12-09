@@ -48,18 +48,17 @@ public class Deal : ITenantEntity
     public int? PropertyId { get; set; }
     public Property? PropertyEntity { get; set; }
 
-    // ═══ Approval workflow ═══
-    [MaxLength(20)]
+   [MaxLength(20)]
     public string ApprovalStatus { get; set; } = "Pending";
     [MaxLength(200)] public string? ApprovedBy { get; set; }
     public DateTime? ApprovedAt { get; set; }
     [MaxLength(500)] public string? RejectionReason { get; set; }
-
+    [MaxLength(200)] public string? ManagerApprovedBy { get; set; }
+    public DateTime? ManagerApprovedAt { get; set; }
     [MaxLength(200)] public string? BrokerName { get; set; }
     [MaxLength(20)] public string? BrokerMobile { get; set; }
     [Column(TypeName = "decimal(5,2)")] public decimal? BrokerPercent { get; set; }
     [Column(TypeName = "decimal(18,2)")] public decimal? BrokerAmount { get; set; }
-
     public ICollection<DealProject> DealProjects { get; set; } = new List<DealProject>();
     public ICollection<DealProperty> DealProperties { get; set; } = new List<DealProperty>();
 }

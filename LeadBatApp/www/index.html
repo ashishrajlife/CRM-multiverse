@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#04202E" />
+  <title>LeadRat — Attendance</title>
+  <style>
+    :root {
+      --navy-950: #020c14;
+      --navy-900: #03121c;
+      --navy-800: #04202e;
+      --navy-700: #08334a;
+      --blue: #2f5bea;
+      --blue-deep: #1e3fbf;
+      --aqua: #5cd1ff;
+      --aqua-soft: #9be5ff;
+      --gold: #e6c27a;
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #0f172a;
+      --ink-soft: #475569;
+      --ink-faint: #64748b;
+      --line: #e2e8f0;
+      --success: #16a34a;
+      --success-dark: #15803d;
+      --warn: #ea580c;
+      --warn-dark: #c2410c;
+      --danger: #dc2626;
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ========== UNIVERSAL TOAST — TOP RIGHT ========== */
+    .toast-stack {
+      position: fixed;
+      top: calc(12px + env(safe-area-inset-top));
+      right: 16px;
+      left: auto;
+      transform: none;
+      z-index: 9999;
+      width: min(88vw, 380px);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .lr-toast {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #ffffff;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #64748b;
+      box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.18), 0 4px 8px -4px rgba(15, 23, 42, 0.06);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+      max-width: 100%;
+      word-break: break-word;
+      animation: toastSlideIn 0.28s cubic-bezier(0.21, 1.02, 0.73, 1) forwards;
+      transform-origin: top right;
+    }
+
+    .lr-toast.is-hiding {
+      animation: toastSlideOut 0.22s cubic-bezier(0.06, 0.71, 0.55, 1) forwards;
+    }
+
+    .lr-toast--err { border-left-color: #dc2626; }
+    .lr-toast--ok { border-left-color: #16a34a; }
+    .lr-toast--info { border-left-color: #2f5bea; }
+
+    .lr-toast__icon {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      color: #fff;
+    }
+
+    .lr-toast--err .lr-toast__icon { background: #dc2626; }
+    .lr-toast--ok .lr-toast__icon { background: #16a34a; }
+    .lr-toast--info .lr-toast__icon { background: #2f5bea; }
+
+    .lr-toast__text {
+      flex: 1;
+      padding-top: 1px;
+    }
+
+    .lr-toast__close {
+      flex: none;
+      border: 0;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 16px;
+      line-height: 1;
+      padding: 2px 4px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    .lr-toast__close:hover {
+      color: #475569;
+      background: #f1f5f9;
+    }
+
+    @keyframes toastSlideIn {
+      from { opacity: 0; transform: translateX(24px) scale(0.96); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    @keyframes toastSlideOut {
+      from { opacity: 1; transform: translateX(0) scale(1); }
+      to { opacity: 0; transform: translateX(16px) scale(0.96); }
+    }
+
+    /* ========== TOP BAR ========== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: linear-gradient(148deg, #03121c 0%, #04202e 60%, #08334a 100%);
+      color: #fff;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      border-bottom: 1.5px solid rgba(230, 194, 122, 0.65);
+      box-shadow: 0 4px 18px -8px rgba(3, 18, 28, 0.55);
+    }
+
+    .topbar-inner {
+      max-width: 460px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .menu-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid rgba(155, 229, 255, 0.22);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .menu-btn.visible {
+      display: inline-flex;
+    }
+
+    .brand-logo-wrap {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(155, 229, 255, 0.24);
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex: none;
+    }
+
+    .brand-logo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .brand-logo-fallback {
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .brand-title span {
+      color: var(--aqua);
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: rgba(214, 232, 244, 0.7);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: rgba(92, 209, 255, 0.1);
+      border: 1px solid rgba(155, 229, 255, 0.22);
+      color: var(--aqua-soft);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+
+    /* ========== SLIDE SIDEBAR DRAWER ========== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(2, 12, 20, 0.5);
+      backdrop-filter: blur(3px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .side-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 100;
+      width: min(82vw, 310px);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-104%);
+      transition: transform 0.26s cubic-bezier(0.22, 0.8, 0.2, 1);
+      box-shadow: 20px 0 48px rgba(3, 18, 28, 0.2);
+    }
+
+    .side-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-head {
+      background: linear-gradient(152deg, #03121c 0%, #04202e 55%, #08334a 100%);
+      color: #fff;
+      padding: calc(18px + env(safe-area-inset-top)) 18px 16px;
+      border-bottom: 2px solid var(--gold);
+    }
+
+    .drawer-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .drawer-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .drawer-profile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--blue), #1c8fd6);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #fff;
+      flex: none;
+    }
+
+    .drawer-user-name {
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .drawer-user-sub {
+      font-size: 12px;
+      color: var(--aqua-soft);
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    .drawer-body {
+      flex: 1;
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .drawer-section-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+      margin-top: 4px;
+    }
+
+    .drawer-info-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    .drawer-kv {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .drawer-kv span:first-child {
+      color: var(--ink-faint);
+      font-weight: 500;
+    }
+
+    .drawer-kv span:last-child {
+      font-weight: 700;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    .drawer-nav-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .drawer-nav-btn:hover {
+      background: var(--surface-soft);
+      border-color: #cbd5e1;
+    }
+
+    .drawer-foot {
+      padding: 14px 18px calc(16px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line);
+      background: var(--surface-soft);
+    }
+
+    .btn-drawer-logout {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: var(--danger);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-drawer-logout:hover {
+      background: #fee2e2;
+    }
+
+    /* ========== MAIN CONTENT ========== */
+    .main-area {
+      flex: 1;
+      padding: 20px 14px calc(28px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+    }
+
+    .container-box {
+      width: 100%;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    .screen {
+      display: none;
+    }
+
+    .screen.active {
+      display: block;
+      animation: fadeUp 0.22s ease-out;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ========== LOGIN CARD ========== */
+    .login-card {
+      background: var(--surface);
+      border: 1px solid #e9eef3;
+      border-radius: 20px;
+      padding: 28px 24px 24px;
+      box-shadow: 0 20px 40px -18px rgba(4, 32, 46, 0.16), 0 4px 12px -6px rgba(4, 32, 46, 0.04);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .login-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--blue), var(--aqua) 60%, var(--gold));
+    }
+
+    .login-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid #eef2f6;
+    }
+
+    .login-logo-box {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      border: 1px solid #e9eef3;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      flex: none;
+    }
+
+    .login-logo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .login-welcome {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+    }
+
+    .login-caption {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--ink-soft);
+      font-weight: 500;
+    }
+
+    .field {
+      margin-bottom: 18px;
+    }
+
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink);
+      margin-bottom: 7px;
+    }
+
+    .input-box {
+      position: relative;
+    }
+
+    input {
+      width: 100%;
+      min-height: 48px;
+      padding: 11px 46px 11px 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+      background: var(--surface-soft);
+      border: 1.5px solid #e2e8f0;
+      outline: none;
+      transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    input:focus {
+      background: #fff;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 4px rgba(47, 91, 234, 0.1);
+    }
+
+    input::placeholder {
+      color: #94a3b8;
+      font-weight: 400;
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 36px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-faint);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn {
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 18px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.015em;
+      color: #fff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.1s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.985);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      margin-top: 8px;
+      background: linear-gradient(115deg, var(--blue-deep), var(--blue));
+      box-shadow: 0 12px 24px -10px rgba(47, 91, 234, 0.7);
+    }
+
+    /* ========== DASHBOARD: PROFILE HERO CARD ========== */
+    .profile-hero-card {
+      background: linear-gradient(155deg, #03121c 0%, #04202e 58%, #08334a 100%);
+      color: #fff;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 18px 36px -16px rgba(3, 18, 28, 0.55);
+      border: 1px solid rgba(155, 229, 255, 0.15);
+      margin-bottom: 16px;
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .hero-user-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .hero-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--blue), #1c8fd6);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      flex: none;
+    }
+
+    .hero-company {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .hero-name {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .hero-username {
+      font-size: 12px;
+      color: rgba(214, 232, 244, 0.72);
+      margin-top: 3px;
+      font-weight: 500;
+    }
+
+    .live-clock-box {
+      text-align: right;
+      flex: none;
+    }
+
+    .live-time {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--aqua-soft);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .live-date {
+      font-size: 11px;
+      color: rgba(214, 232, 244, 0.68);
+      margin-top: 3px;
+      font-weight: 500;
+    }
+
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .detail-tile {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(155, 229, 255, 0.12);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+
+    .detail-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(214, 232, 244, 0.65);
+      margin-bottom: 4px;
+    }
+
+    .detail-value {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ========== PUNCH ACTION CARD ========== */
+    .action-card {
+      background: var(--surface);
+      border: 1px solid #e9eef3;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.16);
+      margin-bottom: 16px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .shift-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: var(--blue-deep);
+    }
+
+    .punch-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .btn-punch-in {
+      background: linear-gradient(135deg, var(--success), var(--success-dark));
+      box-shadow: 0 10px 20px -10px rgba(22, 163, 74, 0.65);
+    }
+
+    .btn-punch-out {
+      background: linear-gradient(135deg, var(--warn), var(--warn-dark));
+      box-shadow: 0 10px 20px -10px rgba(234, 88, 12, 0.65);
+    }
+
+    .selfie-preview {
+      display: none;
+      margin-top: 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      background: var(--surface-soft);
+    }
+
+    .selfie-preview.show {
+      display: block;
+    }
+
+    .selfie-preview img {
+      width: 100%;
+      max-height: 190px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .selfie-caption {
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 500;
+    }
+
+    /* ========== RECENT PUNCHES ========== */
+    .history-card {
+      background: var(--surface);
+      border: 1px solid #e9eef3;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 24px -16px rgba(15, 23, 42, 0.12);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    .punch-row {
+      border: 1px solid #eef2f6;
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 12.5px;
+    }
+
+    .punch-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .badge-in { color: var(--success-dark); }
+    .badge-out { color: var(--warn-dark); }
+
+    .punch-sub {
+      color: var(--ink-soft);
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .punch-selfie-link {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--blue-deep);
+      text-decoration: none;
+    }
+
+    .punch-selfie-link:hover {
+      text-decoration: underline;
+    }
+    .punch-in-banner {
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--success-dark);
+    }
+
+    .shift-summary-box {
+      border: 1px solid var(--line);
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13px;
+    }
+
+    .shift-summary-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .shift-summary-line span:first-child {
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .shift-summary-line span:last-child {
+      color: var(--ink);
+      font-weight: 800;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="closeDrawer()"></div>
+  <aside id="sideDrawer" class="side-drawer" aria-label="Workspace navigation">
+    <div class="drawer-head">
+      <div class="drawer-top-row">
+        <span style="font-size:11px; font-weight:800; letter-spacing:0.07em; text-transform:uppercase; color:var(--gold);">
+          LeadRat Menu
+        </span>
+        <button type="button" class="drawer-close" onclick="closeDrawer()" aria-label="Close menu">&times;</button>
+      </div>
+      <div class="drawer-profile">
+        <div id="drawerAvatar" class="avatar-circle">LR</div>
+        <div>
+          <div id="drawerFullName" class="drawer-user-name">Employee</div>
+          <div id="drawerCompany" class="drawer-user-sub">Workspace</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-section-label">Account Details</div>
+      <div class="drawer-info-card">
+        <div class="drawer-kv">
+          <span>Company</span>
+          <span id="drawerCompanyVal">—</span>
+        </div>
+        <div class="drawer-kv">
+          <span>Username</span>
+          <span id="drawerUsernameVal">—</span>
+        </div>
+        <div class="drawer-kv">
+          <span>Role</span>
+          <span id="drawerRoleVal">Field User</span>
+        </div>
+        <!-- <div class="drawer-kv">
+          <span>Session</span>
+          <span id="drawerLoginTime">—</span> -->
+        </div>
+      </div>
+
+      <!-- <div class="drawer-section-label">Actions</div>
+      <button type="button" class="drawer-nav-btn" onclick="syncServerPunches(true)">
+        Sync Punches from Server
+      </button>
+      <button type="button" class="drawer-nav-btn" onclick="closeDrawer()">
+        Attendance Dashboard
+      </button>
+      <button type="button" class="drawer-nav-btn" onclick="clearLocalLogs()">
+        Clear Cached History
+      </button>
+    </div> -->
+
+    <div class="drawer-foot">
+      <button type="button" class="btn-drawer-logout" onclick="logoutUser()">
+        Logout
+      </button>
+    </div>
+  </aside>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button id="menuBtn" type="button" class="menu-btn" onclick="openDrawer()" aria-label="Open menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="brand-logo-wrap">
+            <img
+              class="brand-logo-img"
+              src="http://localhost:5234/logos/leadbat.png"
+              alt="Lead Bat Logo"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+            />
+            <span class="brand-logo-fallback" style="display:none;">LR</span>
+          </div>
+          <div>
+            <h1 class="brand-title">Lead<span>Rat</span></h1>
+            <p class="brand-sub">Attendance &amp; Check-In</p>
+          </div>
+        </div>
+        <div id="topStatusChip" class="status-chip">
+          <span class="status-dot"></span>
+          <span id="topStatusText">Sign In</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-area">
+      <div class="container-box">
+        <section id="loginScreen" class="screen active">
+          <div class="login-card">
+            <div class="login-brand-row">
+              <div class="login-logo-box">
+                <img
+                  class="login-logo-img"
+                  src="http://localhost:5234/logos/leadbat.png"
+                  alt="Lead Bat"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';"
+                />
+                <span class="brand-logo-fallback" style="display:none; color:var(--navy-800);">LR</span>
+              </div>
+              <div>
+                <h2 class="login-welcome">Welcome</h2>
+                <p class="login-caption">Sign in to mark your attendance</p>
+              </div>
+            </div>
+
+            <form id="loginForm" onsubmit="onLoginSubmit(event)" novalidate>
+              <div class="field">
+                <label for="companyInput">Company Name</label>
+                <div class="input-box">
+                  <input id="companyInput" name="company" type="text" placeholder="Enter company name" autocomplete="organization" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="usernameInput">Username</label>
+                <div class="input-box">
+                  <input id="usernameInput" name="username" type="text" placeholder="Enter username" autocomplete="username" required />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="passwordInput">Password</label>
+                <div class="input-box">
+                  <input id="passwordInput" name="password" type="password" placeholder="Enter password" autocomplete="current-password" required />
+                  <button type="button" class="eye-btn" id="togglePwBtn" onclick="togglePassword()">Show</button>
+                </div>
+              </div>
+
+              <button id="loginSubmitBtn" type="submit" class="btn btn-primary">
+                Sign In
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <section id="dashboardScreen" class="screen">
+          <div class="profile-hero-card">
+            <div class="hero-top">
+              <div class="hero-user-wrap">
+                <div id="heroAvatar" class="hero-avatar">LR</div>
+                <div>
+                  <div id="heroCompany" class="hero-company">COMPANY</div>
+                  <h2 id="heroName" class="hero-name">Employee Name</h2>
+                  <div id="heroUsername" class="hero-username">@username</div>
+                </div>
+              </div>
+              <div class="live-clock-box">
+                <div id="liveTime" class="live-time">--:--:--</div>
+                <div id="liveDate" class="live-date">Today</div>
+              </div>
+            </div>
+
+            <div class="details-grid">
+              <div class="detail-tile">
+                <div class="detail-label">Company</div>
+                <div id="tileCompany" class="detail-value">—</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Name</div>
+                <div id="tileEmployee" class="detail-value">—</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Punch In</div>
+                <div id="tileFirstIn" class="detail-value">Not punched</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Punch Out</div>
+                <div id="tileLastOut" class="detail-value">Not punched</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-card">
+            <div class="section-header">
+              <h3 class="section-title">Attendance</h3>
+              <span id="shiftStatusPill" class="shift-pill">Ready</span>
+            </div>
+
+            <div class="punch-grid">
+              <button id="btnCheckIn" type="button" class="btn btn-punch-in" onclick="submitPunch('CheckIn')">
+                Punch In
+              </button>
+              <button id="btnCheckOut" type="button" class="btn btn-punch-out" onclick="submitPunch('CheckOut')">
+                Punch Out
+              </button>
+            </div>
+
+            <div id="selfiePreview" class="selfie-preview">
+              <img id="selfieImg" alt="Captured selfie preview" />
+              <div class="selfie-caption">
+                <span id="selfieTypeLabel">Punch</span>
+                <span id="selfieCoordsLabel">GPS</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="history-card">
+            <div class="section-header">
+              <h3 id="summaryCardTitle" class="section-title">Today's Status</h3>
+            </div>
+            <div id="historyList" class="history-list">
+              <div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const API_BASE_URL = 'http://localhost:5234';
+    const KEYS = {
+      company: 'leadrat_company',
+      username: 'leadrat_username',
+      session: 'leadrat_session',
+      punches: 'leadrat_punches'
+    };
+
+    const loginScreen = document.getElementById('loginScreen');
+    const dashboardScreen = document.getElementById('dashboardScreen');
+    const menuBtn = document.getElementById('menuBtn');
+    const sideDrawer = document.getElementById('sideDrawer');
+    const drawerBackdrop = document.getElementById('drawerBackdrop');
+    const topStatusText = document.getElementById('topStatusText');
+
+    const companyInput = document.getElementById('companyInput');
+    const usernameInput = document.getElementById('usernameInput');
+    const passwordInput = document.getElementById('passwordInput');
+
+    companyInput.value = localStorage.getItem(KEYS.company) || '';
+    usernameInput.value = localStorage.getItem(KEYS.username) || '';
+
+    function showToast(message, type = 'info', duration = 3200) {
+      const stack = document.getElementById('toastStack');
+      if (!stack) return;
+
+      while (stack.children.length >= 3) {
+        stack.firstElementChild.remove();
+      }
+
+      const icons = { err: '!', ok: '✓', info: 'i' };
+      const toast = document.createElement('div');
+      toast.className = `lr-toast lr-toast--${type}`;
+      toast.setAttribute('role', type === 'err' ? 'alert' : 'status');
+      toast.innerHTML = `
+        <span class="lr-toast__icon">${icons[type] || 'i'}</span>
+        <span class="lr-toast__text"></span>
+        <button type="button" class="lr-toast__close" aria-label="Close">&times;</button>
+      `;
+      toast.querySelector('.lr-toast__text').textContent = message;
+
+      const dismiss = () => {
+        if (toast.classList.contains('is-hiding')) return;
+        toast.classList.add('is-hiding');
+        toast.addEventListener('animationend', () => toast.remove(), { once: true });
+      };
+
+      toast.querySelector('.lr-toast__close').addEventListener('click', dismiss);
+      stack.appendChild(toast);
+
+      if (duration > 0) setTimeout(dismiss, duration);
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('liveTime').textContent = now.toLocaleTimeString([], {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+      document.getElementById('liveDate').textContent = now.toLocaleDateString([], {
+        weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
+      });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    function getInitials(name) {
+      const parts = String(name || 'LR').trim().split(/\s+/);
+      if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+      return String(name || 'LR').slice(0, 2).toUpperCase();
+    }
+
+    function formatUtcToLocalTime(utcStr) {
+      if (!utcStr) return '--:--:--';
+      const normalized = /([zZ]|[+-]\d{2}:?\d{2})$/.test(utcStr) ? utcStr : `${utcStr}Z`;
+      const d = new Date(normalized);
+      if (Number.isNaN(d.getTime())) return String(utcStr);
+      return d.toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+    }
+
+    function resolveSelfieUrl(url) {
+      if (!url) return '';
+      if (/^https?:\/\//i.test(url)) return url;
+      return `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`;
+    }
+
+    function togglePassword() {
+      const btn = document.getElementById('togglePwBtn');
+      const isPass = passwordInput.type === 'password';
+      passwordInput.type = isPass ? 'text' : 'password';
+      btn.textContent = isPass ? 'Hide' : 'Show';
+    }
+
+    function openDrawer() {
+      sideDrawer.classList.add('open');
+      drawerBackdrop.classList.add('open');
+    }
+
+    function closeDrawer() {
+      sideDrawer.classList.remove('open');
+      drawerBackdrop.classList.remove('open');
+    }
+
+    function getSavedPunches() {
+      try { return JSON.parse(localStorage.getItem(KEYS.punches) || '[]'); }
+      catch { return []; }
+    }
+
+    function setUserPunches(company, username, items) {
+      const others = getSavedPunches().filter(
+        p => !(p.company.toLowerCase() === company.toLowerCase() && p.username.toLowerCase() === username.toLowerCase())
+      );
+      const merged = [...items, ...others].slice(0, 80);
+      localStorage.setItem(KEYS.punches, JSON.stringify(merged));
+      renderDashboardStats();
+    }
+
+    function clearLocalLogs() {
+      localStorage.removeItem(KEYS.punches);
+      renderDashboardStats();
+      closeDrawer();
+      showToast('Cached punch history cleared.', 'info');
+    }
+
+ function parsePunchDate(item) {
+      if (!item || !item.punchedAtUtc) return null;
+      const raw = String(item.punchedAtUtc);
+      const normalized = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`;
+      const d = new Date(normalized);
+      return Number.isNaN(d.getTime()) ? null : d;
+    }
+
+    function formatDateTimeIst(item) {
+      const d = parsePunchDate(item);
+      if (!d) return item && item.timeText ? item.timeText : '--';
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+    }
+
+    function formatDateOnlyIst(item) {
+      const d = parsePunchDate(item);
+      if (!d) {
+        return new Date().toLocaleDateString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        });
+      }
+      return d.toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function calcWorkingHoursText(inItem, outItem) {
+      const dIn = parsePunchDate(inItem);
+      const dOut = parsePunchDate(outItem);
+      if (!dIn || !dOut || dOut.getTime() < dIn.getTime()) {
+        return '0 hr 0 min';
+      }
+      const totalMins = Math.floor((dOut.getTime() - dIn.getTime()) / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return `${hrs} hr ${mins} min`;
+    }
+
+    function renderDashboardStats() {
+      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+      const list = getSavedPunches().filter(p =>
+        !session || (
+          p.company.toLowerCase() === session.company.toLowerCase() &&
+          p.username.toLowerCase() === session.username.toLowerCase()
+        )
+      );
+
+      const titleEl = document.getElementById('summaryCardTitle');
+      const listEl = document.getElementById('historyList');
+
+      const checkIns = list.filter(p => String(p.punchType).toLowerCase() === 'checkin');
+      const checkOuts = list.filter(p => String(p.punchType).toLowerCase() === 'checkout');
+
+      document.getElementById('tileFirstIn').textContent = checkIns.length
+        ? checkIns[0].timeText
+        : 'Not punched';
+
+      document.getElementById('tileLastOut').textContent = checkOuts.length
+        ? checkOuts[0].timeText
+        : 'Not punched';
+
+      if (!list.length) {
+        titleEl.textContent = "Today's Status";
+        document.getElementById('shiftStatusPill').textContent = 'Ready';
+        updatePunchButtonsState(null);
+        listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>';
+        return;
+      }
+
+      const latest = list[0];
+      const latestType = String(latest.punchType).toLowerCase();
+      document.getElementById('shiftStatusPill').textContent =
+        latestType === 'checkin' ? 'Punched In' : 'Punched Out';
+      updatePunchButtonsState(latest.punchType);
+
+      if (latestType === 'checkin') {
+        titleEl.textContent = 'Check-In Status';
+        const inDateTime = formatDateTimeIst(latest);
+        const fullSelfie = resolveSelfieUrl(latest.selfieUrl);
+        listEl.innerHTML = `
+          <div class="punch-in-banner">
+            you punched in today at ${inDateTime}
+          </div>
+          <div class="punch-row">
+            <div class="punch-sub">GPS: ${Number(latest.latitude).toFixed(6)}, ${Number(latest.longitude).toFixed(6)} (±${Math.round(latest.accuracy || 0)}m)</div>
+            ${fullSelfie ? `<a class="punch-selfie-link" href="${fullSelfie}" target="_blank" rel="noopener">View Selfie</a>` : ''}
+          </div>
+        `;
+      } else {
+        titleEl.textContent = "Today's Summary";
+        const latestOut = latest;
+        const matchedIn = checkIns.find(i => {
+          const dOut = parsePunchDate(latestOut);
+          const dIn = parsePunchDate(i);
+          return !dOut || !dIn || dIn.getTime() <= dOut.getTime();
+        }) || checkIns[0] || null;
+
+        const dateText = formatDateOnlyIst(latestOut);
+        const punchInTimeText = matchedIn ? matchedIn.timeText : '--';
+        const punchOutTimeText = latestOut.timeText || '--';
+        const workingHourText = matchedIn ? calcWorkingHoursText(matchedIn, latestOut) : '--';
+
+        listEl.innerHTML = `
+          <div class="shift-summary-box">
+            <div class="shift-summary-line">
+              <span>Date :</span>
+              <span>${dateText}</span>
+            </div>
+            <div class="shift-summary-line">
+              <span>working hour :</span>
+              <span>${workingHourText}</span>
+            </div>
+            <div class="shift-summary-line">
+              <span>punchin time :</span>
+              <span>${punchInTimeText}</span>
+            </div>
+            <div class="shift-summary-line">
+              <span>punchout time :</span>
+              <span>${punchOutTimeText}</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    async function syncServerPunches(notify = false) {
+      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+      if (!session) return;
+
+      try {
+        const qs = new URLSearchParams({
+          company: session.company,
+          username: session.username
+        });
+        const res = await fetch(`${API_BASE_URL}/api/mobile/today?${qs.toString()}`, {
+          credentials: 'include'
+        });
+        if (!res.ok) return;
+
+        const data = await res.json();
+        if (!data || !Array.isArray(data.punches)) return;
+
+        const normalized = data.punches.map(p => ({
+          id: p.id,
+          company: session.company,
+          username: session.username,
+          punchType: p.punchType,
+          latitude: p.latitude,
+          longitude: p.longitude,
+          accuracy: p.accuracyMeters || 0,
+          selfieUrl: p.selfieUrl || '',
+          punchedAtUtc: p.punchedAtUtc || '',
+          timeText: p.punchedAtIst || formatUtcToLocalTime(p.punchedAtUtc)
+        }));
+
+        setUserPunches(session.company, session.username, normalized);
+        if (notify) {
+          closeDrawer();
+          showToast('Punches synced from server.', 'ok');
+        }
+      } catch {
+        if (notify) {
+          closeDrawer();
+          showToast('Could not sync punches from server.', 'err');
+        }
+      }
+    }
+
+    function populateUserUI(session) {
+      const displayName = session.fullName || session.username;
+      const companyDisplay = session.companyName || session.company;
+      const initials = getInitials(displayName);
+
+      document.getElementById('heroAvatar').textContent = initials;
+      document.getElementById('heroCompany').textContent = companyDisplay;
+      document.getElementById('heroName').textContent = displayName;
+      document.getElementById('heroUsername').textContent = `@${session.username}`;
+      document.getElementById('tileCompany').textContent = companyDisplay;
+      document.getElementById('tileEmployee').textContent = displayName;
+
+      document.getElementById('drawerAvatar').textContent = initials;
+      document.getElementById('drawerFullName').textContent = displayName;
+      document.getElementById('drawerCompany').textContent = companyDisplay;
+      document.getElementById('drawerCompanyVal').textContent = companyDisplay;
+      document.getElementById('drawerUsernameVal').textContent = session.username;
+      document.getElementById('drawerRoleVal').textContent = session.role || 'Field User';
+
+      menuBtn.classList.add('visible');
+      topStatusText.textContent = 'Active';
+      loginScreen.classList.remove('active');
+      dashboardScreen.classList.add('active');
+      renderDashboardStats();
+      syncServerPunches(false);
+    }
+
+    function logoutUser() {
+      closeDrawer();
+      localStorage.removeItem(KEYS.session);
+      passwordInput.value = '';
+      menuBtn.classList.remove('visible');
+      topStatusText.textContent = 'Sign In';
+      dashboardScreen.classList.remove('active');
+      loginScreen.classList.add('active');
+      showToast('Logged out successfully.', 'info');
+    }
+
+    async function onLoginSubmit(e) {
+      e.preventDefault();
+
+      const company = companyInput.value.trim();
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+
+      if (!company) {
+        showToast('Please enter Company Name.', 'err');
+        companyInput.focus();
+        return;
+      }
+      if (!username || !password) {
+        showToast('Please enter Username and Password.', 'err');
+        (username ? passwordInput : usernameInput).focus();
+        return;
+      }
+
+      localStorage.setItem(KEYS.company, company);
+      localStorage.setItem(KEYS.username, username);
+
+      const btn = document.getElementById('loginSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Signing In...';
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/Account/Login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+            'X-Requested-With': 'XMLHttpRequest'
+          },
+          body: new URLSearchParams({ company, username, password }),
+          credentials: 'include'
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data || data.success !== true) {
+          throw new Error((data && data.message) || 'Invalid company, username, or password.');
+        }
+
+        const sessionData = {
+          company,
+          companyName: data.tenantName || company,
+          username,
+          fullName: data.fullName || username,
+          role: data.role || 'Field User',
+          loginTimeText: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+
+        localStorage.setItem(KEYS.session, JSON.stringify(sessionData));
+        showToast('Login successful.', 'ok');
+        setTimeout(() => populateUserUI(sessionData), 200);
+      } catch (err) {
+        localStorage.removeItem(KEYS.session);
+        showToast(err.message || 'Unable to connect to server or invalid credentials.', 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    }
+
+    async function submitPunch(punchType) {
+      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+      if (!session) { logoutUser(); return; }
+
+      const cap = window.Capacitor;
+      const CameraPlugin = cap && cap.Plugins ? cap.Plugins.Camera : null;
+      const GeoPlugin = cap && cap.Plugins ? cap.Plugins.Geolocation : null;
+
+      const btnIn = document.getElementById('btnCheckIn');
+      const btnOut = document.getElementById('btnCheckOut');
+      if (punchType === 'CheckIn') btnIn.disabled = true;
+      if (punchType === 'CheckOut') btnOut.disabled = true;
+
+      try {
+        let photoWebPath = '';
+        let latitude = 21.2514;
+        let longitude = 81.6296;
+        let accuracy = 15;
+
+        if (CameraPlugin) {
+          showToast('Opening live camera...', 'info', 2000);
+          const photo = await CameraPlugin.getPhoto({
+            quality: 75, allowEditing: false, resultType: 'uri', source: 'CAMERA'
+          });
+          photoWebPath = photo.webPath || '';
+        }
+
+        if (GeoPlugin) {
+          showToast('Fetching GPS location...', 'info', 2000);
+          const pos = await GeoPlugin.getCurrentPosition({
+            enableHighAccuracy: true, timeout: 15000
+          });
+          latitude = pos.coords.latitude;
+          longitude = pos.coords.longitude;
+          accuracy = pos.coords.accuracy || 0;
+        }
+
+        let blob;
+        if (photoWebPath) {
+          const resp = await fetch(photoWebPath);
+          blob = await resp.blob();
+        } else {
+          blob = new Blob(['browser-test-selfie'], { type: 'image/jpeg' });
+        }
+
+        const previewEl = document.getElementById('selfiePreview');
+        document.getElementById('selfieImg').src = photoWebPath || URL.createObjectURL(blob);
+        document.getElementById('selfieTypeLabel').textContent = punchType === 'CheckIn' ? 'Punch In Selfie' : 'Punch Out Selfie';
+        document.getElementById('selfieCoordsLabel').textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+        previewEl.classList.add('show');
+
+        const formData = new FormData();
+        formData.append('Company', session.company);
+        formData.append('Username', session.username);
+        formData.append('PunchType', punchType);
+        formData.append('Latitude', String(latitude));
+        formData.append('Longitude', String(longitude));
+        formData.append('Accuracy', String(accuracy));
+        formData.append('Photo', blob, `leadrat_${punchType.toLowerCase()}_${Date.now()}.jpg`);
+
+        const res = await fetch(`${API_BASE_URL}/api/mobile/punch`, {
+          method: 'POST', body: formData, credentials: 'include'
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || `Server error (${res.status})`);
+        }
+
+        const created = await res.json();
+        await syncServerPunches(false);
+        updatePunchButtonsState(punchType);
+
+        if (!created || !created.id) {
+          renderDashboardStats();
+        }
+
+        showToast(`${punchType === 'CheckIn' ? 'Punch In' : 'Punch Out'} saved.`, 'ok');
+      } catch (err) {
+        showToast(err.message || 'Punch failed.', 'err');
+      } finally {
+        renderDashboardStats();
+      }
+    }
+
+    const existingSession = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+    if (existingSession && existingSession.company && existingSession.username) {
+      populateUserUI(existingSession);
+    }
+
+    function updatePunchButtonsState(latestPunchType) {
+      const btnIn = document.getElementById('btnCheckIn');
+      const btnOut = document.getElementById('btnCheckOut');
+      if (!btnIn || !btnOut) return;
+
+      const type = String(latestPunchType || '').toLowerCase();
+
+      if (type === 'checkin') {
+        // Punch In ho chuka hai -> sirf Punch In disabled, Punch Out active
+        btnIn.disabled = true;
+        btnOut.disabled = false;
+      } else if (type === 'checkout') {
+        // Punch Out ho chuka hai -> sirf Punch Out disabled, Punch In active
+        btnIn.disabled = false;
+        btnOut.disabled = true;
+      } else {
+        // Abhi koi punch nahi hua -> Punch In active, Punch Out disabled
+        btnIn.disabled = false;
+        btnOut.disabled = true;
+      }
+    }
+  </script>
+</body>
+</html>
