@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#04202E" />
   <title>LeadRat — Attendance</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --navy-950: #020c14;
@@ -878,6 +879,7 @@
     .punch-selfie-link:hover {
       text-decoration: underline;
     }
+
     .punch-in-banner {
       border: 1px solid #bbf7d0;
       background: #f0fdf4;
@@ -953,23 +955,16 @@
           <span>Role</span>
           <span id="drawerRoleVal">Field User</span>
         </div>
-        <!-- <div class="drawer-kv">
-          <span>Session</span>
-          <span id="drawerLoginTime">—</span> -->
-        </div>
       </div>
 
-      <!-- <div class="drawer-section-label">Actions</div>
-      <button type="button" class="drawer-nav-btn" onclick="syncServerPunches(true)">
-        Sync Punches from Server
+      <div class="drawer-section-label">Reports</div>
+      <button type="button" class="drawer-nav-btn" onclick="openMonthlyReportScreen()">
+        Monthly Attendance Report
       </button>
-      <button type="button" class="drawer-nav-btn" onclick="closeDrawer()">
-        Attendance Dashboard
+      <button type="button" class="drawer-nav-btn" onclick="showAttendanceScreen()">
+        Punch In / Punch Out
       </button>
-      <button type="button" class="drawer-nav-btn" onclick="clearLocalLogs()">
-        Clear Cached History
-      </button>
-    </div> -->
+    </div>
 
     <div class="drawer-foot">
       <button type="button" class="btn-drawer-logout" onclick="logoutUser()">
@@ -1111,7 +1106,6 @@
                 Punch Out
               </button>
             </div>
-
             <div id="selfiePreview" class="selfie-preview">
               <img id="selfieImg" alt="Captured selfie preview" />
               <div class="selfie-caption">
@@ -1127,6 +1121,75 @@
             </div>
             <div id="historyList" class="history-list">
               <div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="reportScreen" class="screen">
+          <div class="profile-hero-card" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div class="hero-company" id="repScopeBadge">REPORT</div>
+                <h2 class="hero-name" style="font-size:17px;">Monthly Attendance</h2>
+              </div>
+              <button type="button" class="drawer-close" style="width:auto; padding:0 12px; font-size:12px; font-weight:700;" onclick="showAttendanceScreen()">
+                &larr; Punch
+              </button>
+            </div>
+
+            <div class="details-grid" style="margin-top:12px; grid-template-columns: repeat(3, minmax(0, 1fr));">
+              <div class="detail-tile">
+                <div class="detail-label">Present</div>
+                <div id="repPresentDays" class="detail-value">0</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Hours</div>
+                <div id="repTotalHours" class="detail-value">0h</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Late In</div>
+                <div id="repLateIns" class="detail-value">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-card">
+            <div id="repEmpFilterWrap" class="field" style="margin-bottom:12px; display:none;">
+              <label for="repEmployeeSelect">Employee / Team</label>
+              <select id="repEmployeeSelect" style="width:100%; min-height:42px; border-radius:10px; padding:8px 12px; border:1.5px solid #e2e8f0; background:#f8fafc;">
+                <option value="">All in Scope</option>
+              </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+              <div>
+                <label for="repFromDate">From Date</label>
+                <input id="repFromDate" type="date" style="min-height:42px; padding:8px 10px; font-size:13px;" />
+              </div>
+              <div>
+                <label for="repToDate">To Date</label>
+                <input id="repToDate" type="date" style="min-height:42px; padding:8px 10px; font-size:13px;" />
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" style="margin-top:0; min-height:42px;" onclick="loadMobileMonthlyReport()">
+              Load Report
+            </button>
+          </div>
+
+          <div class="history-card" style="margin-bottom:16px;">
+            <div class="section-header">
+              <h3 class="section-title">Daily Hours Chart</h3>
+            </div>
+            <canvas id="mobileReportChart" height="170"></canvas>
+          </div>
+
+          <div class="history-card">
+            <div class="section-header">
+              <h3 class="section-title">Employee Summary</h3>
+            </div>
+            <div id="mobileReportList" class="history-list">
+              <div class="punch-row" style="color:var(--ink-faint);">Select date range and tap Load Report.</div>
             </div>
           </div>
         </section>
@@ -1257,14 +1320,7 @@
       renderDashboardStats();
     }
 
-    function clearLocalLogs() {
-      localStorage.removeItem(KEYS.punches);
-      renderDashboardStats();
-      closeDrawer();
-      showToast('Cached punch history cleared.', 'info');
-    }
-
- function parsePunchDate(item) {
+    function parsePunchDate(item) {
       if (!item || !item.punchedAtUtc) return null;
       const raw = String(item.punchedAtUtc);
       const normalized = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`;
@@ -1468,6 +1524,7 @@
       menuBtn.classList.add('visible');
       topStatusText.textContent = 'Active';
       loginScreen.classList.remove('active');
+      document.getElementById('reportScreen').classList.remove('active');
       dashboardScreen.classList.add('active');
       renderDashboardStats();
       syncServerPunches(false);
@@ -1480,6 +1537,7 @@
       menuBtn.classList.remove('visible');
       topStatusText.textContent = 'Sign In';
       dashboardScreen.classList.remove('active');
+      document.getElementById('reportScreen').classList.remove('active');
       loginScreen.classList.add('active');
       showToast('Logged out successfully.', 'info');
     }
@@ -1644,17 +1702,155 @@
       const type = String(latestPunchType || '').toLowerCase();
 
       if (type === 'checkin') {
-        // Punch In ho chuka hai -> sirf Punch In disabled, Punch Out active
         btnIn.disabled = true;
         btnOut.disabled = false;
       } else if (type === 'checkout') {
-        // Punch Out ho chuka hai -> sirf Punch Out disabled, Punch In active
         btnIn.disabled = false;
         btnOut.disabled = true;
       } else {
-        // Abhi koi punch nahi hua -> Punch In active, Punch Out disabled
         btnIn.disabled = false;
         btnOut.disabled = true;
+      }
+    }
+
+    let mobileChartInstance = null;
+
+    function showAttendanceScreen() {
+      closeDrawer();
+      document.getElementById('reportScreen').classList.remove('active');
+      loginScreen.classList.remove('active');
+      dashboardScreen.classList.add('active');
+    }
+
+    function openMonthlyReportScreen() {
+      closeDrawer();
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const toIso = (d) => d.toISOString().slice(0, 10);
+
+      const fromEl = document.getElementById('repFromDate');
+      const toEl = document.getElementById('repToDate');
+      if (!fromEl.value) fromEl.value = toIso(firstDay);
+      if (!toEl.value) toEl.value = toIso(now);
+
+      loginScreen.classList.remove('active');
+      dashboardScreen.classList.remove('active');
+      document.getElementById('reportScreen').classList.add('active');
+      loadMobileMonthlyReport();
+    }
+
+    async function loadMobileMonthlyReport() {
+      const fromDate = document.getElementById('repFromDate').value;
+      const toDate = document.getElementById('repToDate').value;
+      const empSelect = document.getElementById('repEmployeeSelect');
+      const employeeId = empSelect && empSelect.value ? empSelect.value : '';
+
+      try {
+        const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+        if (!session || !session.company || !session.username) {
+          throw new Error('Please sign in first.');
+        }
+
+        const qs = new URLSearchParams({
+          formatJson: 'true',
+          company: session.company,
+          username: session.username
+        });
+        if (fromDate) qs.set('fromDate', fromDate);
+        if (toDate) qs.set('toDate', toDate);
+        if (employeeId) qs.set('employeeId', employeeId);
+
+        const res = await fetch(`${API_BASE_URL}/Attendance/MonthlyReport?${qs.toString()}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          }
+        });
+
+        const contentType = res.headers.get('content-type') || '';
+        const rawText = await res.text();
+
+        if (res.status === 401 || res.status === 403 || rawText.trim().startsWith('<!DOCTYPE') || rawText.trim().startsWith('<html')) {
+          throw new Error('Session expired or not authorized. Please sign in again.');
+        }
+
+        if (!res.ok) {
+          throw new Error(rawText || `Failed to load report (${res.status})`);
+        }
+
+        if (!contentType.includes('application/json')) {
+          throw new Error('Server did not return valid JSON.');
+        }
+
+        const data = JSON.parse(rawText);
+
+        document.getElementById('repScopeBadge').textContent = `${data.viewerRole} • ${data.accessScope}`;
+        document.getElementById('repPresentDays').textContent = String(data.totalPresentDays ?? 0);
+        document.getElementById('repTotalHours').textContent = `${data.totalWorkingHours ?? 0}h`;
+        document.getElementById('repLateIns').textContent = String(data.totalLateCheckIns ?? 0);
+
+        const filterWrap = document.getElementById('repEmpFilterWrap');
+        if (data.canFilterEmployees && Array.isArray(data.allowedEmployees)) {
+          filterWrap.style.display = 'block';
+          const currentVal = empSelect.value;
+          empSelect.innerHTML = '<option value="">All in Scope</option>';
+          data.allowedEmployees.forEach(e => {
+            const opt = document.createElement('option');
+            opt.value = String(e.id);
+            opt.textContent = e.label;
+            if (String(e.id) === currentVal) opt.selected = true;
+            empSelect.appendChild(opt);
+          });
+        } else {
+          filterWrap.style.display = 'none';
+          empSelect.value = '';
+        }
+
+        const listEl = document.getElementById('mobileReportList');
+        const rows = data.summaries || [];
+        if (!rows.length) {
+          listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No report rows for selected dates.</div>';
+        } else {
+          listEl.innerHTML = rows.map(r => `
+            <div class="punch-row">
+              <div class="punch-row-top">
+                <span>${r.employeeName} <span style="font-weight:500;color:#64748b;">(${r.roleName})</span></span>
+                <span class="badge-in">${r.totalWorkingHours}h</span>
+              </div>
+              <div class="punch-sub">
+                Present: <strong>${r.presentDays}d</strong> &middot; Avg: <strong>${r.avgWorkingHours}h/d</strong> &middot; Late: <strong>${r.lateCheckIns}</strong>
+              </div>
+              <div class="punch-sub" style="margin-top:2px;">First In: ${r.firstCheckInIst} | Last Out: ${r.lastCheckOutIst}</div>
+            </div>
+          `).join('');
+        }
+
+        const chartPoints = data.dailyChart || [];
+        const ctx = document.getElementById('mobileReportChart');
+        if (ctx && window.Chart) {
+          if (mobileChartInstance) mobileChartInstance.destroy();
+          mobileChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: chartPoints.map(p => p.dateLabel),
+              datasets: [{
+                label: 'Hours',
+                data: chartPoints.map(p => p.totalHours),
+                backgroundColor: 'rgba(47, 91, 234, 0.8)',
+                borderRadius: 5
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        }
+      } catch (err) {
+        showToast(err.message || 'Could not load monthly report.', 'err');
       }
     }
   </script>
