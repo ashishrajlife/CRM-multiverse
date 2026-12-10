@@ -59,6 +59,7 @@ builder.Services.AddScoped<IPlanLimitService, PlanLimitService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 builder.Services.AddScoped<INumberSequenceService, NumberSequenceService>();
 builder.Services.AddScoped<IPdfService, PdfService>();
+builder.Services.AddScoped<IAccessService, AccessService>();
 builder.Services.AddScoped<IPlanFeatureService, PlanFeatureService>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<ILeadIngestionService, LeadIngestionService>();

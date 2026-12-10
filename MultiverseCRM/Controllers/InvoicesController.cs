@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using MultiverseCRM.Attributes;
 using MultiverseCRM.Data;
 using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
