@@ -47,6 +47,8 @@ public class AppDbContext : DbContext
     public DbSet<TenantIntegrationConfig> TenantIntegrationConfigs => Set<TenantIntegrationConfig>();
     public DbSet<IntegrationInboundLog> IntegrationInboundLogs => Set<IntegrationInboundLog>();
     public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
+    public DbSet<MarketingCampaign> MarketingCampaigns => Set<MarketingCampaign>();
+    public DbSet<MarketingTemplate> MarketingTemplates => Set<MarketingTemplate>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -352,8 +354,8 @@ modelBuilder.Entity<Quotation>(b =>
 
         modelBuilder.Entity<Lead>(b =>
         {
-            b.HasOne(l => l.ProjectEntity).WithMany()
-             .HasForeignKey(l => l.ProjectId).OnDelete(DeleteBehavior.SetNull);
+          b.HasOne(l => l.CampaignEntity).WithMany()
+              .HasForeignKey(l => l.CampaignId).OnDelete(DeleteBehavior.SetNull);
 
             b.HasIndex(l => l.ProjectId).HasFilter("[ProjectId] IS NOT NULL");
             b.HasMany(l => l.PropertiesBooked).WithMany();
@@ -463,7 +465,30 @@ modelBuilder.Entity<Quotation>(b =>
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
-    }
+        modelBuilder.Entity<MarketingCampaign>(b =>
+        {
+            b.HasIndex(c => c.WebhookToken).IsUnique();
+            b.HasIndex(c => new { c.TenantId, c.Status });
+            b.Property(c => c.Budget).HasPrecision(18, 2);
+
+            b.HasOne(c => c.ProjectEntity)
+            .WithMany()
+            .HasForeignKey(c => c.ProjectId)
+            .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<MarketingTemplate>(b =>
+        {
+            b.HasIndex(t => new { t.TenantId, t.Channel, t.IsActive });
+        });
+
+        modelBuilder.Entity<MarketingCampaign>()
+            .HasQueryFilter(c => !_tenant.HasTenant || c.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<MarketingTemplate>()
+            .HasQueryFilter(t => !_tenant.HasTenant || t.TenantId == _tenant.TenantId);
+
+        }
 
     // ═══════════════════════════════════════════════════════
     //  Auto-stamp TenantId on INSERT

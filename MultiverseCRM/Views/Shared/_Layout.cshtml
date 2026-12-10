@@ -255,14 +255,16 @@
                     </a>
                 </li>
             }
-            @if (HasFeature("Marketing"))
+           @if (HasFeature("Marketing"))
             {
+                var isMarketing = ViewContext.RouteData.Values["controller"]?.ToString() == "Marketing";
                 <li class="nav-item">
-                    <span class="nav-link nav-soon">
+                    <a class="nav-link @(isMarketing ? "active" : "")"
+                    asp-controller="Marketing"
+                    asp-action="Index">
                         <i class="bi bi-megaphone"></i>
                         <span>Marketing</span>
-                        <em>Soon</em>
-                    </span>
+                    </a>
                 </li>
             }
 

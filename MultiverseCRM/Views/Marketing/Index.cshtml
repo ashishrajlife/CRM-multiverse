@@ -1,0 +1,975 @@
+@model MultiverseCRM.Controllers.MarketingController.MarketingDashboardVm
+@{
+    ViewData["Title"] = "Marketing & Campaigns";
+
+    var baseUrl = Url.Action("Index", "Marketing")!;
+
+    string CampaignPageUrl(int p, int? ps = null) =>
+        $"{baseUrl}?tab=campaigns&page={p}&pageSize={ps ?? Model.CampaignPageSize}";
+
+    string BroadcastPageUrl(int p, int? ps = null)
+    {
+        var size = ps ?? Model.BroadcastPageSize;
+        var tpl = Model.BroadcastTemplateId.HasValue ? $"&templateId={Model.BroadcastTemplateId.Value}" : "";
+        var proj = Model.BroadcastProjectId.HasValue ? $"&projectId={Model.BroadcastProjectId.Value}" : "";
+        var st = !string.IsNullOrWhiteSpace(Model.BroadcastLeadStatus) ? $"&leadStatus={Uri.EscapeDataString(Model.BroadcastLeadStatus)}" : "";
+        return $"{baseUrl}?tab=broadcast{tpl}{proj}{st}&page={p}&pageSize={size}";
+    }
+
+    var campTotalPages = Math.Max(1, (int)Math.Ceiling(Model.CampaignTotalCount / (double)Math.Max(1, Model.CampaignPageSize)));
+    var campFirst = Model.CampaignTotalCount == 0 ? 0 : (Model.CampaignPage - 1) * Model.CampaignPageSize + 1;
+    var campLast = Math.Min(Model.CampaignPage * Model.CampaignPageSize, Model.CampaignTotalCount);
+
+    var bcastTotalPages = Math.Max(1, (int)Math.Ceiling(Model.BroadcastTotalCount / (double)Math.Max(1, Model.BroadcastPageSize)));
+    var bcastFirst = Model.BroadcastTotalCount == 0 ? 0 : (Model.BroadcastPage - 1) * Model.BroadcastPageSize + 1;
+    var bcastLast = Math.Min(Model.BroadcastPage * Model.BroadcastPageSize, Model.BroadcastTotalCount);
+}
+
+<style>
+    /* =====================================================================
+       MARKETING & CAMPAIGNS UI STYLES
+       ===================================================================== */
+    :root {
+        --mkt-border: #e2e8f0;
+        --mkt-head-bg: #f8fafc;
+        --mkt-row-hover: #f8fafc;
+        --mkt-text: #0f172a;
+        --mkt-muted: #64748b;
+        --mkt-accent: #2563eb;
+        --mkt-radius: 12px;
+    }
+
+    .mkt-page-header {
+        background: #ffffff;
+        border: 1px solid var(--mkt-border);
+        border-radius: var(--mkt-radius);
+        padding: 16px 20px;
+        margin-bottom: 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .mkt-kpi-card {
+        background: #ffffff;
+        border: 1px solid var(--mkt-border);
+        border-radius: var(--mkt-radius);
+        padding: 16px;
+        height: 100%;
+        text-align: center;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .mkt-kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: #cbd5e1;
+        box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.12);
+    }
+
+    .mkt-kpi-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--mkt-muted);
+    }
+
+    .mkt-kpi-value {
+        font-size: 24px;
+        font-weight: 800;
+        color: var(--mkt-text);
+        margin-top: 6px;
+        line-height: 1.2;
+    }
+
+    .mkt-kpi-sub {
+        font-size: 12px;
+        color: var(--mkt-muted);
+        margin-top: 4px;
+    }
+
+    .mkt-tabs .nav-link {
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 14px;
+        color: #334155;
+        background: #ffffff;
+        border: 1px solid var(--mkt-border);
+        transition: all 0.15s ease;
+    }
+
+    .mkt-tabs .nav-link:hover {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+    }
+
+    .mkt-tabs .nav-link.active {
+        background: var(--mkt-accent);
+        border-color: var(--mkt-accent);
+        color: #ffffff;
+        box-shadow: 0 6px 14px -6px rgba(37, 99, 235, 0.55);
+    }
+
+    .mkt-card {
+        background: #ffffff;
+        border: 1px solid var(--mkt-border);
+        border-radius: var(--mkt-radius);
+        box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+    }
+
+    .mkt-card .card-header {
+        background: #ffffff;
+        border-bottom: 1px solid var(--mkt-border);
+        padding: 12px 16px;
+        font-weight: 700;
+        color: var(--mkt-text);
+    }
+
+    .mkt-grid-scroll {
+        max-height: 520px;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #cbd5e1 transparent;
+    }
+
+    .mkt-grid-scroll::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    .mkt-grid-scroll::-webkit-scrollbar-track {
+        background: #f8fafc;
+    }
+
+    .mkt-grid-scroll::-webkit-scrollbar-thumb {
+        background: #cbd5e1;
+        border-radius: 999px;
+    }
+
+    .mkt-grid-scroll::-webkit-scrollbar-thumb:hover {
+        background: #94a3b8;
+    }
+
+    .mkt-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        margin-bottom: 0;
+        color: var(--mkt-text);
+    }
+
+    .mkt-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--mkt-head-bg);
+        color: var(--mkt-text);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-align: center;
+        vertical-align: middle;
+        padding: 12px 14px;
+        border-bottom: 1.5px solid #cbd5e1;
+        border-right: 1px solid var(--mkt-border);
+        white-space: nowrap;
+    }
+
+    .mkt-table thead th:last-child {
+        border-right: 0;
+    }
+
+    .mkt-table tbody td {
+        text-align: center;
+        vertical-align: middle;
+        padding: 11px 14px;
+        font-size: 13px;
+        border-bottom: 1px solid #edf2f7;
+        border-right: 1px solid #f1f5f9;
+        background: #ffffff;
+        transition: background-color 0.12s ease;
+    }
+
+    .mkt-table tbody td:last-child {
+        border-right: 0;
+    }
+
+    .mkt-table tbody tr:hover td {
+        background: var(--mkt-row-hover);
+    }
+
+    .mkt-channel-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+    }
+
+    /* Server Pagination Footer */
+    .mkt-table-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 11px 16px;
+        background: #f8fafc;
+        border-top: 1px solid var(--mkt-border);
+        font-size: 13px;
+        color: #475569;
+    }
+
+    .mkt-page-size {
+        width: 74px;
+        height: 30px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--mkt-text);
+        background-color: #ffffff;
+        border-color: #cbd5e1;
+        cursor: pointer;
+    }
+
+    .mkt-table-footer .pagination {
+        margin-bottom: 0;
+    }
+
+    .mkt-table-footer .page-link {
+        color: #334155;
+        border-color: #e2e8f0;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 4px 10px;
+    }
+
+    .mkt-table-footer .page-item.active .page-link {
+        background-color: var(--mkt-accent);
+        border-color: var(--mkt-accent);
+        color: #ffffff;
+    }
+
+    .mkt-table-footer .page-item.disabled .page-link {
+        color: #94a3b8;
+        background-color: #f8fafc;
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <!-- Page Header -->
+    <div class="mkt-page-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            <h4 class="mb-0 fw-bold">Marketing &amp; Lead Generation</h4>
+            <small class="text-muted">Workspace: <strong>@Model.TenantName</strong></small>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm px-3" data-bs-toggle="modal" data-bs-target="#newCampaignModal">
+            <i class="bi bi-plus-lg me-1"></i> New Campaign
+        </button>
+    </div>
+
+    <!-- Top KPI Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="mkt-kpi-card">
+                <div class="mkt-kpi-label">Active Campaigns</div>
+                <div class="mkt-kpi-value text-primary">@Model.ActiveCampaignsCount</div>
+                <div class="mkt-kpi-sub">Total @Model.CampaignTotalCount campaigns</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="mkt-kpi-card">
+                <div class="mkt-kpi-label">Total Budget</div>
+                <div class="mkt-kpi-value">&#8377;@Model.TotalBudget.ToString("N0")</div>
+                <div class="mkt-kpi-sub">Allocated ad spend</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="mkt-kpi-card">
+                <div class="mkt-kpi-label">Campaign Leads</div>
+                <div class="mkt-kpi-value text-success">@Model.TotalMarketingLeads</div>
+                <div class="mkt-kpi-sub">Captured via campaigns</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="mkt-kpi-card">
+                <div class="mkt-kpi-label">Avg. Cost / Lead</div>
+                <div class="mkt-kpi-value text-warning">&#8377;@Model.AvgCostPerLead.ToString("N0")</div>
+                <div class="mkt-kpi-sub">Budget &divide; Leads</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <ul class="nav nav-pills mkt-tabs mb-3 gap-2">
+        <li class="nav-item">
+            <a class="nav-link @(Model.ActiveTab == "campaigns" ? "active" : "")"
+               asp-controller="Marketing" asp-action="Index" asp-route-tab="campaigns" asp-route-page="1" asp-route-pageSize="@Model.CampaignPageSize">
+                <i class="bi bi-bar-chart-line me-1"></i> Campaigns &amp; ROI
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(Model.ActiveTab == "webhooks" ? "active" : "")"
+               asp-controller="Marketing" asp-action="Index" asp-route-tab="webhooks">
+                <i class="bi bi-link-45deg me-1"></i> Lead Capture Webhooks
+            </a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(Model.ActiveTab == "broadcast" ? "active" : "")"
+               asp-controller="Marketing" asp-action="Index" asp-route-tab="broadcast" asp-route-page="1" asp-route-pageSize="@Model.BroadcastPageSize">
+                <i class="bi bi-whatsapp me-1"></i> Templates &amp; Broadcast
+            </a>
+        </li>
+    </ul>
+
+    <!-- TAB 1: CAMPAIGNS & ROI -->
+    @if (Model.ActiveTab == "campaigns")
+    {
+        <div class="mkt-card">
+            <div class="mkt-grid-scroll">
+                <table class="mkt-table">
+                    <thead>
+                        <tr>
+                            <th>Campaign</th>
+                            <th>Channel</th>
+                            <th>Project</th>
+                            <th>Budget</th>
+                            <th>Leads</th>
+                            <th>CPL</th>
+                            <th>Site Visits</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Campaigns.Any())
+                        {
+                            <tr>
+                                <td colspan="9" class="py-4 text-muted">
+                                    No campaigns created yet. Click <strong>+ New Campaign</strong> to get started.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var c in Model.Campaigns)
+                            {
+                                var isActive = string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase);
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@c.Name</div>
+                                        <div class="small text-muted">@c.DateRange</div>
+                                    </td>
+                                    <td><span class="mkt-channel-badge">@c.Channel</span></td>
+                                    <td class="small">@c.ProjectName</td>
+                                    <td class="fw-semibold">&#8377;@c.Budget.ToString("N0")</td>
+                                    <td class="fw-bold text-primary">@c.TotalLeads</td>
+                                    <td class="small">&#8377;@c.CostPerLead.ToString("N0")</td>
+                                    <td>@c.SiteVisits</td>
+                                    <td>
+                                        @if (isActive)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary border">Paused</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <form method="post" asp-controller="Marketing" asp-action="ToggleCampaignStatus" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary">
+                                                @(isActive ? "Pause" : "Activate")
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mkt-table-footer">
+                <div>
+                    Showing <strong>@campFirst</strong>&ndash;<strong>@campLast</strong>
+                    of <strong>@Model.CampaignTotalCount</strong>
+                    @if (campTotalPages > 1)
+                    {
+                        <span>(page @Model.CampaignPage of @campTotalPages)</span>
+                    }
+                </div>
+
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <form method="get" asp-controller="Marketing" asp-action="Index" class="d-flex align-items-center gap-2">
+                        <input type="hidden" name="tab" value="campaigns" />
+                        <input type="hidden" name="page" value="1" />
+                        <span class="small text-muted text-nowrap">Show</span>
+                        <select name="pageSize" class="form-select form-select-sm mkt-page-size" onchange="this.form.submit()">
+                            <option value="10" selected="@(Model.CampaignPageSize == 10)">10</option>
+                            <option value="25" selected="@(Model.CampaignPageSize == 25)">25</option>
+                            <option value="50" selected="@(Model.CampaignPageSize == 50)">50</option>
+                            <option value="100" selected="@(Model.CampaignPageSize == 100)">100</option>
+                        </select>
+                        <span class="small text-muted text-nowrap">entries</span>
+                    </form>
+
+                    @if (campTotalPages > 1)
+                    {
+                        var startPage = Math.Max(1, Model.CampaignPage - 2);
+                        var endPage = Math.Min(campTotalPages, Model.CampaignPage + 2);
+
+                        <nav aria-label="Campaigns pagination">
+                            <ul class="pagination pagination-sm">
+                                <li class="page-item @(Model.CampaignPage == 1 ? "disabled" : "")">
+                                    <a class="page-link" href="@CampaignPageUrl(1)" aria-label="First">
+                                        <i class="bi bi-chevron-double-left"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item @(Model.CampaignPage == 1 ? "disabled" : "")">
+                                    <a class="page-link" href="@CampaignPageUrl(Model.CampaignPage - 1)" aria-label="Previous">
+                                        <i class="bi bi-chevron-left"></i>
+                                    </a>
+                                </li>
+
+                                @if (startPage > 1)
+                                {
+                                    <li class="page-item"><a class="page-link" href="@CampaignPageUrl(1)">1</a></li>
+                                    if (startPage > 2)
+                                    {
+                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                    }
+                                }
+
+                                @for (int p = startPage; p <= endPage; p++)
+                                {
+                                    <li class="page-item @(p == Model.CampaignPage ? "active" : "")">
+                                        <a class="page-link" href="@CampaignPageUrl(p)">@p</a>
+                                    </li>
+                                }
+
+                                @if (endPage < campTotalPages)
+                                {
+                                    if (endPage < campTotalPages - 1)
+                                    {
+                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                    }
+                                    <li class="page-item"><a class="page-link" href="@CampaignPageUrl(campTotalPages)">@campTotalPages</a></li>
+                                }
+
+                                <li class="page-item @(Model.CampaignPage == campTotalPages ? "disabled" : "")">
+                                    <a class="page-link" href="@CampaignPageUrl(Model.CampaignPage + 1)" aria-label="Next">
+                                        <i class="bi bi-chevron-right"></i>
+                                    </a>
+                                </li>
+                                <li class="page-item @(Model.CampaignPage == campTotalPages ? "disabled" : "")">
+                                    <a class="page-link" href="@CampaignPageUrl(campTotalPages)" aria-label="Last">
+                                        <i class="bi bi-chevron-double-right"></i>
+                                    </a>
+                                </li>
+                            </ul>
+                        </nav>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- TAB 2: WEBHOOKS & LEAD CAPTURE -->
+    @if (Model.ActiveTab == "webhooks")
+    {
+        <div class="mkt-card mb-3">
+            <div class="card-body p-3">
+                <h6 class="fw-bold mb-1">How to Connect Website, Meta Ads, or Google Forms</h6>
+                <p class="small text-muted mb-2">
+                    Copy any campaign's Webhook URL below and paste it into your website form handler, Zapier, Make.com, or Pabbly Connect as a <code>POST</code> request.
+                </p>
+                <div class="bg-light border rounded p-2 small font-monospace">
+                POST https://leadbat.co.in/MarketingWebhook/Capture?token=0e187c9c6a9c462688baea4f07e033a5
+                    Content-Type: application/json
+
+                    {
+                    "fullName": "Rahul Sharma",
+                    "phone": "9876543210",
+                    "email": "rahul@gmail.com",
+                    "city": "Raipur",
+                    "bhk": "3BHK",
+                    "propertyType": "Apartment",
+                    "budget": "50-70 Lakh",
+                    "message": "Interested in property",
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="mkt-card">
+            <div class="mkt-grid-scroll">
+                <table class="mkt-table">
+                    <thead>
+                        <tr>
+                            <th>Campaign</th>
+                            <th>Channel</th>
+                            <th>Webhook Endpoint URL</th>
+                            <th>Quick Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.WebhookCampaigns.Any())
+                        {
+                            <tr>
+                                <td colspan="4" class="py-4 text-muted">
+                                    Create a campaign first to generate a webhook URL.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var c in Model.WebhookCampaigns)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@c.Name</td>
+                                    <td><span class="mkt-channel-badge">@c.Channel</span></td>
+                                    <td style="max-width: 360px;">
+                                        <div class="input-group input-group-sm">
+                                            <input type="text" class="form-control font-monospace" value="@c.WebhookUrl" readonly id="wh_@c.Id" />
+                                            <button type="button" class="btn btn-outline-primary" onclick="copyWebhook('wh_@c.Id', this)">
+                                                <i class="bi bi-clipboard"></i> Copy
+                                            </button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <form method="post" asp-controller="Marketing" asp-action="SendTestLead" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@c.Id" />
+                                            <button type="submit" class="btn btn-sm btn-success">
+                                                <i class="bi bi-lightning-charge me-1"></i> Send Test Lead
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- TAB 3: TEMPLATES & BROADCAST -->
+    @if (Model.ActiveTab == "broadcast")
+    {
+        <div class="row g-3">
+            <!-- Left: Create & List Templates -->
+            <div class="col-12 col-lg-5">
+                <div class="mkt-card mb-3">
+                    <div class="card-header">Create Message Template</div>
+                    <div class="card-body p-3">
+                        <form method="post" asp-controller="Marketing" asp-action="CreateTemplate">
+                            @Html.AntiForgeryToken()
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold mb-1">Template Name</label>
+                                <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g., Festive Brochure Offer" required />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold mb-1">Channel</label>
+                                <select name="channel" class="form-select form-select-sm">
+                                    <option value="WhatsApp">WhatsApp</option>
+                                    <option value="Email">Email</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold mb-1">Message Body</label>
+                                <textarea name="body" rows="3" class="form-control form-control-sm"
+                                          placeholder="Hi {{Name}}, thank you for your interest in {{Project}}. Reply YES to schedule a site visit!" required></textarea>
+                                <div class="form-text">Placeholders: <code>{{Name}}</code>, <code>{{Project}}</code></div>
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Save Template</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="mkt-card">
+                    <div class="card-header">Saved Templates (@Model.Templates.Count)</div>
+                    <div class="list-group list-group-flush">
+                        @if (!Model.Templates.Any())
+                        {
+                            <div class="list-group-item small text-muted text-center py-3">No templates yet.</div>
+                        }
+                        else
+                        {
+                            @foreach (var t in Model.Templates)
+                            {
+                                <div class="list-group-item">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span class="fw-semibold small">@t.Name <span class="badge bg-success-subtle text-success">@t.Channel</span></span>
+                                        <form method="post" asp-controller="Marketing" asp-action="DeleteTemplate">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <button type="submit" class="btn btn-sm btn-link text-danger p-0">Delete</button>
+                                        </form>
+                                    </div>
+                                    <div class="small text-muted">@t.Body</div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Target Audience & Instant Broadcast -->
+            <div class="col-12 col-lg-7">
+                <div class="mkt-card">
+                    <div class="card-header">Send Campaign Broadcast</div>
+                    <div class="card-body p-3">
+                        <form method="get" asp-controller="Marketing" asp-action="Index" class="row g-2 align-items-end mb-3">
+                            <input type="hidden" name="tab" value="broadcast" />
+                            <input type="hidden" name="page" value="1" />
+                            <input type="hidden" name="pageSize" value="@Model.BroadcastPageSize" />
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-semibold mb-1">Select Template</label>
+                                <select name="templateId" class="form-select form-select-sm" required>
+                                    <option value="">-- Choose Template --</option>
+                                    @foreach (var t in Model.Templates)
+                                    {
+                                        <option value="@t.Id" selected="@(Model.BroadcastTemplateId == t.Id)">@t.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Project Filter</label>
+                                <select name="projectId" class="form-select form-select-sm">
+                                    <option value="">All Projects</option>
+                                    @foreach (var p in Model.Projects)
+                                    {
+                                        <option value="@p.Id" selected="@(Model.BroadcastProjectId == p.Id)">@p.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Lead Status</label>
+                                <select name="leadStatus" class="form-select form-select-sm">
+                                    <option value="">All Statuses</option>
+                                    @foreach (var st in Model.LeadStatuses)
+                                    {
+                                        <option value="@st" selected="@(Model.BroadcastLeadStatus == st)">@st</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-2 d-grid">
+                                <button type="submit" class="btn btn-primary btn-sm">Load Leads</button>
+                            </div>
+                        </form>
+
+                        @if (Model.BroadcastTemplateId.HasValue)
+                        {
+                            <div class="mkt-grid-scroll" style="max-height: 360px;">
+                                <table class="mkt-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Lead</th>
+                                            <th>Status</th>
+                                            <th>Personalized Message</th>
+                                            <th>Send</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (!Model.BroadcastTargets.Any())
+                                        {
+                                            <tr>
+                                                <td colspan="4" class="py-3 text-muted">No leads matched the selected filter.</td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var item in Model.BroadcastTargets)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <div class="fw-semibold small">@item.FullName</div>
+                                                        <div class="small text-muted">@item.Phone</div>
+                                                    </td>
+                                                    <td><span class="badge bg-light text-dark border">@item.Status</span></td>
+                                                    <td class="small text-start">@item.RenderedMessage</td>
+                                                    <td>
+                                                        <a href="@item.WhatsAppUrl" target="_blank" rel="noopener" class="btn btn-sm btn-success">
+                                                            <i class="bi bi-whatsapp"></i> Send
+                                                        </a>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="mkt-table-footer">
+                                <div>
+                                    Showing <strong>@bcastFirst</strong>&ndash;<strong>@bcastLast</strong>
+                                    of <strong>@Model.BroadcastTotalCount</strong>
+                                    @if (bcastTotalPages > 1)
+                                    {
+                                        <span>(page @Model.BroadcastPage of @bcastTotalPages)</span>
+                                    }
+                                </div>
+
+                                <div class="d-flex align-items-center gap-3 flex-wrap">
+                                    <form method="get" asp-controller="Marketing" asp-action="Index" class="d-flex align-items-center gap-2">
+                                        <input type="hidden" name="tab" value="broadcast" />
+                                        <input type="hidden" name="templateId" value="@Model.BroadcastTemplateId" />
+                                        @if (Model.BroadcastProjectId.HasValue)
+                                        {
+                                            <input type="hidden" name="projectId" value="@Model.BroadcastProjectId" />
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(Model.BroadcastLeadStatus))
+                                        {
+                                            <input type="hidden" name="leadStatus" value="@Model.BroadcastLeadStatus" />
+                                        }
+                                        <input type="hidden" name="page" value="1" />
+                                        <span class="small text-muted text-nowrap">Show</span>
+                                        <select name="pageSize" class="form-select form-select-sm mkt-page-size" onchange="this.form.submit()">
+                                            <option value="10" selected="@(Model.BroadcastPageSize == 10)">10</option>
+                                            <option value="25" selected="@(Model.BroadcastPageSize == 25)">25</option>
+                                            <option value="50" selected="@(Model.BroadcastPageSize == 50)">50</option>
+                                            <option value="100" selected="@(Model.BroadcastPageSize == 100)">100</option>
+                                        </select>
+                                        <span class="small text-muted text-nowrap">entries</span>
+                                    </form>
+
+                                    @if (bcastTotalPages > 1)
+                                    {
+                                        var bStart = Math.Max(1, Model.BroadcastPage - 2);
+                                        var bEnd = Math.Min(bcastTotalPages, Model.BroadcastPage + 2);
+
+                                        <nav aria-label="Broadcast pagination">
+                                            <ul class="pagination pagination-sm">
+                                                <li class="page-item @(Model.BroadcastPage == 1 ? "disabled" : "")">
+                                                    <a class="page-link" href="@BroadcastPageUrl(1)" aria-label="First">
+                                                        <i class="bi bi-chevron-double-left"></i>
+                                                    </a>
+                                                </li>
+                                                <li class="page-item @(Model.BroadcastPage == 1 ? "disabled" : "")">
+                                                    <a class="page-link" href="@BroadcastPageUrl(Model.BroadcastPage - 1)" aria-label="Previous">
+                                                        <i class="bi bi-chevron-left"></i>
+                                                    </a>
+                                                </li>
+
+                                                @if (bStart > 1)
+                                                {
+                                                    <li class="page-item"><a class="page-link" href="@BroadcastPageUrl(1)">1</a></li>
+                                                    if (bStart > 2)
+                                                    {
+                                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                                    }
+                                                }
+
+                                                @for (int p = bStart; p <= bEnd; p++)
+                                                {
+                                                    <li class="page-item @(p == Model.BroadcastPage ? "active" : "")">
+                                                        <a class="page-link" href="@BroadcastPageUrl(p)">@p</a>
+                                                    </li>
+                                                }
+
+                                                @if (bEnd < bcastTotalPages)
+                                                {
+                                                    if (bEnd < bcastTotalPages - 1)
+                                                    {
+                                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                                                    }
+                                                    <li class="page-item"><a class="page-link" href="@BroadcastPageUrl(bcastTotalPages)">@bcastTotalPages</a></li>
+                                                }
+
+                                                <li class="page-item @(Model.BroadcastPage == bcastTotalPages ? "disabled" : "")">
+                                                    <a class="page-link" href="@BroadcastPageUrl(Model.BroadcastPage + 1)" aria-label="Next">
+                                                        <i class="bi bi-chevron-right"></i>
+                                                    </a>
+                                                </li>
+                                                <li class="page-item @(Model.BroadcastPage == bcastTotalPages ? "disabled" : "")">
+                                                    <a class="page-link" href="@BroadcastPageUrl(bcastTotalPages)" aria-label="Last">
+                                                        <i class="bi bi-chevron-double-right"></i>
+                                                    </a>
+                                                </li>
+                                            </ul>
+                                        </nav>
+                                    }
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted small py-4">
+                                Select a template and click <strong>Load Leads</strong> to preview personalized messages and send via WhatsApp.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<!-- New Campaign Modal -->
+<div class="modal fade" id="newCampaignModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" asp-controller="Marketing" asp-action="CreateCampaign">
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <h6 class="modal-title mb-0 fw-bold">Create Marketing Campaign</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Campaign Name</label>
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g., Diwali 3BHK Launch" required />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Channel</label>
+                            <select name="channel" class="form-select form-select-sm">
+                                <option value="Meta Ads">Meta Ads (FB/IG)</option>
+                                <option value="Google Ads">Google Ads</option>
+                                <option value="Website">Website Form</option>
+                                <option value="Property Portal">99acres / MagicBricks</option>
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="Offline Event">Offline / Newspaper</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Target Project (Optional)</label>
+                            <select name="projectId" class="form-select form-select-sm">
+                                <option value="">All Projects</option>
+                                @foreach (var p in Model.Projects)
+                                {
+                                    <option value="@p.Id">@p.Name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Allocated Budget (&#8377;)</label>
+                        <input type="number" name="budget" step="0.01" min="0" value="0" class="form-control form-control-sm" />
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Start Date</label>
+                            <input type="date" name="startDate" class="form-control form-control-sm" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">End Date</label>
+                            <input type="date" name="endDate" class="form-control form-control-sm" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Create Campaign</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function copyWebhook(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+
+            const text = input.value;
+            const onCopied = () => {
+                if (!btn) return;
+                const oldHtml = btn.innerHTML;
+                btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+                btn.classList.replace('btn-outline-primary', 'btn-success');
+                setTimeout(() => {
+                    btn.innerHTML = oldHtml;
+                    btn.classList.replace('btn-success', 'btn-outline-primary');
+                }, 1400);
+            };
+
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+                    input.select();
+                    document.execCommand('copy');
+                    onCopied();
+                });
+            } else {
+                input.select();
+                document.execCommand('copy');
+                onCopied();
+            }
+        }
+    </script>
+    <script>
+        const crmToast = (msg, type = 'success', ms = 4000) => {
+    let stack = document.getElementById('crmToastStack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.id = 'crmToastStack';
+        stack.className = 'crm-toast-stack';
+        stack.setAttribute('aria-live', 'polite');
+        document.body.appendChild(stack);
+    }
+    const isErr = type === 'error';
+    const el = document.createElement('div');
+    el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+    el.setAttribute('role', isErr ? 'alert' : 'status');
+    el.style.setProperty('--t-ms', ms + 'ms');
+    el.innerHTML =
+        '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+        (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+        '<div class="crm-toast__body"></div>' +
+        '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+        '<span class="crm-toast__bar"></span>';
+    el.querySelector('.crm-toast__body').textContent = msg;
+
+    const close = () => {
+        if (el.classList.contains('is-leaving')) return;
+        el.classList.add('is-leaving');
+        el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+    };
+    el.querySelector('.crm-toast__close').addEventListener('click', close);
+    el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+    stack.appendChild(el);
+};
+
+// Reload ke baad sessionStorage flash toast
+(function () {
+    try {
+        const raw = sessionStorage.getItem('crmFlash');
+        if (!raw) return;
+        sessionStorage.removeItem('crmFlash');
+        const f = JSON.parse(raw);
+        if (f?.msg) crmToast(f.msg, f.type || 'success');
+    } catch (e) { }
+})();
+
+// Server redirect ke baad TempData toast
+@if (TempData["Success"] is string okMsg)
+{
+    <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+}
+@if (TempData["Error"] is string errMsg)
+{
+    <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+}
+
+// Examples of how to trigger across Marketing actions:
+// 1. Copy webhook URL:
+// crmToast('Webhook URL copied', 'success');
+//
+// 2. AJAX success followed by reload (e.g. template / campaign delete):
+// sessionStorage.setItem('crmFlash', JSON.stringify({ msg: 'Template removed', type: 'success' }));
+// location.reload();
+//
+// 3. AJAX error (no reload):
+// crmToast('Could not remove template.', 'error');
+    </script>
+}

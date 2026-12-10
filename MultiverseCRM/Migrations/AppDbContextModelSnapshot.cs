@@ -684,6 +684,9 @@ namespace MultiverseCRM.Migrations
                     b.Property<string>("Campaign")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("CampaignId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ChannelPartner")
                         .HasColumnType("nvarchar(max)");
 
@@ -819,6 +822,8 @@ namespace MultiverseCRM.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CampaignId");
+
                     b.HasIndex("ProjectId")
                         .HasFilter("[ProjectId] IS NOT NULL");
 
@@ -868,6 +873,111 @@ namespace MultiverseCRM.Migrations
                         .IsUnique();
 
                     b.ToTable("LookupOptions");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.MarketingCampaign", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Budget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WebhookToken")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("WebhookToken")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("MarketingCampaigns");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.MarketingTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Channel", "IsActive");
+
+                    b.ToTable("MarketingTemplates");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Notification", b =>
@@ -2262,6 +2372,22 @@ namespace MultiverseCRM.Migrations
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Lead", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.MarketingCampaign", "CampaignEntity")
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MultiverseCRM.Models.Project", "ProjectEntity")
+                        .WithMany()
+                        .HasForeignKey("ProjectId");
+
+                    b.Navigation("CampaignEntity");
+
+                    b.Navigation("ProjectEntity");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.MarketingCampaign", b =>
                 {
                     b.HasOne("MultiverseCRM.Models.Project", "ProjectEntity")
                         .WithMany()
