@@ -140,7 +140,6 @@
     .ads-card {
         background: #ffffff;
         border: 1px solid var(--ads-border);
-        border-radius: var(--ads-radius);
         box-shadow: 0 2px 8px -4px rgba(15, 23, 42, .06);
         overflow: hidden;
     }
@@ -165,7 +164,7 @@
         position: sticky;
         top: 0;
         z-index: 5;
-        background: var(--ads-head);
+        background: #8ebff0;
         font-size: 14px;
         font-weight: 700;
         letter-spacing: .01em;
@@ -269,7 +268,7 @@
         <!-- Top Header -->
         <div class="ads-header d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
-                <h4 class="mb-0 fw-bold">Ads &amp; Paid Performance</h4>
+                <h5 class="mb-0 fw-bold">Ads &amp; Paid Performance</h5>
                 <small class="text-muted">Workspace: <strong>@Model.TenantName</strong> &middot; Automated lead attribution, spend sync &amp; ROI tracking</small>
             </div>
         
@@ -376,11 +375,27 @@
                     <div class="col-6 col-md-3">
                         <label class="form-label small fw-semibold mb-1">Platform</label>
                         <select name="platform" class="form-select form-select-sm">
-                            <option value="All" selected="@(string.IsNullOrWhiteSpace(Model.PlatformFilter) || Model.PlatformFilter == "All")">All Platforms</option>
-                            <option value="Meta Ads" selected="@(Model.PlatformFilter == "Meta Ads")">Meta Ads</option>
-                            <option value="Google Ads" selected="@(Model.PlatformFilter == "Google Ads")">Google Ads</option>
-                            <option value="YouTube" selected="@(Model.PlatformFilter == "YouTube")">YouTube</option>
-                            <option value="LinkedIn" selected="@(Model.PlatformFilter == "LinkedIn")">LinkedIn</option>
+                                <option value="All" selected="@(string.IsNullOrWhiteSpace(Model.PlatformFilter) || Model.PlatformFilter == "All")">All Platforms</option>
+                        <!-- Social Media Ads -->
+                        <option value="Meta Ads" selected="@(Model.PlatformFilter == "Meta Ads")">Meta Ads (Facebook & Instagram)</option>
+                        <option value="Google Ads" selected="@(Model.PlatformFilter == "Google Ads")">Google Ads (Search & Display)</option>
+                        <option value="YouTube" selected="@(Model.PlatformFilter == "YouTube")">YouTube Ads</option>
+                        <option value="LinkedIn" selected="@(Model.PlatformFilter == "LinkedIn")">LinkedIn Ads</option>
+                        <option value="WhatsApp" selected="@(Model.PlatformFilter == "WhatsApp")">WhatsApp Marketing</option>
+
+                        <!-- Real Estate Portals -->
+                        <option value="99acres" selected="@(Model.PlatformFilter == "99acres")">99acres</option>
+                        <option value="Magicbricks" selected="@(Model.PlatformFilter == "Magicbricks")">Magicbricks</option>
+                        <option value="Housing.com" selected="@(Model.PlatformFilter == "Housing.com")">Housing.com</option>
+                        <option value="NoBroker" selected="@(Model.PlatformFilter == "NoBroker")">NoBroker</option>
+                        <option value="OLX" selected="@(Model.PlatformFilter == "OLX")">OLX</option>
+
+                        <!-- Other Marketing -->
+                        <option value="Justdial" selected="@(Model.PlatformFilter == "Justdial")">Justdial</option>
+                        <option value="Website" selected="@(Model.PlatformFilter == "Website")">Website / Landing Page</option>
+                        <option value="Google Business Profile" selected="@(Model.PlatformFilter == "Google Business Profile")">Google Business Profile</option>
+                        <option value="Offline" selected="@(Model.PlatformFilter == "Offline")">Offline Marketing</option>
+                        <option value="Other" selected="@(Model.PlatformFilter == "Other")">Other</option>
                         </select>
                     </div>
                     <div class="col-6 col-md-3">
@@ -411,12 +426,13 @@
             <div class="ads-grid-scroll">
                 <table class="ads-table" id="adsTable">
                     <thead>
-                        <tr>
+                       <tr>
                             <th style="width:54px;">S.No</th>
                             <th>Ad &amp; Ad Set</th>
                             <th>Platform</th>
                             <th>Project</th>
                             <th>Spend</th>
+                            <th>Views</th>
                             <th>CTR</th>
                             <th>Leads</th>
                             <th>CPL</th>
@@ -428,7 +444,7 @@
                         @if (!Model.Ads.Any())
                         {
                             <tr>
-                                <td colspan="10" class="py-5 text-muted">
+                                <td colspan="11" class="py-5 text-muted">
                                     @if (hasActiveFilters)
                                     {
                                         <div>No ads match your current filter.</div>
@@ -494,8 +510,12 @@
                                         }
                                     </td>
                                     <td>
+                                        <div class="fw-semibold">@a.Impressions.ToString("N0")</div>
+                                        <div class="small text-muted">@a.Clicks.ToString("N0") clicks</div>
+                                    </td>
+                                    <td>
                                         <div class="fw-semibold">@a.Ctr.ToString("0.00")%</div>
-                                        <div class="small text-muted">@a.Clicks.ToString("N0") / @a.Impressions.ToString("N0")</div>
+                                        <div class="small text-muted">Click rate</div>
                                     </td>
                                     <td>
                                         <div class="fw-bold text-primary">@a.LeadsCount</div>
@@ -519,13 +539,13 @@
                                     <td>
                                         <div class="d-inline-flex gap-1">
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-success btn-log-spend"
+                                                    class="btn btn-sm btn-outline-secondary btn-log-spend"
                                                     data-ad-id="@a.Id"
                                                     data-ad-name="@a.AdName"
                                                     data-bs-toggle="modal"
                                                     data-bs-target="#logSpendModal"
-                                                    title="Manual override / log metrics">
-                                                <i class="bi bi-speedometer2"></i>
+                                                    title="Manual Adjustment (Optional — only if you need to add offline/past spend)">
+                                                <i class="bi bi-sliders"></i>
                                             </button>
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-primary btn-edit-ad"
@@ -1011,10 +1031,23 @@
                         <div class="col-6">
                             <label class="form-label small fw-semibold">Platform</label>
                             <select name="platform" class="form-select form-select-sm">
-                                <option value="Meta Ads">Meta Ads</option>
-                                <option value="Google Ads">Google Ads</option>
-                                <option value="YouTube">YouTube</option>
-                                <option value="LinkedIn">LinkedIn</option>
+                               <option value="Meta Ads">Meta Ads (Facebook & Instagram)</option>
+                                <option value="Google Ads">Google Ads (Search & Display)</option>
+                                <option value="YouTube">YouTube Ads</option>
+                                <option value="LinkedIn">LinkedIn Ads</option>
+                                <option value="WhatsApp">WhatsApp Marketing</option>
+
+                                <option value="99acres">99acres</option>
+                                <option value="Magicbricks">Magicbricks</option>
+                                <option value="Housing.com">Housing.com</option>
+                                <option value="NoBroker">NoBroker</option>
+                                <option value="OLX">OLX</option>
+
+                                <option value="Justdial">Justdial</option>
+                                <option value="Website">Website / Landing Page</option>
+                                <option value="Google Business Profile">Google Business Profile</option>
+                                <option value="Offline">Offline Marketing</option>
+                                <option value="Other">Other</option>
                             </select>
                         </div>
                         <div class="col-6">
@@ -1036,7 +1069,7 @@
     </div>
 </div>
 
-<!-- Log Daily Spend & Metrics Modal (Optional Manual Override) -->
+<!-- Manual Metrics Adjustment Modal (Optional Override) -->
 <div class="modal fade" id="logSpendModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -1044,10 +1077,14 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="adItemId" id="logSpendAdId" />
                 <div class="modal-header">
-                    <h6 class="modal-title mb-0 fw-bold" id="logSpendTitle">Log Daily Metrics</h6>
+                    <h6 class="modal-title mb-0 fw-bold" id="logSpendTitle">Manual Adjustment (Optional)</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <div class="alert alert-light border py-2 px-3 mb-3" style="font-size: 12px;">
+                        <i class="bi bi-info-circle text-primary me-1"></i>
+                        <strong>Note : </strong> Olny when Automation is under service/not working Manual entries shall be Allowed..!!!!
+                    </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Date</label>
                         <input type="date" name="metricDate" id="logSpendDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
@@ -1075,7 +1112,7 @@
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success btn-sm">Save Metrics</button>
+                    <button type="submit" class="btn btn-primary btn-sm">Save Adjustment</button>
                 </div>
             </form>
         </div>
@@ -1102,10 +1139,23 @@
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Platform</label>
                             <select name="platform" id="adPlatform" class="form-select form-select-sm">
-                                <option value="Meta Ads">Meta Ads</option>
-                                <option value="Google Ads">Google Ads</option>
-                                <option value="YouTube">YouTube</option>
-                                <option value="LinkedIn">LinkedIn</option>
+                              <option value="Meta Ads">Meta Ads (Facebook & Instagram)</option>
+                                <option value="Google Ads">Google Ads (Search & Display)</option>
+                                <option value="YouTube">YouTube Ads</option>
+                                <option value="LinkedIn">LinkedIn Ads</option>
+                                <option value="WhatsApp">WhatsApp Marketing</option>
+
+                                <option value="99acres">99acres</option>
+                                <option value="Magicbricks">Magicbricks</option>
+                                <option value="Housing.com">Housing.com</option>
+                                <option value="NoBroker">NoBroker</option>
+                                <option value="OLX">OLX</option>
+
+                                <option value="Justdial">Justdial</option>
+                                <option value="Website">Website / Landing Page</option>
+                                <option value="Google Business Profile">Google Business Profile</option>
+                                <option value="Offline">Offline Marketing</option>
+                                <option value="Other">Other</option>
                             </select>
                         </div>
                         <div class="col-md-3">
@@ -1257,7 +1307,7 @@
                 const spendBtn = e.target.closest('.btn-log-spend');
                 if (spendBtn) {
                     document.getElementById('logSpendAdId').value = spendBtn.dataset.adId || '';
-                    document.getElementById('logSpendTitle').textContent = 'Log Daily Metrics — ' + (spendBtn.dataset.adName || 'Ad');
+                    document.getElementById('logSpendTitle').textContent = 'Manual Adjustment (Optional) — ' + (spendBtn.dataset.adName || 'Ad');
                     return;
                 }
 
