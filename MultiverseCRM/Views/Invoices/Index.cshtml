@@ -1,0 +1,984 @@
+@model MultiverseCRM.ViewModels.InvoiceListViewModel
+@{
+    ViewData["Title"] = "Invoices";
+    bool canManage = ViewBag.CanManage == true;
+    bool canApprove = ViewBag.CanApprove == true;
+    string defaultTerms = ViewBag.DefaultTerms as string ?? "";
+
+    var firstRow = Model.FilteredCount == 0 ? 0 : ((Model.Page - 1) * Model.PageSize) + 1;
+    var lastRow = Math.Min(Model.Page * Model.PageSize, Model.FilteredCount);
+}
+
+<style>
+    .inv-kpi-card {
+        background: #fff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 14px;
+        padding: 14px 16px;
+        box-shadow: 0 6px 20px -16px rgba(15, 23, 42, 0.25);
+    }
+    .inv-table-wrap {
+        background: #fff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 14px;
+        overflow: hidden;
+    }
+    .inv-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+    .inv-table thead th {
+        font-size: 14px;
+        font-weight: 600;
+        background: #f8fafc;
+        color: #1e293b;
+        padding: 11px 12px;
+        border-bottom: 1px solid #e2e8f0;
+        white-space: nowrap;
+    }
+    .inv-table tbody td {
+        font-size: 12px;
+        color: #334155;
+        padding: 10px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+    .inv-table tbody tr:hover {
+        background: #f8fafc;
+    }
+    .field-dropdown-menu {
+        width: 340px;
+        max-height: 360px;
+        overflow-y: auto;
+        padding: 10px 12px;
+        font-size: 12.5px;
+    }
+    .field-group-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #1e40af;
+        margin: 6px 0 4px;
+    }
+</style>
+
+@Html.AntiForgeryToken()
+
+<div class="container-fluid px-0">
+    <!-- Top Action Bar -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="mb-0 fw-bold">Invoices &amp; Billing</h5>
+            <div class="text-muted small">Generate PDF bills from Deals, customize included bill fields, and share via WhatsApp</div>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Invoices" asp-action="Export" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+            @if (canManage)
+            {
+                <button type="button" class="btn btn-primary btn-sm" id="btnOpenCreateInvoice">
+                    <i class="bi bi-plus-lg me-1"></i> Create Invoice
+                </button>
+            }
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="inv-kpi-card">
+                <div class="text-muted small">Total Billed</div>
+                <div class="fs-5 fw-bold text-dark mt-1">&#8377;@Model.TotalBilled.ToString("N0")</div>
+                <div class="small text-muted">@Model.TotalCount invoice(s)</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="inv-kpi-card">
+                <div class="text-muted small">Collected Amount</div>
+                <div class="fs-5 fw-bold text-success mt-1">&#8377;@Model.TotalCollected.ToString("N0")</div>
+                <div class="small text-muted">Received to date</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="inv-kpi-card">
+                <div class="text-muted small">Balance Due</div>
+                <div class="fs-5 fw-bold text-danger mt-1">&#8377;@Model.TotalBalanceDue.ToString("N0")</div>
+                <div class="small text-muted">Pending collection</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="inv-kpi-card">
+                <div class="text-muted small">Overdue Invoices</div>
+                <div class="fs-5 fw-bold text-warning-emphasis mt-1">@Model.OverdueCount</div>
+                <div class="small text-muted">Requires follow-up</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <form method="get" asp-controller="Invoices" asp-action="Index" class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Search</label>
+                    <input type="text" name="search" value="@Model.SearchTerm" class="form-control form-control-sm" placeholder="Invoice #, Customer, Phone, Project..." />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Payment Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        @foreach (var s in new[] { "All", "Draft", "Sent", "PartiallyPaid", "Paid", "Overdue", "Cancelled" })
+                        {
+                            <option value="@s" selected="@(Model.ActiveStatus == s)">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Approval</label>
+                    <select name="approvalStatus" class="form-select form-select-sm">
+                        @foreach (var a in new[] { "All", "Pending", "Approved", "Rejected" })
+                        {
+                            <option value="@a" selected="@(Model.ActiveApprovalStatus == a)">@a</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                    <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+                    <a asp-controller="Invoices" asp-action="Index" class="btn btn-outline-secondary btn-sm" title="Reset">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <!-- Invoices Table -->
+    <div class="inv-table-wrap">
+        <div class="table-responsive">
+            <table class="inv-table">
+                <thead>
+                    <tr>
+                        <th style="width:52px;">S.No</th>
+                        <th>Invoice #</th>
+                        <th>Deal &amp; Customer</th>
+                        <th>Project</th>
+                        <th>Dates</th>
+                        <th>Grand Total</th>
+                        <th>Paid / Due</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Invoices.Any())
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center py-5 text-muted">
+                                No invoices found. Click <strong>Create Invoice</strong> to generate a PDF invoice from a Deal.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        var sno = firstRow;
+                        foreach (var inv in Model.Invoices)
+                        {
+                            var pdfUrl = Url.Action("Pdf", "Invoices", new { id = inv.Id });
+                            var pdfDownloadUrl = Url.Action("Pdf", "Invoices", new { id = inv.Id, download = true });
+                            var editPayload = System.Text.Json.JsonSerializer.Serialize(inv);
+
+                            <tr>
+                                <td class="fw-semibold">@(sno++).</td>
+                                <td>
+                                    <div class="fw-bold text-primary">@inv.InvoiceNumber</div>
+                                    <div class="text-muted">@inv.ItemCount item(s)</div>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">@inv.CustomerName</div>
+                                    <div class="text-muted">
+                                        @inv.DealLabel
+                                        @if (!string.IsNullOrWhiteSpace(inv.CustomerPhone))
+                                        {
+                                            <span> &middot; @inv.CustomerPhone</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>@inv.ProjectName</td>
+                                <td>
+                                    <div>Issued: @inv.InvoiceDate.ToString("dd MMM yyyy")</div>
+                                    @if (inv.DueDate.HasValue)
+                                    {
+                                        <div class="text-muted">Due: @inv.DueDate.Value.ToString("dd MMM yyyy")</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-bold">&#8377;@inv.GrandTotal.ToString("N2")</div>
+                                    @if (inv.TaxAmount > 0)
+                                    {
+                                        <div class="text-muted">Incl. GST &#8377;@inv.TaxAmount.ToString("N0")</div>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="text-success">Paid: &#8377;@inv.AmountPaid.ToString("N0")</div>
+                                    <div class="fw-semibold text-danger">Due: &#8377;@inv.BalanceDue.ToString("N0")</div>
+                                </td>
+                                <td>
+                                    <div>
+                                        @if (inv.Status == "Paid")
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Paid</span>
+                                        }
+                                        else if (inv.Status == "PartiallyPaid")
+                                        {
+                                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Partially Paid</span>
+                                        }
+                                        else if (inv.Status == "Overdue")
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Overdue</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary-subtle text-secondary border">@inv.Status</span>
+                                        }
+                                    </div>
+                                    <div class="mt-1">
+                                        @if (inv.ApprovalStatus == "Approved")
+                                        {
+                                            <span class="badge bg-primary-subtle text-primary">Approved</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-warning-subtle text-warning-emphasis">@inv.ApprovalStatus</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="d-inline-flex flex-wrap gap-1">
+                                        <!-- View PDF -->
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary btn-view-pdf"
+                                                data-pdf-url="@pdfUrl"
+                                                data-download-url="@pdfDownloadUrl"
+                                                data-title="@inv.InvoiceNumber"
+                                                title="View PDF Invoice">
+                                            <i class="bi bi-file-earmark-pdf"></i>
+                                        </button>
+
+                                        <!-- Share via WhatsApp -->
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-success btn-whatsapp-share"
+                                                data-phone="@inv.CustomerPhone"
+                                                data-name="@inv.CustomerName"
+                                                data-inv="@inv.InvoiceNumber"
+                                                data-total="@inv.GrandTotal.ToString("N2")"
+                                                data-due="@inv.BalanceDue.ToString("N2")"
+                                                data-pdf-url="@pdfUrl"
+                                                title="Share Invoice on WhatsApp">
+                                            <i class="bi bi-whatsapp"></i>
+                                        </button>
+
+                                        @if (canManage)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-secondary btn-edit-invoice"
+                                                    data-invoice="@editPayload"
+                                                    title="Edit Invoice">
+                                                <i class="bi bi-pencil"></i>
+                                            </button>
+                                        }
+
+                                        @if (canApprove && inv.ApprovalStatus != "Approved")
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-info btn-approve-invoice"
+                                                    data-id="@inv.Id"
+                                                    title="Approve Invoice">
+                                                <i class="bi bi-check2-circle"></i>
+                                            </button>
+                                        }
+
+                                        @if (canManage)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger btn-delete-invoice"
+                                                    data-id="@inv.Id"
+                                                    data-number="@inv.InvoiceNumber"
+                                                    title="Delete Invoice">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top bg-light">
+            <div class="small text-muted">
+                Showing <strong>@firstRow–@lastRow</strong> of <strong>@Model.FilteredCount</strong> (Page @Model.Page of @Model.TotalPages)
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <form method="get" asp-controller="Invoices" asp-action="Index" class="d-flex align-items-center gap-1">
+                    <input type="hidden" name="search" value="@Model.SearchTerm" />
+                    <input type="hidden" name="status" value="@Model.ActiveStatus" />
+                    <input type="hidden" name="approvalStatus" value="@Model.ActiveApprovalStatus" />
+                    <span class="small text-muted">Show</span>
+                    <select name="pageSize" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+                        @foreach (var sz in new[] { 10, 25, 50, 100 })
+                        {
+                            <option value="@sz" selected="@(Model.PageSize == sz)">@sz</option>
+                        }
+                    </select>
+                </form>
+
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize" asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus" asp-route-approvalStatus="@Model.ActiveApprovalStatus">Prev</a>
+                        </li>
+                        @for (int p = Math.Max(1, Model.Page - 2); p <= Math.Min(Model.TotalPages, Model.Page + 2); p++)
+                        {
+                            <li class="page-item @(p == Model.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-page="@p" asp-route-pageSize="@Model.PageSize" asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus" asp-route-approvalStatus="@Model.ActiveApprovalStatus">@p</a>
+                            </li>
+                        }
+                        <li class="page-item @(Model.Page >= Model.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize" asp-route-search="@Model.SearchTerm" asp-route-status="@Model.ActiveStatus" asp-route-approvalStatus="@Model.ActiveApprovalStatus">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════ CREATE / EDIT INVOICE MODAL ═══════════════════════ -->
+<div class="modal fade" id="invoiceBuilderModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title mb-0 fw-bold" id="invoiceBuilderTitle">
+                    <i class="bi bi-receipt-cutoff text-primary me-1"></i> Create PDF Invoice
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body" style="font-size: 12.5px; max-height: 76vh; overflow-y: auto;">
+                <input type="hidden" id="invEditId" value="0" />
+                <input type="hidden" id="invQuotationId" value="" />
+
+                <!-- Top Row: Deals Dropdown + Multi-Select Checkbox Dropdown -->
+                <div class="row g-2 mb-3 align-items-end bg-light border rounded p-2">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold mb-1">
+                            Select Deal <span class="text-danger">*</span>
+                            <span class="text-muted fw-normal">(Auto-populates customer, project &amp; items — editable below)</span>
+                        </label>
+                        <select id="invDealId" class="form-select form-select-sm">
+                            <option value="">-- Choose a Deal --</option>
+                            @foreach (var d in Model.Deals)
+                            {
+                                <option value="@d.Id">@d.Label</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold mb-1">
+                            Bill &amp; PDF Fields Selector
+                            <span class="text-muted fw-normal">(Uncheck anything to exclude from bill)</span>
+                        </label>
+                        <div class="dropdown w-100">
+                            <button class="btn btn-outline-primary btn-sm dropdown-toggle w-100 d-flex justify-content-between align-items-center"
+                                    type="button"
+                                    id="billFieldsDropdownBtn"
+                                    data-bs-toggle="dropdown"
+                                    data-bs-auto-close="outside"
+                                    aria-expanded="false">
+                                <span><i class="bi bi-ui-checks me-1"></i> <span id="selectedFieldsCountText">All Bill Fields &amp; Items Included</span></span>
+                            </button>
+                            <div class="dropdown-menu field-dropdown-menu shadow" aria-labelledby="billFieldsDropdownBtn">
+                                <div class="d-flex justify-content-between align-items-center border-bottom pb-1 mb-1">
+                                    <span class="fw-bold">Customize Bill Contents</span>
+                                    <div class="d-flex gap-2">
+                                        <a href="#" class="small text-decoration-none" id="btnCheckAllFields">Check All</a>
+                                        <a href="#" class="small text-danger text-decoration-none" id="btnUncheckOptionalFields">Minimal</a>
+                                    </div>
+                                </div>
+
+                                <div class="field-group-title">Customer &amp; Deal Details</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerName" checked> <span class="form-check-label">Customer Name</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerPhone" checked> <span class="form-check-label">Customer Phone</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerEmail" checked> <span class="form-check-label">Customer Email</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="DealReference" checked> <span class="form-check-label">Deal Reference #</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Project" checked> <span class="form-check-label">Project Name</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Unit" checked> <span class="form-check-label">Unit / Property Number</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="BHK" checked> <span class="form-check-label">BHK / Configuration</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Area" checked> <span class="form-check-label">Area (Sq.Ft.)</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Location" checked> <span class="form-check-label">Location / City</span></label>
+
+                                <div class="field-group-title">Invoice Dates &amp; Columns</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="InvoiceDate" checked> <span class="form-check-label">Invoice Date</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="DueDate" checked> <span class="form-check-label">Due Date</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Status" checked> <span class="form-check-label">Payment Status Badge</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Description" checked> <span class="form-check-label">Item Description Column</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Quantity" checked> <span class="form-check-label">Quantity Column</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="UnitCol" checked> <span class="form-check-label">Unit Column</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Rate" checked> <span class="form-check-label">Rate Column</span></label>
+
+                                <div class="field-group-title">Totals &amp; Footer Sections</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="SubTotal" checked> <span class="form-check-label">Subtotal Row</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Discount" checked> <span class="form-check-label">Discount Row</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Tax" checked> <span class="form-check-label">GST / Tax Row</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="AmountPaid" checked> <span class="form-check-label">Amount Paid Row</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="BalanceDue" checked> <span class="form-check-label">Balance Due Row</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Notes" checked> <span class="form-check-label">Notes Section</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Terms" checked> <span class="form-check-label">Terms &amp; Conditions Section</span></label>
+
+                                <div class="field-group-title">Line Items (Uncheck to Exclude Item)</div>
+                                <div id="dropdownItemCheckboxes" class="small text-muted">
+                                    Line items added below will appear here...
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Auto-Populated + Manual Editable Customer & Deal Info -->
+                <div class="row g-2 mb-2">
+                    <div class="col-md-3" data-field-wrap="CustomerName">
+                        <label class="form-label small fw-semibold">Customer / Lead Name</label>
+                        <input type="text" id="invCustomerName" class="form-control form-control-sm" placeholder="Auto-filled from Deal" />
+                    </div>
+                    <div class="col-md-3" data-field-wrap="CustomerPhone">
+                        <label class="form-label small fw-semibold">WhatsApp / Phone Number</label>
+                        <input type="text" id="invCustomerPhone" class="form-control form-control-sm" placeholder="e.g. 9876543210" />
+                    </div>
+                    <div class="col-md-3" data-field-wrap="CustomerEmail">
+                        <label class="form-label small fw-semibold">Customer Email</label>
+                        <input type="email" id="invCustomerEmail" class="form-control form-control-sm" placeholder="customer@email.com" />
+                    </div>
+                    <div class="col-md-3" data-field-wrap="Project">
+                        <label class="form-label small fw-semibold">Project / Property</label>
+                        <input type="text" id="invProject" class="form-control form-control-sm" placeholder="Project / Unit" />
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-3" data-field-wrap="InvoiceDate">
+                        <label class="form-label small fw-semibold">Invoice Date</label>
+                        <input type="date" id="invDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="col-md-3" data-field-wrap="DueDate">
+                        <label class="form-label small fw-semibold">Due Date</label>
+                        <input type="date" id="invDueDate" class="form-control form-control-sm" value="@DateTime.UtcNow.AddDays(15).ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="col-md-3" data-field-wrap="Status">
+                        <label class="form-label small fw-semibold">Invoice Status</label>
+                        <select id="invStatus" class="form-select form-select-sm">
+                            <option value="Draft">Draft</option>
+                            <option value="Sent">Sent</option>
+                            <option value="PartiallyPaid">Partially Paid</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Overdue">Overdue</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3" data-field-wrap="Location">
+                        <label class="form-label small fw-semibold">Location / Unit Info</label>
+                        <input type="text" id="invLocation" class="form-control form-control-sm" placeholder="Unit / City" />
+                    </div>
+                </div>
+
+                <!-- Line Items Table -->
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold">Bill Line Items <span class="text-muted fw-normal">(Unchecked rows are excluded from the PDF bill)</span></span>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddInvoiceItem">
+                        <i class="bi bi-plus-circle me-1"></i> Add Line Item
+                    </button>
+                </div>
+                <div class="table-responsive border rounded mb-3">
+                    <table class="table table-sm mb-0 align-middle" id="invItemsTable">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width:42px;" class="text-center">Bill</th>
+                                <th>Description</th>
+                                <th style="width:95px;">Qty</th>
+                                <th style="width:95px;">Unit</th>
+                                <th style="width:130px;">Rate (&#8377;)</th>
+                                <th style="width:130px;" class="text-end">Amount (&#8377;)</th>
+                                <th style="width:44px;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="invItemsBody"></tbody>
+                    </table>
+                </div>
+
+                <!-- Totals & Notes -->
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <div class="mb-2" data-field-wrap="Notes">
+                            <label class="form-label small fw-semibold">Notes on Bill</label>
+                            <textarea id="invNotes" rows="2" class="form-control form-control-sm" placeholder="Payment instructions, bank details, or custom notes..."></textarea>
+                        </div>
+                        <div data-field-wrap="Terms">
+                            <label class="form-label small fw-semibold">Terms &amp; Conditions</label>
+                            <textarea id="invTerms" rows="3" class="form-control form-control-sm">@defaultTerms</textarea>
+                        </div>
+                    </div>
+                    <div class="col-md-5">
+                        <div class="bg-light border rounded p-3">
+                            <div class="d-flex justify-content-between mb-2" data-field-wrap="SubTotal">
+                                <span>Subtotal:</span>
+                                <strong id="calcSubTotal">&#8377;0.00</strong>
+                            </div>
+                            <div class="row g-2 align-items-center mb-2" data-field-wrap="Discount">
+                                <div class="col-6">Discount (&#8377;):</div>
+                                <div class="col-6">
+                                    <input type="number" step="0.01" min="0" id="invDiscount" value="0" class="form-control form-control-sm text-end calc-trigger" />
+                                </div>
+                            </div>
+                            <div class="row g-2 align-items-center mb-2" data-field-wrap="Tax">
+                                <div class="col-6">GST / Tax (%):</div>
+                                <div class="col-6">
+                                    <input type="number" step="0.01" min="0" id="invTaxPercent" value="5" class="form-control form-control-sm text-end calc-trigger" />
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between border-top pt-2 mb-2">
+                                <span class="fw-bold text-primary">Grand Total:</span>
+                                <span class="fw-bold text-primary fs-6" id="calcGrandTotal">&#8377;0.00</span>
+                            </div>
+                            <div class="row g-2 align-items-center mb-2" data-field-wrap="AmountPaid">
+                                <div class="col-6">Amount Paid (&#8377;):</div>
+                                <div class="col-6">
+                                    <input type="number" step="0.01" min="0" id="invAmountPaid" value="0" class="form-control form-control-sm text-end calc-trigger" />
+                                </div>
+                            </div>
+                            <div class="d-flex justify-content-between border-top pt-2" data-field-wrap="BalanceDue">
+                                <span class="fw-bold text-danger">Balance Due:</span>
+                                <span class="fw-bold text-danger" id="calcBalanceDue">&#8377;0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer justify-content-between">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveAndViewPdf">
+                        <i class="bi bi-file-earmark-pdf me-1"></i> Save &amp; Preview PDF
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm" id="btnSaveAndWhatsApp">
+                        <i class="bi bi-whatsapp me-1"></i> Save &amp; Send on WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════ PDF VIEWER MODAL ═══════════════════════ -->
+<div class="modal fade" id="pdfPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title mb-0 fw-bold" id="pdfPreviewTitle">Invoice PDF</h6>
+                <div class="d-flex gap-2 align-items-center">
+                    <a href="#" id="pdfDownloadBtn" class="btn btn-sm btn-primary">
+                        <i class="bi bi-download me-1"></i> Download PDF
+                    </a>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+            </div>
+            <div class="modal-body p-0" style="height: 78vh;">
+                <iframe id="pdfPreviewFrame" src="" style="width:100%; height:100%; border:none;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    'use strict';
+
+    const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    const builderModalEl = document.getElementById('invoiceBuilderModal');
+    const builderModal = new bootstrap.Modal(builderModalEl);
+    const pdfModal = new bootstrap.Modal(document.getElementById('pdfPreviewModal'));
+
+    const itemsBody = document.getElementById('invItemsBody');
+    const dropdownItemCheckboxes = document.getElementById('dropdownItemCheckboxes');
+
+    function formatMoney(n) {
+        return '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getCheckedFields() {
+        return Array.from(document.querySelectorAll('.bill-field-chk:checked')).map(c => c.value);
+    }
+
+    function syncFieldVisibility() {
+        const checked = new Set(getCheckedFields());
+        document.querySelectorAll('[data-field-wrap]').forEach(el => {
+            const key = el.getAttribute('data-field-wrap');
+            el.style.opacity = checked.has(key) ? '1' : '0.45';
+        });
+
+        const totalFields = document.querySelectorAll('.bill-field-chk').length;
+        const itemChks = document.querySelectorAll('.item-include-chk');
+        const checkedItems = Array.from(itemChks).filter(c => c.checked).length;
+
+        document.getElementById('selectedFieldsCountText').textContent =
+            `${checked.size}/${totalFields} Fields · ${checkedItems}/${itemChks.length} Items on Bill`;
+
+        recalcTotals();
+    }
+
+    function syncItemDropdownList() {
+        const rows = Array.from(itemsBody.querySelectorAll('tr'));
+        if (!rows.length) {
+            dropdownItemCheckboxes.innerHTML = '<div class="text-muted">No line items added yet.</div>';
+            return;
+        }
+        dropdownItemCheckboxes.innerHTML = rows.map((tr, idx) => {
+            const chk = tr.querySelector('.item-include-chk');
+            const desc = tr.querySelector('.item-desc').value.trim() || `Line Item #${idx + 1}`;
+            return `<label class="form-check mb-1">
+                <input class="form-check-input dropdown-item-sync" type="checkbox" data-row-idx="${idx}" ${chk.checked ? 'checked' : ''}>
+                <span class="form-check-label text-truncate d-inline-block" style="max-width:260px;">${desc}</span>
+            </label>`;
+        }).join('');
+    }
+
+    function addItemRow(item = {}) {
+        const isInc = item.isIncluded !== false;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-center">
+                <input type="checkbox" class="form-check-input item-include-chk" ${isInc ? 'checked' : ''} title="Include this item on bill" />
+            </td>
+            <td><input type="text" class="form-control form-control-sm item-desc" value="${(item.description || '').replace(/"/g, '&quot;')}" placeholder="Item description" /></td>
+            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end item-qty" value="${item.quantity ?? 1}" /></td>
+            <td><input type="text" class="form-control form-control-sm item-unit" value="${(item.unit || 'Unit').replace(/"/g, '&quot;')}" /></td>
+            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end item-rate" value="${item.rate ?? 0}" /></td>
+            <td class="text-end fw-semibold item-amount">₹0.00</td>
+            <td class="text-center">
+                <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-remove-item" title="Remove"><i class="bi bi-x-circle"></i></button>
+            </td>
+        `;
+        itemsBody.appendChild(tr);
+        syncItemDropdownList();
+        syncFieldVisibility();
+    }
+
+    function recalcTotals() {
+        const checkedFields = new Set(getCheckedFields());
+        let subTotal = 0;
+
+        itemsBody.querySelectorAll('tr').forEach(tr => {
+            const included = tr.querySelector('.item-include-chk').checked;
+            tr.style.opacity = included ? '1' : '0.45';
+            const qty = checkedFields.has('Quantity') ? (parseFloat(tr.querySelector('.item-qty').value) || 0) : 1;
+            const rate = checkedFields.has('Rate') ? (parseFloat(tr.querySelector('.item-rate').value) || 0) : 0;
+            const amt = Math.round(qty * rate * 100) / 100;
+            tr.querySelector('.item-amount').textContent = formatMoney(amt);
+            if (included) subTotal += amt;
+        });
+
+        const discount = checkedFields.has('Discount') ? Math.min(subTotal, Math.max(0, parseFloat(document.getElementById('invDiscount').value) || 0)) : 0;
+        const taxable = Math.max(0, subTotal - discount);
+        const taxPct = checkedFields.has('Tax') ? Math.max(0, parseFloat(document.getElementById('invTaxPercent').value) || 0) : 0;
+        const taxAmt = Math.round(taxable * taxPct) / 100;
+        const grandTotal = taxable + taxAmt;
+        const paid = checkedFields.has('AmountPaid') ? Math.max(0, parseFloat(document.getElementById('invAmountPaid').value) || 0) : 0;
+        const due = Math.max(0, grandTotal - paid);
+
+        document.getElementById('calcSubTotal').textContent = formatMoney(subTotal);
+        document.getElementById('calcGrandTotal').textContent = formatMoney(grandTotal);
+        document.getElementById('calcBalanceDue').textContent = formatMoney(due);
+    }
+
+    // Deal Dropdown Auto-Populate
+    document.getElementById('invDealId').addEventListener('change', async function () {
+        const dealId = this.value;
+        if (!dealId) return;
+
+        try {
+            const res = await fetch(`/Invoices/DealDetails/${dealId}`);
+            const data = await res.json();
+            if (!data.ok) return;
+
+            document.getElementById('invQuotationId').value = data.quotationId || '';
+            document.getElementById('invCustomerName').value = data.customerName || '';
+            document.getElementById('invCustomerPhone').value = data.customerPhone || '';
+            document.getElementById('invCustomerEmail').value = data.customerEmail || '';
+            document.getElementById('invProject').value = data.project || '';
+            document.getElementById('invLocation').value = [data.unit, data.location].filter(Boolean).join(' · ');
+            document.getElementById('invDiscount').value = data.discount || 0;
+            document.getElementById('invTaxPercent').value = data.taxPercent ?? 5;
+            document.getElementById('invAmountPaid').value = data.receivedAmount || 0;
+            if (data.notes) document.getElementById('invNotes').value = data.notes;
+
+            itemsBody.innerHTML = '';
+            (data.items || []).forEach(it => addItemRow(it));
+            if (!data.items || !data.items.length) addItemRow();
+
+            if (window.crmToast) window.crmToast('Deal details auto-populated. You can edit any field or uncheck items.', 'success', 3000);
+        } catch (err) {
+            console.error(err);
+        }
+    });
+
+    // Multi-Select Dropdown Checkbox Events
+    document.querySelectorAll('.bill-field-chk').forEach(chk => {
+        chk.addEventListener('change', syncFieldVisibility);
+    });
+
+    document.getElementById('btnCheckAllFields').addEventListener('click', e => {
+        e.preventDefault();
+        document.querySelectorAll('.bill-field-chk, .item-include-chk').forEach(c => c.checked = true);
+        syncItemDropdownList();
+        syncFieldVisibility();
+    });
+
+    document.getElementById('btnUncheckOptionalFields').addEventListener('click', e => {
+        e.preventDefault();
+        const essential = new Set(['CustomerName', 'InvoiceDate', 'Description', 'Quantity', 'Rate', 'SubTotal']);
+        document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = essential.has(c.value));
+        syncFieldVisibility();
+    });
+
+    dropdownItemCheckboxes.addEventListener('change', e => {
+        if (!e.target.classList.contains('dropdown-item-sync')) return;
+        const idx = parseInt(e.target.dataset.rowIdx, 10);
+        const rows = itemsBody.querySelectorAll('tr');
+        if (rows[idx]) {
+            rows[idx].querySelector('.item-include-chk').checked = e.target.checked;
+            syncFieldVisibility();
+        }
+    });
+
+    itemsBody.addEventListener('input', e => {
+        if (e.target.classList.contains('item-desc')) syncItemDropdownList();
+        recalcTotals();
+    });
+
+    itemsBody.addEventListener('change', e => {
+        if (e.target.classList.contains('item-include-chk')) {
+            syncItemDropdownList();
+            syncFieldVisibility();
+        }
+    });
+
+    itemsBody.addEventListener('click', e => {
+        const rm = e.target.closest('.btn-remove-item');
+        if (rm) {
+            rm.closest('tr').remove();
+            syncItemDropdownList();
+            syncFieldVisibility();
+        }
+    });
+
+    document.querySelectorAll('.calc-trigger').forEach(el => el.addEventListener('input', recalcTotals));
+    document.getElementById('btnAddInvoiceItem').addEventListener('click', () => addItemRow());
+
+    // Open Create Modal
+    document.getElementById('btnOpenCreateInvoice')?.addEventListener('click', () => {
+        document.getElementById('invoiceBuilderTitle').innerHTML = '<i class="bi bi-receipt-cutoff text-primary me-1"></i> Create PDF Invoice';
+        document.getElementById('invEditId').value = '0';
+        document.getElementById('invDealId').value = '';
+        document.getElementById('invQuotationId').value = '';
+        document.getElementById('invCustomerName').value = '';
+        document.getElementById('invCustomerPhone').value = '';
+        document.getElementById('invCustomerEmail').value = '';
+        document.getElementById('invProject').value = '';
+        document.getElementById('invLocation').value = '';
+        document.getElementById('invDiscount').value = '0';
+        document.getElementById('invTaxPercent').value = '5';
+        document.getElementById('invAmountPaid').value = '0';
+        document.getElementById('invNotes').value = '';
+        document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = true);
+        itemsBody.innerHTML = '';
+        addItemRow();
+        builderModal.show();
+    });
+
+    // Open Edit Modal
+    document.querySelectorAll('.btn-edit-invoice').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const inv = JSON.parse(btn.dataset.invoice);
+            document.getElementById('invoiceBuilderTitle').innerHTML = `<i class="bi bi-pencil-square text-primary me-1"></i> Edit ${inv.InvoiceNumber}`;
+            document.getElementById('invEditId').value = inv.Id;
+            document.getElementById('invDealId').value = inv.DealId;
+            document.getElementById('invCustomerName').value = inv.CustomerName || '';
+            document.getElementById('invCustomerPhone').value = inv.CustomerPhone || '';
+            document.getElementById('invCustomerEmail').value = inv.CustomerEmail || '';
+            document.getElementById('invProject').value = inv.ProjectName || '';
+            document.getElementById('invDate').value = (inv.InvoiceDate || '').substring(0, 10);
+            document.getElementById('invDueDate').value = inv.DueDate ? inv.DueDate.substring(0, 10) : '';
+            document.getElementById('invStatus').value = inv.Status || 'Draft';
+            document.getElementById('invDiscount').value = inv.Discount || 0;
+            document.getElementById('invTaxPercent').value = inv.TaxPercent ?? 5;
+            document.getElementById('invAmountPaid').value = inv.AmountPaid || 0;
+            document.getElementById('invNotes').value = inv.Notes || '';
+            document.getElementById('invTerms').value = inv.TermsAndConditions || '';
+            document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = true);
+            itemsBody.innerHTML = '';
+            (inv.Items || []).forEach(it => addItemRow({
+                isIncluded: true,
+                description: it.Description,
+                quantity: it.Quantity,
+                unit: it.Unit,
+                rate: it.Rate
+            }));
+            builderModal.show();
+        });
+    });
+
+    // Save Invoice (and optionally open PDF or WhatsApp)
+    async function saveInvoice(afterAction) {
+        const dealId = parseInt(document.getElementById('invDealId').value, 10) || 0;
+        if (!dealId) {
+            alert('Please select a Deal first.');
+            return;
+        }
+
+        const items = Array.from(itemsBody.querySelectorAll('tr')).map(tr => ({
+            isIncluded: tr.querySelector('.item-include-chk').checked,
+            description: tr.querySelector('.item-desc').value.trim(),
+            quantity: parseFloat(tr.querySelector('.item-qty').value) || 0,
+            unit: tr.querySelector('.item-unit').value.trim() || 'Unit',
+            rate: parseFloat(tr.querySelector('.item-rate').value) || 0
+        }));
+
+        const payload = {
+            id: parseInt(document.getElementById('invEditId').value, 10) || 0,
+            dealId,
+            quotationId: parseInt(document.getElementById('invQuotationId').value, 10) || null,
+            invoiceDate: document.getElementById('invDate').value,
+            dueDate: document.getElementById('invDueDate').value || null,
+            taxPercent: parseFloat(document.getElementById('invTaxPercent').value) || 0,
+            discount: parseFloat(document.getElementById('invDiscount').value) || 0,
+            amountPaid: parseFloat(document.getElementById('invAmountPaid').value) || 0,
+            status: document.getElementById('invStatus').value,
+            notes: document.getElementById('invNotes').value,
+            termsAndConditions: document.getElementById('invTerms').value,
+            includedFields: getCheckedFields(),
+            items
+        };
+
+        const res = await fetch('/Invoices/Save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'RequestVerificationToken': csrf
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) {
+            alert(data.message || 'Could not save invoice.');
+            return;
+        }
+
+        const absolutePdfUrl = window.location.origin + data.pdfUrl;
+
+        if (afterAction === 'whatsapp') {
+            openWhatsApp(
+                document.getElementById('invCustomerPhone').value,
+                document.getElementById('invCustomerName').value,
+                data.invoiceNumber,
+                document.getElementById('calcGrandTotal').textContent,
+                document.getElementById('calcBalanceDue').textContent,
+                absolutePdfUrl
+            );
+        }
+
+        if (window.crmToast) window.crmToast(data.message, 'success', 3500, true);
+        if (afterAction === 'pdf') {
+            window.open(data.pdfUrl, '_blank');
+        }
+        window.location.reload();
+    }
+
+    document.getElementById('btnSaveAndViewPdf').addEventListener('click', () => saveInvoice('pdf'));
+    document.getElementById('btnSaveAndWhatsApp').addEventListener('click', () => saveInvoice('whatsapp'));
+
+    // PDF Modal Preview
+    document.querySelectorAll('.btn-view-pdf').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.getElementById('pdfPreviewTitle').textContent = `Invoice PDF — ${btn.dataset.title}`;
+            document.getElementById('pdfPreviewFrame').src = btn.dataset.pdfUrl;
+            document.getElementById('pdfDownloadBtn').href = btn.dataset.downloadUrl;
+            pdfModal.show();
+        });
+    });
+
+    // WhatsApp Share Helper
+    function openWhatsApp(rawPhone, name, invNumber, total, due, fullPdfUrl) {
+        let digits = (rawPhone || '').replace(/\D/g, '');
+        if (digits.length === 10) digits = '91' + digits;
+        if (!digits) {
+            alert('No phone number found for this lead. Please enter a phone number first.');
+            return;
+        }
+        const text =
+            `Hello ${name || 'Customer'},\n\n` +
+            `Your Invoice *${invNumber}* has been generated.\n` +
+            `• Total Amount: *${total}*\n` +
+            `• Balance Due: *${due}*\n\n` +
+            `View / Download your PDF Invoice here:\n${fullPdfUrl}\n\nThank you!`;
+
+        window.open(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`, '_blank');
+    }
+
+    document.querySelectorAll('.btn-whatsapp-share').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const fullUrl = window.location.origin + btn.dataset.pdfUrl;
+            openWhatsApp(
+                btn.dataset.phone,
+                btn.dataset.name,
+                btn.dataset.inv,
+                '₹' + btn.dataset.total,
+                '₹' + btn.dataset.due,
+                fullUrl
+            );
+        });
+    });
+
+    // Approve & Delete
+    document.querySelectorAll('.btn-approve-invoice').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const res = await fetch(`/Invoices/Approve?id=${btn.dataset.id}`, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': csrf }
+            });
+            const data = await res.json();
+            if (data.ok) window.location.reload();
+            else alert(data.message);
+        });
+    });
+
+    document.querySelectorAll('.btn-delete-invoice').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            if (!confirm(`Delete invoice ${btn.dataset.number}?`)) return;
+            const res = await fetch(`/Invoices/Delete?id=${btn.dataset.id}`, {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': csrf }
+            });
+            const data = await res.json();
+            if (data.ok) window.location.reload();
+            else alert(data.message);
+        });
+    });
+})();
+</script>
+}
