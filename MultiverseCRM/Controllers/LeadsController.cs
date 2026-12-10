@@ -6,10 +6,12 @@ using MultiverseCRM.Services;
 using MultiverseCRM.Models;
 using MultiverseCRM.ViewModels;
 using MultiverseCRM.Middleware;
+using MultiverseCRM.Attributes;
 
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequireModule("leads.view", 3)]
 public class LeadsController : Controller
 {
     private readonly AppDbContext _context;

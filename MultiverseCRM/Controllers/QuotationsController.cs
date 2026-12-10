@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MultiverseCRM.Attributes;
 using MultiverseCRM.Data;
 using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
@@ -13,6 +14,7 @@ namespace MultiverseCRM.Controllers;
 // Permissions: quotations.view · quotations.manage · quotations.approve
 // (role names yahan hardcode nahi hain — access RoleTemplates / RolePermissions se aata hai)
 [Authorize]
+[RequireModule("financial.view", 3)]
 public class QuotationsController : Controller
 {
     private const string DefaultTerms =

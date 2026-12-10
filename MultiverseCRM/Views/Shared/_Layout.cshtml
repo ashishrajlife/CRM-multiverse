@@ -1,43 +1,52 @@
 ﻿@using MultiverseCRM.Services
+@using MultiverseCRM.Data
 @inject IPlanLimitService PlanLimits
 @inject IPlanFeatureService PlanFeatures
 @{
-        var cc = ViewContext.RouteData.Values["controller"]?.ToString();
-        var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
-        var permissions = User.FindAll("permission").Select(c => c.Value).ToHashSet();
+    var cc = ViewContext.RouteData.Values["controller"]?.ToString();
+    var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
+    var permissions = User.FindAll("permission").Select(c => c.Value).ToHashSet();
+    var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
 
-        bool Can(string perm) => isSuperAdmin || permissions.Contains(perm);
+    var userLevel = int.TryParse(User.FindFirst("HierarchyLevel")?.Value, out var lvl)
+        ? lvl
+        : RoleTemplates.GetLevel(userRole);
 
-        var nav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm)[] {
-        ("Dashboard", "bi-grid-1x2",     "Dashboard",      null),
-        ("Leads",     "bi-funnel",       "Leads",          "leads.view"),
-        ("FollowUps", "bi-alarm",        "Follow-ups",     "leads.view"),
-        ("Deals",     "bi-briefcase",    "Deals",          "deals.view"),
-        ("Projects",  "bi-folder2-open", "Projects",       "projects.view"),
-        ("Properties","bi-house",        "Properties",     "projects.view")
+    bool Can(string perm) => isSuperAdmin || permissions.Contains(perm);
+
+    bool CanByHierarchy(string? perm, int maxLevel)
+    {
+        if (isSuperAdmin) return true;
+        if (userLevel > maxLevel) return false;          // hierarchy gate
+        return perm == null || Can(perm);                // permission gate
+    }
+
+    var nav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm, int MaxLevel)[] {
+        ("Dashboard",  "bi-grid-1x2",     "Dashboard",  null,             3),
+        ("Leads",      "bi-funnel",       "Leads",      "leads.view",     3),
+        ("FollowUps",  "bi-alarm",        "Follow-ups", "leads.view",     3),
+        ("Deals",      "bi-briefcase",    "Deals",      "deals.view",     3),
+        ("Projects",   "bi-folder2-open", "Projects",   "projects.view",  3),
+        ("Properties", "bi-house",        "Properties", "projects.view",  3)
     };
-    // ═══ Financial group ═══
-    var financialNav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm)[] {
-        ("Quotations",         "bi-file-earmark-text", "Quotations", "financial.view"),
-        ("Invoices",           "bi-receipt",           "Invoices",   "financial.view"),
-        ("Payments",           "bi-cash-coin",         "Payments",   "financial.view")
+
+    var financialNav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm, int MaxLevel)[] {
+        ("Quotations", "bi-file-earmark-text", "Quotations", "financial.view", 3),
+        ("Invoices",   "bi-receipt",           "Invoices",   "financial.view", 3),
+        ("Payments",   "bi-cash-coin",         "Payments",   "financial.view", 2)
     };
 
     var financialControllers = new[] { "FinancialDashboard", "Quotations", "Invoices", "Payments" };
     var isFinancialPage = financialControllers.Contains(cc);
-    var canSeeFinancial = financialNav.Any(f => f.RequiredPerm == null || Can(f.RequiredPerm));
-    var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
-    var canQuotations = new[] { "Admin", "Manager", "Sales Executive" }
-        .Contains(userRole, StringComparer.OrdinalIgnoreCase);
-    bool CanNav(string? ctrl, string? perm) =>
-        ctrl == "Quotations" ? canQuotations : (perm == null || Can(perm));
-    var overdueBadge = ViewBag.OverdueBadge as int?;
-    var features = await PlanFeatures.GetFeaturesAsync();
+    var canSeeFinancial = financialNav.Any(f => CanByHierarchy(f.RequiredPerm, f.MaxLevel));
 
-    bool HasFeature(string key) =>
-        features.TryGetValue(key, out var enabled) && enabled;
+    var features = await PlanFeatures.GetFeaturesAsync();
+    bool HasFeature(string key) => features.TryGetValue(key, out var enabled) && enabled;
 
     var showFinancial = canSeeFinancial && HasFeature("Financial");
+    var visibleFinancialNav = financialNav
+    .Where(f => CanByHierarchy(f.RequiredPerm, f.MaxLevel))
+    .ToList();
 }
 
 <!DOCTYPE html>
@@ -221,19 +230,18 @@
         @* ═══ FINANCIAL ACCORDION GROUP ═══ *@
         @if (showFinancial && !isSuperAdmin)
         {
-        <li class="nav-item nav-group @(isFinancialPage ? "is-current" : "")" id="financialGroup">
+            <li class="nav-item nav-group @(isFinancialPage ? "is-current" : "")" id="financialGroup">
                 <button type="button" class="nav-group-toggle" aria-expanded="false" aria-haspopup="true">
                     <i class="bi bi-wallet2"></i>
                     <span>Financial</span>
                     <i class="bi bi-chevron-down nav-group-caret"></i>
                 </button>
-
                 <ul class="nav-group-sub" id="financialSubmenu">
-                    @foreach (var f in financialNav)
+                    @foreach (var f in visibleFinancialNav)
                     {
-                        @if (f.RequiredPerm != null && !Can(f.RequiredPerm)) { continue; }
                         <li class="nav-item">
-                            <a asp-controller="@f.Ctrl" asp-action="Index" class="nav-link nav-link-sub @(cc == f.Ctrl ? "active" : "")">
+                            <a asp-controller="@f.Ctrl" asp-action="Index"
+                            class="nav-link nav-link-sub @(cc == f.Ctrl ? "active" : "")">
                                 <i class="bi @f.Icon"></i><span>@f.Label</span>
                             </a>
                         </li>
@@ -244,7 +252,7 @@
         
             @* Plan-Based Dummy Modules - Render Only Once *@
 
-            @if (HasFeature("Integrations"))
+            @if (HasFeature("Integrations") && CanByHierarchy("settings.manage", 2))
             {
                 <li class="nav-item">
                     <a asp-controller="Integrations"
@@ -255,7 +263,7 @@
                     </a>
                 </li>
             }
-           @if (HasFeature("Marketing"))
+            @if (HasFeature("Marketing") && CanByHierarchy("leads.view", 2))
             {
                 var isMarketing = ViewContext.RouteData.Values["controller"]?.ToString() == "Marketing";
                 <li class="nav-item">
@@ -268,7 +276,7 @@
                 </li>
             }
 
-            @if (HasFeature("Ads"))
+            @if (HasFeature("Ads") && CanByHierarchy("ads.view", 2))
             {
                 var isAds = string.Equals(cc, "Ads", StringComparison.OrdinalIgnoreCase);
                 <li class="nav-item">
@@ -280,8 +288,7 @@
                     </a>
                 </li>
             }
-
-               @if (HasFeature("Attendance"))
+               @if (HasFeature("Attendance") && CanByHierarchy(null, 2))
                 {
                     var isAttendance = ViewContext.RouteData.Values["controller"]?.ToString() == "Attendance";
                     <li class="nav-item">

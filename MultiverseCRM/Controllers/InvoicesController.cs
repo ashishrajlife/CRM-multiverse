@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MultiverseCRM.Attributes;
 using MultiverseCRM.Data;
 using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
@@ -12,6 +13,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequireModule("financial.view", 3)]
 public class InvoicesController : Controller
 {
     private const string DefaultTerms =
