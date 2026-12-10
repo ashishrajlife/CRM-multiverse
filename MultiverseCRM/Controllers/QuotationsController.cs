@@ -13,7 +13,7 @@ namespace MultiverseCRM.Controllers;
 // Permissions: quotations.view · quotations.manage · quotations.approve
 // (role names yahan hardcode nahi hain — access RoleTemplates / RolePermissions se aata hai)
 [Authorize]
-[RequireModule("financial.view", 3)]
+[RequireModule("Quotations")]
 public class QuotationsController : Controller
 {
     private const string DefaultTerms =

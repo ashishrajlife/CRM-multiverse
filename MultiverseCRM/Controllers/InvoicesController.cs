@@ -12,7 +12,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
-[RequireModule("financial.view", 3)]
+[RequireModule("Invoices")]
 public class InvoicesController : Controller
 {
     private const string DefaultTerms =

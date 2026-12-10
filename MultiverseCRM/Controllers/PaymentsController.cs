@@ -10,7 +10,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
-[RequireModule("financial.view", 2)]
+[RequireModule("Invoices")]
 public class PaymentsController : Controller
 {
     private readonly AppDbContext _context;
