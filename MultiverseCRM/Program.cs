@@ -62,6 +62,7 @@ builder.Services.AddScoped<IPdfService, PdfService>();
 builder.Services.AddScoped<IPlanFeatureService, PlanFeatureService>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<ILeadIngestionService, LeadIngestionService>();
+builder.Services.AddHostedService<AdsRollupBackgroundService>();
 
 
 // builder.Services ke saath (AddControllersWithViews ke aas-paas)

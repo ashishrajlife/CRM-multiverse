@@ -49,6 +49,9 @@ public class AppDbContext : DbContext
     public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
     public DbSet<MarketingCampaign> MarketingCampaigns => Set<MarketingCampaign>();
     public DbSet<MarketingTemplate> MarketingTemplates => Set<MarketingTemplate>();
+    public DbSet<AdAccount> AdAccounts => Set<AdAccount>();
+    public DbSet<AdItem> AdItems => Set<AdItem>();
+    public DbSet<AdMetricLog> AdMetricLogs => Set<AdMetricLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -142,7 +145,9 @@ public class AppDbContext : DbContext
             new Permission { Id = 15, Key = "financial.approve",  Description = "Approve/reject quotations & invoices" },
             new Permission { Id = 16, Key = "quotations.view",    Description = "View quotations" },
             new Permission { Id = 17, Key = "quotations.manage",  Description = "Create/edit/delete quotations" },
-            new Permission { Id = 18, Key = "quotations.approve", Description = "Approve/reject quotations"}
+            new Permission { Id = 18, Key = "quotations.approve", Description = "Approve/reject quotations"},
+            new Permission { Id = 19, Key = "ads.view",   Description = "View ads and performance" },
+            new Permission { Id = 20, Key = "ads.manage", Description = "Manage ad accounts, ads, and spend logs" }
             );
 
         // ═══════════════════════════════════════════════════
@@ -488,7 +493,58 @@ modelBuilder.Entity<Quotation>(b =>
         modelBuilder.Entity<MarketingTemplate>()
             .HasQueryFilter(t => !_tenant.HasTenant || t.TenantId == _tenant.TenantId);
 
-        }
+
+        modelBuilder.Entity<AdAccount>(b =>
+        {
+            b.HasIndex(a => new { a.TenantId, a.Platform, a.IsActive });
+            b.Property(a => a.AccountName).HasMaxLength(120).IsRequired();
+        });
+
+        modelBuilder.Entity<AdItem>(b =>
+        {
+            b.HasIndex(a => new { a.TenantId, a.Status });
+            b.HasIndex(a => new { a.TenantId, a.ExternalAdId });
+            b.Property(a => a.DailyBudget).HasPrecision(18, 2);
+            b.Property(a => a.TotalSpend).HasPrecision(18, 2);
+
+            b.HasOne(a => a.AdAccount)
+            .WithMany(acc => acc.Ads)
+            .HasForeignKey(a => a.AdAccountId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasOne(a => a.Project)
+            .WithMany()
+            .HasForeignKey(a => a.ProjectId)
+            .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<AdAccount>()
+            .HasQueryFilter(a => !_tenant.HasTenant || a.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<AdItem>()
+            .HasQueryFilter(a => !_tenant.HasTenant || a.TenantId == _tenant.TenantId); 
+
+        modelBuilder.Entity<AdAccount>(b =>
+        {
+            b.HasIndex(a => a.WebhookToken).IsUnique();
+            b.HasIndex(a => new { a.TenantId, a.Platform, a.IsActive });
+        });
+
+        modelBuilder.Entity<AdMetricLog>(b =>
+        {
+            b.HasIndex(m => new { m.TenantId, m.AdItemId, m.MetricDate }).IsUnique();
+            b.Property(m => m.Spend).HasPrecision(18, 2);
+
+            b.HasOne(m => m.AdItem)
+            .WithMany()
+            .HasForeignKey(m => m.AdItemId)
+            .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AdMetricLog>()
+            .HasQueryFilter(m => !_tenant.HasTenant || m.TenantId == _tenant.TenantId);      
+
+    }
 
     // ═══════════════════════════════════════════════════════
     //  Auto-stamp TenantId on INSERT

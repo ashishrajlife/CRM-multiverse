@@ -14,6 +14,7 @@ public static class RoleTemplates
                 "projects.view", "projects.manage",
                 "quotations.view", "quotations.manage", "quotations.approve",
                 "financial.view", "financial.manage", "financial.approve",
+                "ads.view", "ads.manage",
                 "users.manage", "settings.manage", "reports.view"
             }
         ),
@@ -27,6 +28,7 @@ public static class RoleTemplates
                 "projects.view", "projects.manage",
                 "quotations.view", "quotations.manage", "quotations.approve",
                 "financial.view", "financial.manage", "financial.approve",
+                "ads.view", "ads.manage",
                 "reports.view"
             }
         ),
@@ -44,8 +46,9 @@ public static class RoleTemplates
                 "leads.view", "leads.create",
                 "deals.view", "deals.manage",
                 "quotations.view", "quotations.manage",
-                "financial.view", "financial.manage"
-                // approve nahi
+                "financial.view", "financial.manage",
+                "ads.view"
+                // approve aur ads.manage nahi
             }
         ),
         ["Receptionist"] = (
