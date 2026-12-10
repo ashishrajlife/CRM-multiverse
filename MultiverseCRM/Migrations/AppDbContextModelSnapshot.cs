@@ -119,6 +119,206 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("ActivityReads");
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.AdAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("ExternalAccountId")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastSyncError")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("LastSyncedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WebhookToken")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WebhookToken")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Platform", "IsActive");
+
+                    b.ToTable("AdAccounts");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.AdItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AdAccountId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AdName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("AdSetName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("Clicks")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreativeUrl")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("DailyBudget")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ExternalAdId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Impressions")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int?>("ProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("TotalSpend")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdAccountId");
+
+                    b.HasIndex("ProjectId");
+
+                    b.HasIndex("TenantId", "ExternalAdId");
+
+                    b.HasIndex("TenantId", "Status");
+
+                    b.ToTable("AdItems");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.AdMetricLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Clicks")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Impressions")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("MetricDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PlatformLeads")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RecordedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal>("Spend")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdItemId");
+
+                    b.HasIndex("TenantId", "AdItemId", "MetricDate")
+                        .IsUnique();
+
+                    b.ToTable("AdMetricLogs");
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.AttendancePunch", b =>
                 {
                     b.Property<int>("Id")
@@ -1282,6 +1482,18 @@ namespace MultiverseCRM.Migrations
                             Id = 18,
                             Description = "Approve/reject quotations",
                             Key = "quotations.approve"
+                        },
+                        new
+                        {
+                            Id = 19,
+                            Description = "View ads and performance",
+                            Key = "ads.view"
+                        },
+                        new
+                        {
+                            Id = 20,
+                            Description = "Manage ad accounts, ads, and spend logs",
+                            Key = "ads.manage"
                         });
                 });
 
@@ -2228,6 +2440,34 @@ namespace MultiverseCRM.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.AdItem", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.AdAccount", "AdAccount")
+                        .WithMany("Ads")
+                        .HasForeignKey("AdAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MultiverseCRM.Models.Project", "Project")
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("AdAccount");
+
+                    b.Navigation("Project");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.AdMetricLog", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.AdItem", "AdItem")
+                        .WithMany()
+                        .HasForeignKey("AdItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("AdItem");
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.AttendancePunch", b =>
                 {
                     b.HasOne("MultiverseCRM.Models.Tenant", "Tenant")
@@ -2567,6 +2807,11 @@ namespace MultiverseCRM.Migrations
                     b.Navigation("Role");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.AdAccount", b =>
+                {
+                    b.Navigation("Ads");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Deal", b =>

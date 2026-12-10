@@ -270,12 +270,14 @@
 
             @if (HasFeature("Ads"))
             {
+                var isAds = string.Equals(cc, "Ads", StringComparison.OrdinalIgnoreCase);
                 <li class="nav-item">
-                    <span class="nav-link nav-soon">
+                    <a asp-controller="Ads"
+                    asp-action="Index"
+                    class="nav-link @(isAds ? "active" : "")">
                         <i class="bi bi-graph-up-arrow"></i>
-                        <span>Ads</span>
-                        <em>Soon</em>
-                    </span>
+                        <span>Ads & Performance</span>
+                    </a>
                 </li>
             }
 
@@ -287,7 +289,7 @@
                         asp-controller="Attendance"
                         asp-action="Index">
                             <i class="bi bi-calendar-check"></i>
-                            <span>Attendance</span>
+                            <span>HR/Attendance</span>
                         </a>
                     </li>
                 }
