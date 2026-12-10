@@ -78,5 +78,7 @@ public class Lead : ITenantEntity
     public string? Properties { get; set; }
 
     public ICollection<Property> PropertiesBooked { get; set; } = new List<Property>();
+    public int? CampaignId { get; set; }
+    public MarketingCampaign? CampaignEntity { get; set; }
     
 }

@@ -516,47 +516,30 @@
 }
 
 <!-- Table -->
+<!-- Table -->
 <div class="table-container">
     <div class="table-scroll-area">
         <table class="premium-table">
             <thead>
                 <tr>
-                   <th class="checkbox-column">
+                    <th class="checkbox-column">
                         <input class="form-check-input"
-                            type="checkbox"
-                            id="selectAllLeads" />
+                               type="checkbox"
+                               id="selectAllLeads" />
                     </th>
-                   <th class="sno-column">
-                    S.No
-                </th>
-
-                <th class="name-column">
-                    Name & Contact
-                </th>
-                 <th style="min-width: 11.5rem;">
-                    <a class="sort-header" asp-action="Index"
-                    asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
-                    asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
-                        Visited <i class="bi @SortIcon("CreatedAt")"></i>
-                    </a>
-                  </th>
-
-              <!--  <th style="min-width: 11.5rem;">
-                    <a class="sort-header" asp-action="Index"
-                    asp-route-sortBy="UpdatedAt" asp-route-sortOrder="@NextOrder("UpdatedAt")"
-                    asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
-                        Updated <i class="bi @SortIcon("UpdatedAt")"></i>
-                    </a>
-                </th> -->
-
+                    <th class="sno-column">S.No</th>
+                    <th class="name-column">Name &amp; Contact</th>
+                    <th style="min-width: 11.5rem;">
+                        <a class="sort-header" asp-action="Index"
+                           asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
+                           asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
+                            Visited <i class="bi @SortIcon("CreatedAt")"></i>
+                        </a>
+                    </th>
+                    <th>Source &amp; Campaign</th>
                     <th>Priority</th>
-                    <th>Email</th>
-                    <th>Source</th>
-                    <th>Primary Source</th>
                     <th>Staff</th>
-                    <th>Secondary Staff</th>
                     <th>Latest Remark</th>
-                    <th>FollowUp Assigned</th>
                     <th>
                         <a class="sort-header" asp-action="Index"
                            asp-route-sortBy="RemarkDate" asp-route-sortOrder="@NextOrder("RemarkDate")"
@@ -575,7 +558,7 @@
                         <a class="sort-header" asp-action="Index"
                            asp-route-sortBy="AreaSqft" asp-route-sortOrder="@NextOrder("AreaSqft")"
                            asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
-                            Area<i class="bi @SortIcon("AreaSqft")"></i>
+                            Area <i class="bi @SortIcon("AreaSqft")"></i>
                         </a>
                     </th>
                     <th>Status</th>
@@ -588,11 +571,15 @@
                 }
                 @foreach (var lead in Model.Leads)
                 {
+                    var campaignLabel = lead.CampaignEntity?.Name ?? lead.Campaign;
+                    var sourceLabel = !string.IsNullOrWhiteSpace(lead.Source)
+                        ? lead.Source
+                        : (!string.IsNullOrWhiteSpace(lead.PrimarySource) ? lead.PrimarySource : "-");
                     <tr>
                         <td class="checkbox-column">
                             <input class="form-check-input lead-checkbox"
-                                type="checkbox"
-                                value="@lead.Id" />
+                                   type="checkbox"
+                                   value="@lead.Id" />
                         </td>
 
                         <td class="sno-column">
@@ -602,58 +589,73 @@
                         <td class="name-column">
                             <div class="d-flex align-items-center gap-2">
                                 <span class="lead-avatar">@Format.Initials(lead.FullName)</span>
-                                <div>
+                                <div class="text-start">
                                     <div class="fw-semibold text-dark">
                                         @lead.FullName
-                                        @if (lead.Duplicate) { <span class="badge text-bg-warning ms-1">Duplicate</span> }
+                                        @if (lead.Duplicate)
+                                        {
+                                            <span class="badge text-bg-warning ms-1">Duplicate</span>
+                                        }
                                     </div>
-                                 <div class="lead-contact">
-                                    <a href="tel:@(app.PhonePrefix)@lead.Phone">@app.PhonePrefix @lead.Phone</a>
-                                    <a class="wa" target="_blank" rel="noopener" title="WhatsApp"
-                                    href="https://wa.me/@(app.PhonePrefix.TrimStart('+'))@lead.Phone"><i class="bi bi-whatsapp"></i></a>
-                                    <button type="button" class="copy-phone" title="Copy number"
-                                            aria-label="Copy phone number"
-                                            data-phone="@(app.PhonePrefix)@lead.Phone">
-                                      <i class="bi bi-files"></i>
-                                    </button>
-                                </div>
+                                    <div class="lead-contact">
+                                        <a href="tel:@(app.PhonePrefix)@lead.Phone">@app.PhonePrefix @lead.Phone</a>
+                                        <a class="wa" target="_blank" rel="noopener" title="WhatsApp"
+                                           href="https://wa.me/@(app.PhonePrefix.TrimStart('+'))@lead.Phone">
+                                            <i class="bi bi-whatsapp"></i>
+                                        </a>
+                                        <button type="button" class="copy-phone" title="Copy number"
+                                                aria-label="Copy phone number"
+                                                data-phone="@(app.PhonePrefix)@lead.Phone">
+                                            <i class="bi bi-files"></i>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </td>
 
-                   <td data-label="Date/Time" title="@Format.Ago(lead.CreatedAt)">
-                        <div class="cell-datetime">
-                            <span class="dt-date">@Format.Stamp(lead.CreatedAt, app.TimeZone, "dd MMM yyyy")</span>
-                            <span class="dt-time">@Format.Stamp(lead.CreatedAt, app.TimeZone, "hh:mm tt")</span>
-                        </div>
-                    </td>
-               <!-- <td data-label="Updated" title="@Format.Ago(lead.UpdatedAt)">
-                        <div class="cell-datetime">
-                            <span class="dt-date">@Format.Stamp(lead.UpdatedAt, app.TimeZone, "dd MMM yyyy")</span>
-                            <span class="dt-time">@Format.Stamp(lead.UpdatedAt, app.TimeZone, "hh:mm tt")</span>
-                        </div> 
-                    </td>-->
-                        <td data-label="Priority"><span class="pill" style="--pill:@priorityColor.GetValueOrDefault(lead.Priority, "#64748b")">@lead.Priority</span></td>
-                      <td data-label="Email">@(lead.Email ?? "-")</td>
-                       <td data-label="Source">@(lead.Source ?? "-")</td>
-                        <td data-label="Primary Source">@(lead.PrimarySource ?? "-")</td>
+                        <td data-label="Date/Time" title="@Format.Ago(lead.CreatedAt)">
+                            <div class="cell-datetime">
+                                <span class="dt-date">@Format.Stamp(lead.CreatedAt, app.TimeZone, "dd MMM yyyy")</span>
+                                <span class="dt-time">@Format.Stamp(lead.CreatedAt, app.TimeZone, "hh:mm tt")</span>
+                            </div>
+                        </td>
+
+                        <td data-label="Source & Campaign">
+                            @if (sourceLabel != "-")
+                            {
+                                <div><span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2 py-1"><i class="bi bi-broadcast me-1"></i>@sourceLabel</span></div>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(campaignLabel))
+                            {
+                                <div class="mt-1"><span class="badge bg-light text-dark border px-2 py-1" title="Campaign"><i class="bi bi-megaphone me-1"></i>@campaignLabel</span></div>
+                            }
+                        </td>
+
+                        <td data-label="Priority">
+                            <span class="pill" style="--pill:@priorityColor.GetValueOrDefault(lead.Priority, "#64748b")">@lead.Priority</span>
+                        </td>
+
                         <td data-label="Primary Staff">
                             @(string.IsNullOrWhiteSpace(lead.Staff) ? "-" : lead.Staff)
                         </td>
-                        <td data-label="Secondary Staff">  @(string.IsNullOrWhiteSpace(lead.SecondaryStaff) ? "-" : lead.SecondaryStaff) </td>
+
                         <td class="text-truncate"
                             data-label="Latest Remark"
                             style="max-width: 200px;"
                             title="@lead.LatestRemark">
                             @(lead.LatestRemark ?? "-")
                         </td>
-                       <td data-label="Remark Assigned">@(lead.RemarkAssignedTo ?? "-")</td>
-                        <td class="" data-label="FollowUp Date">@(lead.RemarkDate?.ToString("dd MMM yy") ?? "-")</td>
+
+                        <td data-label="FollowUp Date">@(lead.RemarkDate?.ToString("dd MMM yy") ?? "-")</td>
 
                         <td data-label="Tags">
                             @if (!string.IsNullOrWhiteSpace(lead.Tags))
                             {
-                                <div class="d-flex flex-wrap gap-1">
+                                <div class="d-flex flex-wrap justify-content-center gap-1">
                                     @foreach (var tag in lead.Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                                     {
                                         <span class="badge rounded-pill bg-secondary-subtle text-dark border px-2 py-1">@tag</span>
@@ -666,11 +668,14 @@
                             }
                         </td>
 
-                        <td class="text-truncate" data-label="Add. Requirements" style="max-width: 180px;" title="@lead.AdditionalRequirements">@(lead.AdditionalRequirements ?? "-")</td>
+                        <td class="text-truncate" data-label="Add. Requirements" style="max-width: 180px;" title="@lead.AdditionalRequirements">
+                            @(lead.AdditionalRequirements ?? "-")
+                        </td>
+
                         <td data-label="Project">
                             @if (!string.IsNullOrWhiteSpace(lead.Project))
                             {
-                                <div class="d-flex flex-wrap gap-1">
+                                <div class="d-flex flex-wrap justify-content-center gap-1">
                                     @foreach (var proj in lead.Project.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                                     {
                                         <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">@proj</span>
@@ -682,7 +687,8 @@
                                 <span>-</span>
                             }
                         </td>
-                    <td data-label="Properties">
+
+                        <td data-label="Properties">
                             @{
                                 var propList = new List<string>();
                                 if (lead.PropertiesBooked != null && lead.PropertiesBooked.Any())
@@ -697,7 +703,7 @@
                             }
                             @if (propList.Any())
                             {
-                                <div class="d-flex flex-wrap gap-1">
+                                <div class="d-flex flex-wrap justify-content-center gap-1">
                                     @foreach (var pr in propList)
                                     {
                                         <span class="badge rounded-pill bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1">@pr</span>
@@ -709,8 +715,10 @@
                                 <span>-</span>
                             }
                         </td>
+
                         <td data-label="BHK">@(lead.BHK ?? "-")</td>
                         <td data-label="Location">@(lead.Location ?? "-")</td>
+
                         <td class="fw-medium cell-range" data-label="Price / Budget">
                             @if (lead.MinPrice != null || lead.MaxPrice != null)
                             {
@@ -727,59 +735,48 @@
                                 <span>-</span>
                             }
                         </td>
-                     <td class="cell-range" data-label="Area">@AreaText(lead)</td>
-                       <td data-label="Status"><span class="pill" style="--pill:@statusColor.GetValueOrDefault(lead.Status, "#64748b")">@lead.Status</span></td>
+
+                        <td class="cell-range" data-label="Area">@AreaText(lead)</td>
+
+                        <td data-label="Status">
+                            <span class="pill" style="--pill:@statusColor.GetValueOrDefault(lead.Status, "#64748b")">@lead.Status</span>
+                        </td>
 
                         <td class="text-center">
                             <div class="row-actions d-inline-flex gap-2">
-                                <!-- 👁️ View details -->
                                 <button class="btn btn-sm btn-link p-1 btn-view-lead"
                                         title="View full details"
                                         data-lead="@LeadJson(lead)"
                                         data-bs-toggle="modal"
                                         data-bs-target="#viewLeadModal">
-
-                                    <img src="~/logos/eye.png"
-                                        alt="View"
-                                        class="action-icon" />
+                                    <img src="~/logos/eye.png" alt="View" class="action-icon" />
                                 </button>
-                                <!-- Matching Properties -->
-                                    <button class="btn btn-sm btn-link p-1 btn-match-lead"
-                                            title="Matching properties"
-                                            data-id="@lead.Id"
-                                            data-fullname="@lead.FullName"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#matchLeadModal">
 
-                                        <img src="~/logos/matching.png"
-                                            alt="Matching"
-                                            class="action-icon" />
-                                    </button>
+                                <button class="btn btn-sm btn-link p-1 btn-match-lead"
+                                        title="Matching properties"
+                                        data-id="@lead.Id"
+                                        data-fullname="@lead.FullName"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#matchLeadModal">
+                                    <img src="~/logos/matching.png" alt="Matching" class="action-icon" />
+                                </button>
 
-                                    <!-- Edit -->
-                                    <button class="btn btn-sm btn-link p-1 btn-edit-lead"
-                                            title="Edit"
-                                            data-lead="@LeadJson(lead)"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#editLeadModal">
+                                <button class="btn btn-sm btn-link p-1 btn-edit-lead"
+                                        title="Edit"
+                                        data-lead="@LeadJson(lead)"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#editLeadModal">
+                                    <img src="~/logos/pencil.png" alt="Edit" class="action-icon" />
+                                </button>
 
-                                        <img src="~/logos/pencil.png"
-                                            alt="Edit"
-                                            class="action-icon" />
-                                    </button>
-
-                                    <!-- Delete -->
-                                    <button class="btn btn-sm btn-link p-1 btn-delete-lead"
-                                            title="Delete"
-                                            data-id="@lead.Id"
-                                            data-fullname="@lead.FullName"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#deleteLeadModal">
-
-                                        <img src="~/logos/delete.png"
-                                            alt="Delete"
-                                            class="action-icon" />
-                                    </button>
+                                <button class="btn btn-sm btn-link p-1 btn-delete-lead"
+                                        title="Delete"
+                                        data-id="@lead.Id"
+                                        data-fullname="@lead.FullName"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#deleteLeadModal">
+                                    <img src="~/logos/delete.png" alt="Delete" class="action-icon" />
+                                </button>
                             </div>
                         </td>
                         @{
@@ -789,114 +786,116 @@
                 }
                 @if (!Model.Leads.Any())
                 {
-                  <tr><td colspan="23" class="text-center py-5 ">
-                        <i class="bi bi-inbox fs-2 d-block mb-2"></i>No leads found.
-                    </td></tr>
+                    <tr>
+                        <td colspan="19" class="text-center py-5">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i>No leads found.
+                        </td>
+                    </tr>
                 }
             </tbody>
         </table>
     </div>
-<!-- Pagination —-->
-<div class="table-footer">
-    <div class="small ">
-        Showing <strong>@firstRow</strong>–<strong>@lastRow</strong>
-        of <strong>@Model.FilteredCount</strong>
-        @if (totalPages > 1)
-        {
-            <span>(page @Model.Page of @totalPages)</span>
-        }
-    </div>
+
+    <!-- Pagination —-->
+    <div class="table-footer">
+        <div class="small">
+            Showing <strong>@firstRow</strong>–<strong>@lastRow</strong>
+            of <strong>@Model.FilteredCount</strong>
+            @if (totalPages > 1)
+            {
+                <span>(page @Model.Page of @totalPages)</span>
+            }
+        </div>
         <div class="d-flex align-items-center gap-2 flex-wrap">
-
             <form method="get"
-        asp-controller="Leads"
-        asp-action="Index"
-        class="d-flex align-items-center gap-2 me-2">
+                  asp-controller="Leads"
+                  asp-action="Index"
+                  class="d-flex align-items-center gap-2 me-2">
 
-        <input type="hidden" name="status" value="@Model.ActiveStatus" />
-        <input type="hidden" name="search" value="@Model.SearchTerm" />
-        <input type="hidden" name="sortBy" value="@Model.SortBy" />
-        <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
-        <input type="hidden" name="page" value="1" />
+                <input type="hidden" name="status" value="@Model.ActiveStatus" />
+                <input type="hidden" name="search" value="@Model.SearchTerm" />
+                <input type="hidden" name="sortBy" value="@Model.SortBy" />
+                <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
+                <input type="hidden" name="page" value="1" />
 
-        <span class="small text-muted text-nowrap">Show</span>
+                <span class="small text-muted text-nowrap">Show</span>
 
-        <select name="pageSize"
-                class="form-select form-select-sm records-select"
-                onchange="this.form.submit()">
+                <select name="pageSize"
+                        class="form-select form-select-sm records-select"
+                        onchange="this.form.submit()">
 
-            <option value="10" selected="@(Model.PageSize == 10)">10</option>
-            <option value="25" selected="@(Model.PageSize == 25)">25</option>
-            <option value="50" selected="@(Model.PageSize == 50)">50</option>
-            <option value="100" selected="@(Model.PageSize == 100)">100</option>
+                    <option value="10" selected="@(Model.PageSize == 10)">10</option>
+                    <option value="25" selected="@(Model.PageSize == 25)">25</option>
+                    <option value="50" selected="@(Model.PageSize == 50)">50</option>
+                    <option value="100" selected="@(Model.PageSize == 100)">100</option>
 
-        </select>
+                </select>
 
-        <span class="small text-muted text-nowrap">entries</span>
-    </form>
+                <span class="small text-muted text-nowrap">entries</span>
+            </form>
 
-        @if (totalPages > 1)
-        {
-            var startPage = Math.Max(1, Model.Page - 2);
-            var endPage = Math.Min(totalPages, Model.Page + 2);
+            @if (totalPages > 1)
+            {
+                var startPage = Math.Max(1, Model.Page - 2);
+                var endPage = Math.Min(totalPages, Model.Page + 2);
 
-            <nav aria-label="Leads pagination">
-                <ul class="pagination pagination-sm mb-0">
-                    <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
-                        <a class="page-link" href="@PageUrl(1)" aria-label="First">
-                            <i class="bi bi-chevron-double-left"></i>
-                        </a>
-                    </li>
-                    <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
-                        <a class="page-link" href="@PageUrl(Model.Page - 1)" aria-label="Previous">
-                            <i class="bi bi-chevron-left"></i>
-                        </a>
-                    </li>
-
-                    @if (startPage > 1)
-                    {
-                        <li class="page-item">
-                            <a class="page-link" href="@PageUrl(1)">1</a>
+                <nav aria-label="Leads pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(1)" aria-label="First">
+                                <i class="bi bi-chevron-double-left"></i>
+                            </a>
                         </li>
-                        @if (startPage > 2)
+                        <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(Model.Page - 1)" aria-label="Previous">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+                        </li>
+
+                        @if (startPage > 1)
                         {
-                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                            <li class="page-item">
+                                <a class="page-link" href="@PageUrl(1)">1</a>
+                            </li>
+                            @if (startPage > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
                         }
-                    }
 
-                    @for (int p = startPage; p <= endPage; p++)
-                    {
-                        <li class="page-item @(p == Model.Page ? "active" : "")">
-                            <a class="page-link" href="@PageUrl(p)">@p</a>
-                        </li>
-                    }
-
-                    @if (endPage < totalPages)
-                    {
-                        @if (endPage < totalPages - 1)
+                        @for (int p = startPage; p <= endPage; p++)
                         {
-                            <li class="page-item disabled"><span class="page-link">…</span></li>
+                            <li class="page-item @(p == Model.Page ? "active" : "")">
+                                <a class="page-link" href="@PageUrl(p)">@p</a>
+                            </li>
                         }
-                        <li class="page-item">
-                            <a class="page-link" href="@PageUrl(totalPages)">@totalPages</a>
-                        </li>
-                    }
 
-                    <li class="page-item @(Model.Page == totalPages ? "disabled" : "")">
-                        <a class="page-link" href="@PageUrl(Model.Page + 1)" aria-label="Next">
-                            <i class="bi bi-chevron-right"></i>
-                        </a>
-                    </li>
-                    <li class="page-item @(Model.Page == totalPages ? "disabled" : "")">
-                        <a class="page-link" href="@PageUrl(totalPages)" aria-label="Last">
-                            <i class="bi bi-chevron-double-right"></i>
-                        </a>
-                    </li>
-                </ul>
-            </nav>
-        }
+                        @if (endPage < totalPages)
+                        {
+                            @if (endPage < totalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            <li class="page-item">
+                                <a class="page-link" href="@PageUrl(totalPages)">@totalPages</a>
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.Page == totalPages ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(Model.Page + 1)" aria-label="Next">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                        <li class="page-item @(Model.Page == totalPages ? "disabled" : "")">
+                            <a class="page-link" href="@PageUrl(totalPages)" aria-label="Last">
+                                <i class="bi bi-chevron-double-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
     </div>
-</div>
 </div>
 </div>
 

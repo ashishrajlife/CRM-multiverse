@@ -131,6 +131,7 @@ public class LeadsController : Controller
 
        var pagedLeads = await query
             .Include(l => l.PropertiesBooked)
+            .Include(l => l.CampaignEntity)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
@@ -143,7 +144,8 @@ public class LeadsController : Controller
                 p.Images = new List<PropertyImage>();
             }
             l.ProjectEntity = null;
-        }     
+            l.CampaignEntity = null;
+        }   
 
        var vm = new LeadListViewModel
         {

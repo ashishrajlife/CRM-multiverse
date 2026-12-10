@@ -4,42 +4,47 @@
     ViewData["Title"] = "Integrations";
     var baseUrl = (ViewBag.BaseUrl as string ?? "").TrimEnd('/');
     var logs = ViewBag.RecentLogs as List<IntegrationInboundLog> ?? new List<IntegrationInboundLog>();
+   
+    string GetTitle(string p) => p switch
+    {
+        IntegrationProviders.Housing => "Housing.com",
+        IntegrationProviders.NinetyNineAcres => "99acres",
+        IntegrationProviders.Meta => "Meta Lead Ads",
+        IntegrationProviders.WhatsApp => "WhatsApp Cloud",
+        IntegrationProviders.Website => "Website",
+        IntegrationProviders.Olx => "OLX",
+        IntegrationProviders.MagicBricks => "MagicBricks",
+        IntegrationProviders.NoBroker => "NoBroker",
+        _ => p
+    };
 
- string GetTitle(string p) => p switch
-{
-    IntegrationProviders.Housing => "Housing.com",
-    IntegrationProviders.NinetyNineAcres => "99acres",
-    IntegrationProviders.Meta => "Meta Lead Ads",
-    IntegrationProviders.WhatsApp => "WhatsApp Cloud",
-    IntegrationProviders.Olx => "OLX",
-    IntegrationProviders.MagicBricks => "MagicBricks",
-    IntegrationProviders.NoBroker => "NoBroker",
-    _ => p
-};
+    string GetSlug(string p) => p switch
+    {
+        IntegrationProviders.Housing => "housing",
+        IntegrationProviders.NinetyNineAcres => "99acres",
+        IntegrationProviders.Meta => "meta",
+        IntegrationProviders.WhatsApp => "whatsapp",
+        IntegrationProviders.Website => "website",
+        IntegrationProviders.Olx => "olx",
+        IntegrationProviders.MagicBricks => "magicbricks",
+        IntegrationProviders.NoBroker => "nobroker",
+        _ => p.ToLowerInvariant()
+    };
 
-string GetSlug(string p) => p switch
-{
-    IntegrationProviders.Housing => "housing",
-    IntegrationProviders.NinetyNineAcres => "99acres",
-    IntegrationProviders.Meta => "meta",
-    IntegrationProviders.WhatsApp => "whatsapp",
-    IntegrationProviders.Olx => "olx",
-    IntegrationProviders.MagicBricks => "magicbricks",
-    IntegrationProviders.NoBroker => "nobroker",
-    _ => p.ToLowerInvariant()
-};
+    string GetIcon(string p) => p switch
+    {
+        IntegrationProviders.Housing => "bi-building-check",
+        IntegrationProviders.NinetyNineAcres => "bi-houses",
+        IntegrationProviders.Meta => "bi-meta",
+        IntegrationProviders.WhatsApp => "bi-whatsapp",
+        IntegrationProviders.Website => "bi-globe",
+        IntegrationProviders.Olx => "bi-tag",
+        IntegrationProviders.MagicBricks => "bi-bricks",
+        IntegrationProviders.NoBroker => "bi-house-check",
+        _ => "bi-plug"
+    };
 
-string GetIcon(string p) => p switch
-{
-    IntegrationProviders.Housing => "bi-building-check",
-    IntegrationProviders.NinetyNineAcres => "bi-houses",
-    IntegrationProviders.Meta => "bi-meta",
-    IntegrationProviders.WhatsApp => "bi-whatsapp",
-    IntegrationProviders.Olx => "bi-tag",
-    IntegrationProviders.MagicBricks => "bi-bricks",
-    IntegrationProviders.NoBroker => "bi-house-check",
-    _ => "bi-plug"
-};
+
 }
 
 <div class="container-fluid py-2">

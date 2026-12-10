@@ -146,21 +146,13 @@
                              <td data-label="Last Login" class="sa-muted">
                                 @{
                                     var istZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
-                                    DateTime loginUtc = u.LastLoginAt;
+                                    DateTime? loginUtc = u.LastLoginAt;
+                                    DateTime? loginIst = loginUtc.HasValue
+                                        ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(loginUtc.Value, DateTimeKind.Utc), istZone)
+                                        : (DateTime?)null;
                                 }
 
-                                @if (loginUtc != DateTime.MinValue)
-                                {
-                                    var loginIst = TimeZoneInfo.ConvertTimeFromUtc(
-                                        DateTime.SpecifyKind(loginUtc, DateTimeKind.Utc),
-                                        istZone);
-
-                                    <span>@loginIst.ToString("dd MMM yyyy hh:mm tt") IST</span>
-                                }
-                                else
-                                {
-                                    <span>Never logged in</span>
-                                }
+                               @(loginIst.HasValue ? loginIst.Value.ToString("dd MMM yyyy, hh:mm tt") : "Never")
                             </td>
                             </tr>
                         }

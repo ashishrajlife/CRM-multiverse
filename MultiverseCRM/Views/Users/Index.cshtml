@@ -13,9 +13,10 @@
     <div class="usr-head">
         <div class="usr-head-info">
             <h2 class="mb-1">👥 Users</h2>
-            <small class="text-muted">
-                Plan: <strong>@tenant?.Plan?.Name</strong> · @currentCount of @maxUsers users used
-            </small>
+          <small class="text-muted">
+            Plan: <strong>@tenant?.Plan?.Name</strong> ·
+            @currentCount of @(maxUsers > 99999 ? "Unlimited" : maxUsers.ToString()) users used
+        </small>
             <div class="usr-meter @(!canAddMore ? "full" : (usedPct >= 80 ? "warn" : ""))" role="progressbar"
                  aria-valuenow="@currentCount" aria-valuemin="0" aria-valuemax="@maxUsers">
                 <span style="width:@(usedPct)%"></span>

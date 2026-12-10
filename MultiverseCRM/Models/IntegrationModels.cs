@@ -11,6 +11,7 @@ public static class IntegrationProviders
     public const string Olx = "Olx";
     public const string MagicBricks = "MagicBricks";
     public const string NoBroker = "NoBroker";
+    public const string Website = "Website";
 
     public static readonly string[] All =
     [
@@ -18,6 +19,7 @@ public static class IntegrationProviders
         NinetyNineAcres,
         Meta,
         WhatsApp,
+        Website,
         Olx,
         MagicBricks,
         NoBroker
