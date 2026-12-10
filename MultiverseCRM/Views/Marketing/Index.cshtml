@@ -934,12 +934,12 @@ Content-Type: application/json
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header">
-                <h6 class="fw-bold mb-0"><i class="bi bi-eye me-1 text-primary"></i> <span id="viewTplName">Template</span></h6>
+                <h6 class="fw-bold mb-0"><span id="viewTplName">Template</span></h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <div class="mb-2"><span class="badge bg-light text-dark border" id="viewTplChannel">WhatsApp</span></div>
-                <div class="mb-2"><strong>Subject:</strong> <span id="viewTplSubject">—</span></div>
+                <div class="mb-2" style="font-weight:600;">Subject&nbsp;:&nbsp; <span id="viewTplSubject"> - </span></div>
                 <div class="border rounded p-3 bg-light" id="viewTplBody" style="white-space: pre-wrap;"></div>
             </div>
             <div class="modal-footer">
@@ -953,7 +953,7 @@ Content-Type: application/json
 <div class="modal fade" id="editTemplateModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content border-0 shadow-lg">
-            <form method="post" asp-controller="Marketing" asp-action="EditTemplate">
+            <form method="post" asp-controller="Marketing" asp-action="UpdateTemplate">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" id="editTplId" />
                 <div class="modal-header">
