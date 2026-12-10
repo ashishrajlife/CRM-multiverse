@@ -30,12 +30,12 @@ public static class ModuleRegistry
         new("FollowUps",  "FollowUps",  "Follow-ups", "bi-alarm",        null, "leads.view",    4, "Core"),
         new("Deals",      "Deals",      "Deals",      "bi-briefcase",    null, "deals.view",    3, "Core"),
         new("Projects",   "Projects",   "Projects",   "bi-folder2-open", null, "projects.view", 3, "Core"),
-        new("Properties", "Properties", "Properties", "bi-house",        null, "projects.view", 3, "Core"),
+        new("Properties", "Properties", "Properties", "bi-house",        null, "projects.view", 3, "Core"), 
 
         // ── Financial (plan feature: Financial) ────────────────
         new("Quotations", "Quotations", "Quotations", "bi-file-earmark-text", "Financial", "financial.view", 3, "Financial"),
         new("Invoices",   "Invoices",   "Invoices",   "bi-receipt",           "Financial", "financial.view", 3, "Financial"),
-        new("Payments",   "Payments",   "Payments",   "bi-cash-coin",         "Financial", "financial.view", 2, "Financial"),
+        new("Payments",   "Payments",   "Payments",   "bi-cash-coin",         "Financial", "financial.view", 2, "Financial"), // sales executive ko show krne k liye 3 krdena 
 
         // ── Plan add-ons ───────────────────────────────────────
         new("Integrations", "Integrations", "Integrations",       "bi-plug",           "Integrations", "settings.manage", 2, "Addon"),

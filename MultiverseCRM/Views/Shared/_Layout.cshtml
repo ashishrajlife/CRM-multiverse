@@ -1,5 +1,6 @@
 ﻿@using MultiverseCRM.Services
 @using MultiverseCRM.Data
+@inject IAccessService AccessSvc
 @inject IPlanLimitService PlanLimits
 @inject IPlanFeatureService PlanFeatures
 @{
@@ -30,7 +31,7 @@
         ("Properties", "bi-house",        "Properties", "projects.view",  3)
     };
 
-    var financialNav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm, int MaxLevel)[] {
+    @* var financialNav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm, int MaxLevel)[] {
         ("Quotations", "bi-file-earmark-text", "Quotations", "financial.view", 3),
         ("Invoices",   "bi-receipt",           "Invoices",   "financial.view", 3),
         ("Payments",   "bi-cash-coin",         "Payments",   "financial.view", 2)
@@ -46,7 +47,24 @@
     var showFinancial = canSeeFinancial && HasFeature("Financial");
     var visibleFinancialNav = financialNav
     .Where(f => CanByHierarchy(f.RequiredPerm, f.MaxLevel))
-    .ToList();
+    .ToList(); *@
+
+        // _Layout.cshtml mein @inject IAccessService AccessSvc; add karna mat bhoolna
+    var access = await AccessSvc.GetAsync();
+    
+    // Financial group ke liye check
+    var financialModules = ModuleRegistry.All
+        .Where(m => m.Group == "Financial" && access.Can(m))
+        .ToList();
+
+    var financialControllers = financialModules.Select(m => m.Controller).ToArray();
+    var isFinancialPage = cc != null && financialControllers.Contains(cc, StringComparer.OrdinalIgnoreCase);
+    
+    // Plan Feature check
+    var features = await PlanFeatures.GetFeaturesAsync();
+    bool HasFeature(string key) => features.TryGetValue(key, out var enabled) && enabled;
+    var showFinancial = HasFeature("Financial") && financialModules.Any();
+
 }
 
 <!DOCTYPE html>
@@ -237,15 +255,15 @@
                     <i class="bi bi-chevron-down nav-group-caret"></i>
                 </button>
                 <ul class="nav-group-sub" id="financialSubmenu">
-                    @foreach (var f in visibleFinancialNav)
-                    {
-                        <li class="nav-item">
-                            <a asp-controller="@f.Ctrl" asp-action="Index"
-                            class="nav-link nav-link-sub @(cc == f.Ctrl ? "active" : "")">
-                                <i class="bi @f.Icon"></i><span>@f.Label</span>
-                            </a>
-                        </li>
-                    }
+                 @foreach (var m in financialModules)
+                {
+                    <li class="nav-item">
+                        <a asp-controller="@m.Controller" asp-action="@m.Action"
+                        class="nav-link nav-link-sub @(string.Equals(cc, m.Controller, StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                            <i class="bi @m.Icon"></i><span>@m.Label</span>
+                        </a>
+                    </li>
+                }
                 </ul>
             </li>
         }

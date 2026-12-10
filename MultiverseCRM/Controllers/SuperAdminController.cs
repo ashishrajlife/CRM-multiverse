@@ -585,4 +585,67 @@ public class SuperAdminController : Controller
             });
         }
     }
+
+        // ─── Sync Missing Permissions (One-time fix) ───────
+    [HttpGet]
+    public async Task<IActionResult> SyncRolePermissions()
+    {
+        if (!IsSuperAdmin()) return Forbid();
+
+        int addedCount = 0;
+        int rolesUpdated = 0;
+
+        // Saare tenants ke saare roles uthao
+        var allRoles = await _context.Roles.IgnoreQueryFilters().ToListAsync();
+        
+        // Permissions ka map banayo (Key -> Id)
+        var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
+
+        // Har role ke liye check karo
+        foreach (var role in allRoles)
+        {
+            if (!RoleTemplates.Templates.TryGetValue(role.Name, out var template)) 
+                continue;
+
+            // Role ke paas pehle se kya permissions hain
+            var existingPerms = await _context.RolePermissions
+                .Where(rp => rp.RoleId == role.Id)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync();
+
+            bool roleModified = false;
+
+            // Template ke har permission ke liye check karo
+            foreach (var permKey in template.Permissions)
+            {
+                if (permMap.TryGetValue(permKey, out var permId))
+                {
+                    // Agar role ke paas yeh permission nahi hai, toh add karo
+                    if (!existingPerms.Contains(permId))
+                    {
+                        _context.RolePermissions.Add(new RolePermission
+                        {
+                            RoleId = role.Id,
+                            PermissionId = permId
+                        });
+                        addedCount++;
+                        roleModified = true;
+                    }
+                }
+            }
+
+            if (roleModified) rolesUpdated++;
+        }
+
+        if (addedCount > 0)
+        {
+            await _context.SaveChangesAsync();
+        }
+
+        return Json(new 
+        { 
+            success = true, 
+            message = $"Fixed! {addedCount} new permissions added across {rolesUpdated} roles." 
+        });
+    }
 }
