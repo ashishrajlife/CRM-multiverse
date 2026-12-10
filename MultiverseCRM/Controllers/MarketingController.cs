@@ -49,9 +49,11 @@ public class MarketingController : Controller
         public int LeadId { get; set; }
         public string FullName { get; set; } = "";
         public string Phone { get; set; } = "";
+        public string? Email { get; set; }
         public string Status { get; set; } = "";
         public string RenderedMessage { get; set; } = "";
         public string WhatsAppUrl { get; set; } = "";
+        public string MailtoUrl { get; set; } = "";
     }
 
     public class MarketingDashboardVm
@@ -275,15 +277,24 @@ public class MarketingController : Controller
                     digitsOnly = "91" + digitsOnly;
 
                 var waUrl = $"https://wa.me/{digitsOnly}?text={Uri.EscapeDataString(rendered)}";
+                var subjectText = Uri.EscapeDataString(!string.IsNullOrWhiteSpace(selectedTpl?.Subject)
+                    ? selectedTpl!.Subject!
+                    : (!string.IsNullOrWhiteSpace(selectedTpl?.Name) ? selectedTpl!.Name! : "Property Update"));
+
+                var mailtoUrl = !string.IsNullOrWhiteSpace(l.Email)
+                    ? $"mailto:{Uri.EscapeDataString(l.Email.Trim())}?subject={subjectText}&body={Uri.EscapeDataString(rendered)}"
+                    : "";
 
                 return new BroadcastPreviewItemVm
                 {
                     LeadId = l.Id,
                     FullName = l.FullName ?? "Lead",
                     Phone = l.Phone ?? "",
+                    Email = l.Email,
                     Status = l.Status ?? "-",
                     RenderedMessage = rendered,
-                    WhatsAppUrl = waUrl
+                    WhatsAppUrl = waUrl,
+                    MailtoUrl = mailtoUrl
                 };
             }).ToList();
         }
@@ -528,6 +539,74 @@ public class MarketingController : Controller
             TempData["Success"] = "Template removed.";
         }
 
+        return RedirectToAction(nameof(Index), new { tab = "broadcast" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateTemplate(int id, string name, string channel, string? subject, string body)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var tpl = await _context.MarketingTemplates
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == id && t.TenantId == tenantId);
+
+        if (tpl == null)
+        {
+            TempData["Error"] = "Template not found.";
+            return RedirectToAction(nameof(Index), new { tab = "broadcast" });
+        }
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(body))
+        {
+            TempData["Error"] = "Template name and message body are required.";
+            return RedirectToAction(nameof(Index), new { tab = "broadcast" });
+        }
+
+        tpl.Name = name.Trim();
+        tpl.Channel = string.IsNullOrWhiteSpace(channel) ? "WhatsApp" : channel.Trim();
+        tpl.Subject = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim();
+        tpl.Body = body.Trim();
+
+        await _context.SaveChangesAsync();
+        TempData["Success"] = "Template updated.";
+        return RedirectToAction(nameof(Index), new { tab = "broadcast" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteManyTemplates(string ids)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var idList = (ids ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var v) ? v : 0)
+            .Where(v => v > 0)
+            .Distinct()
+            .ToList();
+
+        if (!idList.Any())
+        {
+            TempData["Error"] = "Select at least one template.";
+            return RedirectToAction(nameof(Index), new { tab = "broadcast" });
+        }
+
+        var matching = await _context.MarketingTemplates
+            .IgnoreQueryFilters()
+            .Where(t => t.TenantId == tenantId && idList.Contains(t.Id))
+            .ToListAsync();
+
+        foreach (var tpl in matching)
+            tpl.IsActive = false;
+
+        await _context.SaveChangesAsync();
+        TempData["Success"] = $"{matching.Count} template(s) removed.";
         return RedirectToAction(nameof(Index), new { tab = "broadcast" });
     }
 }
