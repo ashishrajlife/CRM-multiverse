@@ -60,4 +60,10 @@ public static class RoleTemplates
     };
 
     public static readonly string[] DefaultSelected = new[] { "Admin" };
+
+    public static int GetLevel(string? roleName)
+    {
+        if (string.IsNullOrWhiteSpace(roleName)) return 3;
+        return Templates.TryGetValue(roleName.Trim(), out var tpl) ? tpl.Level : 3;
+    }
 }

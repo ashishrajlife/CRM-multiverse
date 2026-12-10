@@ -62,6 +62,24 @@ public class AccountController : Controller
             new Claim("CompanyName", tenant?.Name ?? ""),
         };
 
+           var roleName = user.Role?.Name ?? "";
+
+            // Prefer DB role level (supports custom roles); fall back to template; else 3
+            int hierarchyLevel =
+                (user.Role?.Level > 0)                            // DB value set
+                    ? user.Role.Level
+                    : (RoleTemplates.Templates.TryGetValue(roleName, out var tpl) ? tpl.Level : 3);
+
+            // Also pull DataScope into claims so controllers can scope queries
+            var dataScope = !string.IsNullOrWhiteSpace(user.Role?.DataScope)
+                ? user.Role!.DataScope
+                : (RoleTemplates.Templates.TryGetValue(roleName, out var t2) ? t2.DataScope : "Own");
+
+            claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
+            claims.Add(new Claim("DataScope", dataScope));
+
+        claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
+
         // ═══ Permissions claims ═══
         if (!user.IsSuperAdmin)
         {
