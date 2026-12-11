@@ -1372,135 +1372,274 @@
       return `${hrs} hr ${mins} min`;
     }
 
-    function renderDashboardStats() {
-      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
-      const list = getSavedPunches().filter(p =>
-        !session || (
-          p.company.toLowerCase() === session.company.toLowerCase() &&
-          p.username.toLowerCase() === session.username.toLowerCase()
-        )
+ async function getHighAccuracyPosition(GeoPlugin, maxAccuracyMeters = 5, maxWaitMs = 15000) {
+  let bestPos = null;
+  let watchId = null;
+
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const finish = (pos) => {
+      if (settled) return;
+      settled = true;
+      if (watchId !== null) {
+        if (GeoPlugin && typeof GeoPlugin.clearWatch === 'function') {
+          GeoPlugin.clearWatch({ id: watchId }).catch(() => {});
+        } else if (navigator.geolocation) {
+          navigator.geolocation.clearWatch(watchId);
+        }
+      }
+      clearTimeout(timer);
+      resolve(pos || bestPos || null);
+    };
+
+    const timer = setTimeout(() => finish(bestPos), maxWaitMs);
+
+    const onReading = (pos, err) => {
+      if (err || !pos || !pos.coords) return;
+      const acc = Number(pos.coords.accuracy ?? 9999);
+      const bestAcc = bestPos ? Number(bestPos.coords.accuracy ?? 9999) : 9999;
+
+      if (!bestPos || acc < bestAcc) {
+        bestPos = pos;
+      }
+
+      if (acc <= maxAccuracyMeters) {
+        finish(pos);
+      }
+    };
+
+    if (GeoPlugin && typeof GeoPlugin.watchPosition === 'function') {
+      GeoPlugin.watchPosition(
+        { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 },
+        onReading
+      ).then((id) => {
+        watchId = id;
+      }).catch(() => finish(bestPos));
+    } else if (navigator.geolocation) {
+      watchId = navigator.geolocation.watchPosition(
+        onReading,
+        () => finish(bestPos),
+        { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 }
       );
+    } else {
+      finish(null);
+    }
+  });
+}
 
-      const titleEl = document.getElementById('summaryCardTitle');
-      const listEl = document.getElementById('historyList');
-
-      const checkIns = list.filter(p => String(p.punchType).toLowerCase() === 'checkin');
-      const checkOuts = list.filter(p => String(p.punchType).toLowerCase() === 'checkout');
-
-      document.getElementById('tileFirstIn').textContent = checkIns.length
-        ? checkIns[0].timeText
-        : 'Not punched';
-
-      document.getElementById('tileLastOut').textContent = checkOuts.length
-        ? checkOuts[0].timeText
-        : 'Not punched';
-
-      if (!list.length) {
-        titleEl.textContent = "Today's Status";
-        document.getElementById('shiftStatusPill').textContent = 'Ready';
-        updatePunchButtonsState(null);
-        listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>';
-        return;
+async function resolveLocationName(lat, lng) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: {
+        'Accept': 'application/json',
+        'Accept-Language': 'en'
       }
+    });
+    if (!res.ok) return 'Current Location';
 
-      const latest = list[0];
-      const latestType = String(latest.punchType).toLowerCase();
-      document.getElementById('shiftStatusPill').textContent =
-        latestType === 'checkin' ? 'Punched In' : 'Punched Out';
-      updatePunchButtonsState(latest.punchType);
+    const data = await res.json();
+    const addr = data.address || {};
 
-      if (latestType === 'checkin') {
-        titleEl.textContent = 'Check-In Status';
-        const inDateTime = formatDateTimeIst(latest);
-        const fullSelfie = resolveSelfieUrl(latest.selfieUrl);
-        listEl.innerHTML = `
-          <div class="punch-in-banner">
-            you punched in today at ${inDateTime}
-          </div>
-          <div class="punch-row">
-            <div class="punch-sub">GPS: ${Number(latest.latitude).toFixed(6)}, ${Number(latest.longitude).toFixed(6)} (±${Math.round(latest.accuracy || 0)}m)</div>
-            ${fullSelfie ? `<a class="punch-selfie-link" href="${fullSelfie}" target="_blank" rel="noopener">View Selfie</a>` : ''}
-          </div>
-        `;
-      } else {
-        titleEl.textContent = "Today's Summary";
-        const latestOut = latest;
-        const matchedIn = checkIns.find(i => {
-          const dOut = parsePunchDate(latestOut);
-          const dIn = parsePunchDate(i);
-          return !dOut || !dIn || dIn.getTime() <= dOut.getTime();
-        }) || checkIns[0] || null;
+    const specificPlace =
+      addr.amenity ||
+      addr.building ||
+      addr.shop ||
+      addr.tourism ||
+      addr.quarter ||
+      addr.neighbourhood ||
+      addr.residential ||
+      addr.road ||
+      addr.hamlet ||
+      addr.suburb ||
+      addr.village ||
+      '';
 
-        const dateText = formatDateOnlyIst(latestOut);
-        const punchInTimeText = matchedIn ? matchedIn.timeText : '--';
-        const punchOutTimeText = latestOut.timeText || '--';
-        const workingHourText = matchedIn ? calcWorkingHoursText(matchedIn, latestOut) : '--';
+    const cityOrDistrict =
+      addr.city ||
+      addr.town ||
+      addr.state_district ||
+      addr.county ||
+      '';
 
-        listEl.innerHTML = `
-          <div class="shift-summary-box">
-            <div class="shift-summary-line">
-              <span>Date :</span>
-              <span>${dateText}</span>
-            </div>
-            <div class="shift-summary-line">
-              <span>working hour :</span>
-              <span>${workingHourText}</span>
-            </div>
-            <div class="shift-summary-line">
-              <span>punchin time :</span>
-              <span>${punchInTimeText}</span>
-            </div>
-            <div class="shift-summary-line">
-              <span>punchout time :</span>
-              <span>${punchOutTimeText}</span>
-            </div>
-          </div>
-        `;
-      }
+    const parts = [];
+    if (specificPlace) parts.push(specificPlace.trim());
+    if (cityOrDistrict && cityOrDistrict.toLowerCase() !== specificPlace.toLowerCase()) {
+      parts.push(cityOrDistrict.trim());
     }
 
-    async function syncServerPunches(notify = false) {
-      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
-      if (!session) return;
-
-      try {
-        const qs = new URLSearchParams({
-          company: session.company,
-          username: session.username
-        });
-        const res = await fetch(`${API_BASE_URL}/api/mobile/today?${qs.toString()}`, {
-          credentials: 'include'
-        });
-        if (!res.ok) return;
-
-        const data = await res.json();
-        if (!data || !Array.isArray(data.punches)) return;
-
-        const normalized = data.punches.map(p => ({
-          id: p.id,
-          company: session.company,
-          username: session.username,
-          punchType: p.punchType,
-          latitude: p.latitude,
-          longitude: p.longitude,
-          accuracy: p.accuracyMeters || 0,
-          selfieUrl: p.selfieUrl || '',
-          punchedAtUtc: p.punchedAtUtc || '',
-          timeText: p.punchedAtIst || formatUtcToLocalTime(p.punchedAtUtc)
-        }));
-
-        setUserPunches(session.company, session.username, normalized);
-        if (notify) {
-          closeDrawer();
-          showToast('Punches synced from server.', 'ok');
-        }
-      } catch {
-        if (notify) {
-          closeDrawer();
-          showToast('Could not sync punches from server.', 'err');
-        }
-      }
+    if (parts.length > 0) {
+      return parts.join(', ');
     }
+
+    if (data.display_name) {
+      return data.display_name.split(',').slice(0, 2).map(s => s.trim()).join(', ');
+    }
+
+    return 'Current Location';
+  } catch {
+    return 'Current Location';
+  }
+}
+
+    function renderDashboardStats() {
+  const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+  const list = getSavedPunches().filter(p =>
+    !session || (
+      p.company.toLowerCase() === session.company.toLowerCase() &&
+      p.username.toLowerCase() === session.username.toLowerCase()
+    )
+  );
+
+  const titleEl = document.getElementById('summaryCardTitle');
+  const listEl = document.getElementById('historyList');
+
+  const checkIns = list.filter(p => String(p.punchType).toLowerCase() === 'checkin');
+  const checkOuts = list.filter(p => String(p.punchType).toLowerCase() === 'checkout');
+
+  document.getElementById('tileFirstIn').textContent = checkIns.length
+    ? checkIns[0].timeText
+    : 'Not punched';
+
+  document.getElementById('tileLastOut').textContent = checkOuts.length
+    ? checkOuts[0].timeText
+    : 'Not punched';
+
+  if (!list.length) {
+    titleEl.textContent = "Today's Status";
+    document.getElementById('shiftStatusPill').textContent = 'Ready';
+    updatePunchButtonsState(null);
+    listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>';
+    return;
+  }
+
+  const latest = list[0];
+  const latestType = String(latest.punchType).toLowerCase();
+  document.getElementById('shiftStatusPill').textContent =
+    latestType === 'checkin' ? 'Punched In' : 'Punched Out';
+  updatePunchButtonsState(latest.punchType);
+
+  if (latestType === 'checkin') {
+    titleEl.textContent = 'Check-In Status';
+    const inDateTime = formatDateTimeIst(latest);
+    const fullSelfie = resolveSelfieUrl(latest.selfieUrl);
+    const locText = latest.locationAddress || 'Fetching location...';
+    const accText = latest.accuracy ? ` (±${Math.round(latest.accuracy)}m)` : '';
+
+    listEl.innerHTML = `
+      <div class="punch-in-banner">
+        you punched in today at ${inDateTime}
+      </div>
+      <div class="punch-row">
+        <div class="punch-sub">Location: <strong>${locText}</strong>${accText}</div>
+        ${fullSelfie ? `<a class="punch-selfie-link" href="${fullSelfie}" target="_blank" rel="noopener">View Selfie</a>` : ''}
+      </div>
+    `;
+
+    if (!latest.locationAddress && latest.latitude && latest.longitude) {
+      resolveLocationName(latest.latitude, latest.longitude).then(name => {
+        const all = getSavedPunches();
+        const idx = all.findIndex(x => String(x.id) === String(latest.id));
+        if (idx !== -1) {
+          all[idx].locationAddress = name;
+          localStorage.setItem(KEYS.punches, JSON.stringify(all));
+          renderDashboardStats();
+        }
+      });
+    }
+  } else {
+    titleEl.textContent = "Today's Summary";
+    const latestOut = latest;
+    const matchedIn = checkIns.find(i => {
+      const dOut = parsePunchDate(latestOut);
+      const dIn = parsePunchDate(i);
+      return !dOut || !dIn || dIn.getTime() <= dOut.getTime();
+    }) || checkIns[0] || null;
+
+    const dateText = formatDateOnlyIst(latestOut);
+    const punchInTimeText = matchedIn ? matchedIn.timeText : '--';
+    const punchOutTimeText = latestOut.timeText || '--';
+    const workingHourText = matchedIn ? calcWorkingHoursText(matchedIn, latestOut) : '--';
+    const outLocText = latestOut.locationAddress || 'Current Location';
+
+    listEl.innerHTML = `
+      <div class="shift-summary-box">
+        <div class="shift-summary-line">
+          <span>Date :</span>
+          <span>${dateText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>working hour :</span>
+          <span>${workingHourText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>punchin time :</span>
+          <span>${punchInTimeText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>punchout time :</span>
+          <span>${punchOutTimeText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>Location :</span>
+          <span>${outLocText}</span>
+        </div>
+      </div>
+    `;
+  }
+}
+
+   async function syncServerPunches(notify = false) {
+  const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+  if (!session) return;
+
+  try {
+    const qs = new URLSearchParams({
+      company: session.company,
+      username: session.username
+    });
+    const res = await fetch(`${API_BASE_URL}/api/mobile/today?${qs.toString()}`, {
+      credentials: 'include'
+    });
+    if (!res.ok) return;
+
+    const data = await res.json();
+    if (!data || !Array.isArray(data.punches)) return;
+
+    const existingMap = new Map(
+      getSavedPunches().map(item => [String(item.id), item])
+    );
+
+    const normalized = data.punches.map(p => {
+      const prev = existingMap.get(String(p.id));
+      return {
+        id: p.id,
+        company: session.company,
+        username: session.username,
+        punchType: p.punchType,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        accuracy: p.accuracyMeters || (prev ? prev.accuracy : 0) || 0,
+        locationAddress: p.locationAddress || (prev ? prev.locationAddress : '') || '',
+        selfieUrl: p.selfieUrl || '',
+        punchedAtUtc: p.punchedAtUtc || '',
+        timeText: p.punchedAtIst || formatUtcToLocalTime(p.punchedAtUtc)
+      };
+    });
+
+    setUserPunches(session.company, session.username, normalized);
+    if (notify) {
+      closeDrawer();
+      showToast('Punches synced from server.', 'ok');
+    }
+  } catch {
+    if (notify) {
+      closeDrawer();
+      showToast('Could not sync punches from server.', 'err');
+    }
+  }
+}
 
     function populateUserUI(session) {
       const displayName = session.fullName || session.username;
@@ -1605,89 +1744,104 @@
     }
 
     async function submitPunch(punchType) {
-      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
-      if (!session) { logoutUser(); return; }
+  const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+  if (!session) { logoutUser(); return; }
 
-      const cap = window.Capacitor;
-      const CameraPlugin = cap && cap.Plugins ? cap.Plugins.Camera : null;
-      const GeoPlugin = cap && cap.Plugins ? cap.Plugins.Geolocation : null;
+  const cap = window.Capacitor;
+  const CameraPlugin = cap && cap.Plugins ? cap.Plugins.Camera : null;
+  const GeoPlugin = cap && cap.Plugins ? cap.Plugins.Geolocation : null;
 
-      const btnIn = document.getElementById('btnCheckIn');
-      const btnOut = document.getElementById('btnCheckOut');
-      if (punchType === 'CheckIn') btnIn.disabled = true;
-      if (punchType === 'CheckOut') btnOut.disabled = true;
+  const btnIn = document.getElementById('btnCheckIn');
+  const btnOut = document.getElementById('btnCheckOut');
+  if (punchType === 'CheckIn') btnIn.disabled = true;
+  if (punchType === 'CheckOut') btnOut.disabled = true;
 
-      try {
-        let photoWebPath = '';
-        let latitude = 21.2514;
-        let longitude = 81.6296;
-        let accuracy = 15;
+  try {
+    let photoWebPath = '';
+    let latitude = 0;
+    let longitude = 0;
+    let accuracy = 0;
 
-        if (CameraPlugin) {
-          showToast('Opening live camera...', 'info', 2000);
-          const photo = await CameraPlugin.getPhoto({
-            quality: 75, allowEditing: false, resultType: 'uri', source: 'CAMERA'
-          });
-          photoWebPath = photo.webPath || '';
-        }
-
-        if (GeoPlugin) {
-          showToast('Fetching GPS location...', 'info', 2000);
-          const pos = await GeoPlugin.getCurrentPosition({
-            enableHighAccuracy: true, timeout: 15000
-          });
-          latitude = pos.coords.latitude;
-          longitude = pos.coords.longitude;
-          accuracy = pos.coords.accuracy || 0;
-        }
-
-        let blob;
-        if (photoWebPath) {
-          const resp = await fetch(photoWebPath);
-          blob = await resp.blob();
-        } else {
-          blob = new Blob(['browser-test-selfie'], { type: 'image/jpeg' });
-        }
-
-        const previewEl = document.getElementById('selfiePreview');
-        document.getElementById('selfieImg').src = photoWebPath || URL.createObjectURL(blob);
-        document.getElementById('selfieTypeLabel').textContent = punchType === 'CheckIn' ? 'Punch In Selfie' : 'Punch Out Selfie';
-        document.getElementById('selfieCoordsLabel').textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-        previewEl.classList.add('show');
-
-        const formData = new FormData();
-        formData.append('Company', session.company);
-        formData.append('Username', session.username);
-        formData.append('PunchType', punchType);
-        formData.append('Latitude', String(latitude));
-        formData.append('Longitude', String(longitude));
-        formData.append('Accuracy', String(accuracy));
-        formData.append('Photo', blob, `leadrat_${punchType.toLowerCase()}_${Date.now()}.jpg`);
-
-        const res = await fetch(`${API_BASE_URL}/api/mobile/punch`, {
-          method: 'POST', body: formData, credentials: 'include'
-        });
-
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(errText || `Server error (${res.status})`);
-        }
-
-        const created = await res.json();
-        await syncServerPunches(false);
-        updatePunchButtonsState(punchType);
-
-        if (!created || !created.id) {
-          renderDashboardStats();
-        }
-
-        showToast(`${punchType === 'CheckIn' ? 'Punch In' : 'Punch Out'} saved.`, 'ok');
-      } catch (err) {
-        showToast(err.message || 'Punch failed.', 'err');
-      } finally {
-        renderDashboardStats();
-      }
+    if (CameraPlugin) {
+      showToast('Opening live camera...', 'info', 2000);
+      const photo = await CameraPlugin.getPhoto({
+        quality: 75, allowEditing: false, resultType: 'uri', source: 'CAMERA'
+      });
+      photoWebPath = photo.webPath || '';
     }
+
+    showToast('Locking GPS (target ≤ 5m)...', 'info', 2500);
+    const pos = await getHighAccuracyPosition(GeoPlugin, 5, 12000);
+    if (!pos || !pos.coords) {
+      throw new Error('Location permission denied or GPS unavailable.');
+    }
+
+    latitude = pos.coords.latitude;
+    longitude = pos.coords.longitude;
+    accuracy = Number(pos.coords.accuracy ?? 0);
+
+    if (accuracy > 5) {
+      showToast(`GPS accuracy is ±${Math.round(accuracy)}m (target ≤ 5m).`, 'info', 3000);
+    }
+
+    const locationName = await resolveLocationName(latitude, longitude);
+
+    let blob;
+    if (photoWebPath) {
+      const resp = await fetch(photoWebPath);
+      blob = await resp.blob();
+    } else {
+      blob = new Blob(['browser-test-selfie'], { type: 'image/jpeg' });
+    }
+
+    const previewEl = document.getElementById('selfiePreview');
+    document.getElementById('selfieImg').src = photoWebPath || URL.createObjectURL(blob);
+    document.getElementById('selfieTypeLabel').textContent = punchType === 'CheckIn' ? 'Punch In Selfie' : 'Punch Out Selfie';
+    document.getElementById('selfieCoordsLabel').textContent = `${locationName} (±${Math.round(accuracy)}m)`;
+    previewEl.classList.add('show');
+
+    const formData = new FormData();
+    formData.append('Company', session.company);
+    formData.append('Username', session.username);
+    formData.append('PunchType', punchType);
+    formData.append('Latitude', String(latitude));
+    formData.append('Longitude', String(longitude));
+    formData.append('Accuracy', String(accuracy));
+    formData.append('LocationAddress', locationName);
+    formData.append('Photo', blob, `leadrat_${punchType.toLowerCase()}_${Date.now()}.jpg`);
+
+    const res = await fetch(`${API_BASE_URL}/api/mobile/punch`, {
+      method: 'POST', body: formData, credentials: 'include'
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || `Server error (${res.status})`);
+    }
+
+    const created = await res.json();
+    await syncServerPunches(false);
+
+    const currentList = getSavedPunches();
+    if (currentList.length && !currentList[0].locationAddress) {
+      currentList[0].locationAddress = locationName;
+      currentList[0].accuracy = accuracy;
+      localStorage.setItem(KEYS.punches, JSON.stringify(currentList));
+    }
+
+    updatePunchButtonsState(punchType);
+
+    if (!created || !created.id) {
+      renderDashboardStats();
+    }
+
+    showToast(`${punchType === 'CheckIn' ? 'Punch In' : 'Punch Out'} saved.`, 'ok');
+  } catch (err) {
+    showToast(err.message || 'Punch failed.', 'err');
+  } finally {
+    renderDashboardStats();
+  }
+}
 
     const existingSession = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
     if (existingSession && existingSession.company && existingSession.username) {

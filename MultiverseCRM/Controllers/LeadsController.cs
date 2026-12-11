@@ -289,7 +289,7 @@ public class LeadsController : Controller
             ModelState.AddModelError(nameof(lead.Phone), "A lead with this phone already exists.");
 
         if (!lead.RemarkDate.HasValue)
-        lead.RemarkDate = TodayIst().AddDays(2);
+        lead.RemarkDate = TodayIst();
 
 
         if (ModelState.IsValid)
@@ -350,7 +350,7 @@ public class LeadsController : Controller
             }
             catch { }
 
-            // ✨ NEW — compute matching properties
+            // matching properties
             try
             {
                 var matches = await _matchService.MatchLeadToPropertiesAsync(lead.Id, 5);

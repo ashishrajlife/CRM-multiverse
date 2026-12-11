@@ -297,9 +297,9 @@
                             <td class="sticky-col-left text-center">@(sno++)</td>
                             <td class="sticky-col-left">
                                 <div class="d-flex align-items-center gap-2">
-                                    <span class="lead-avatar">@Format.Initials(d.Lead?.FullName ?? d.Project ?? "D")</span>
+                                    @* <span class="lead-avatar">@Format.Initials(d.Lead?.FullName ?? d.Project ?? "D")</span> *@
                                     <div style="min-width:0">
-                                        <div class="fw-semibold text-dark text-truncate">@(d.Project ?? $"Deal")</div>
+                                        <div class="fw-semibold text-dark text-truncate">@(d.Project ?? $"---")</div>
                                         @if (d.Lead != null) {
                                             <div style="font-size:14px;" class="fw-semibold text-dark text-truncate deal-lead-label"><i class="bi bi-person"></i>@d.Lead.FullName</div>
                                         } else {

@@ -92,8 +92,8 @@
 .lead-contact .copy-phone { flex-shrink: 0; }
 /* Action column image icons */
 .row-actions .action-icon {
-    width: 22px !important;
-    height: 22px !important;
+    width: 18px !important;
+    height: 18px !important;
     object-fit: contain;
     display: block;
 }
@@ -139,11 +139,6 @@
     .impm-note { font-size: .72rem; margin-top: .45rem; opacity: .8; }
     .impm-chip { display: inline-block; padding: 0 .35rem; font-size: .7rem; font-weight: 700;
     background: rgba(128,128,128,.14); border: 1px solid rgba(128,128,128,.3); }
-
-
-/* =====================================
-   PREMIUM LEAD DETAILS & MATCH MODALS
-===================================== */
 
 /* Modal overall */
 #viewLeadModal .modal-content,
@@ -194,58 +189,6 @@
     padding: 22px 24px !important;
     background:#f8f9fb;
 }
-
-/* Details sections */
-#viewLeadContent .view-section {
-    background: #fff;
-    border: 1px solid #e9edf3;
-    padding: 16px 18px;
-    margin-bottom: 16px;
-}
-
-/* Section heading */
-#viewLeadContent .view-section h6 {
-    color: #2563eb !important;
-    font-size: 12px !important;
-    font-weight: 700;
-    letter-spacing: .5px;
-    margin-bottom: 12px !important;
-}
-
-/* Details grid */
-#viewLeadContent .view-fields {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 28px;
-}
-
-/* Individual field */
-#viewLeadContent .view-field {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 10px 0;
-    border-bottom: 1px solid #f1f3f6;
-    min-width: 0;
-}
-
-#viewLeadContent .view-field:last-child {
-    border-bottom: none;
-}
-
-#viewLeadContent .view-field > div:first-child {
-    color: #8490a2;
-    font-size: 11px;
-    font-weight: 500;
-}
-
-#viewLeadContent .view-field > div:last-child {
-    color: #263449;
-    font-size: 13px;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-}
-
 /* Footer */
 #viewLeadModal .modal-footer,
 #matchLeadModal .modal-footer {
@@ -254,35 +197,7 @@
     border-top: 1px solid #edf0f5 !important;
 }
 
-/* Matching properties content */
-#matchLeadContent {
-    background: #fff;
-    border: 1px solid #e9edf3;
-    padding: 16px;
-    min-height: 150px;
-}
 
-/* Close button */
-#viewLeadModal .btn-close,
-#matchLeadModal .btn-close {
-    box-shadow: none;
-}
-
-/* Mobile responsive */
-@@media (max-width: 768px) {
-    #viewLeadContent .view-fields {
-        grid-template-columns: 1fr;
-    }
-
-    #viewLeadModal .modal-body,
-    #matchLeadModal .modal-body {
-        padding: 14px !important;
-    }
-
-    #viewLeadContent .view-section {
-        padding: 13px;
-    }
-}
 .records-select {
     width: 75px;
     min-width: 75px;
@@ -347,11 +262,11 @@
 .premium-table td.name-column {
     position: sticky;
     left: 90px;
-    min-width: 220px;
-    width: 220px;
+    min-width: 190px;
+    width: 190px;
     background: #fff;
     z-index: 7;
-    border-right: 1px solid #edf0f5;
+    border-right: 1px solid #cad1dd;
 }
 
 /* Header */
@@ -419,6 +334,61 @@
     color: #195b89;
 }
 
+/* Modal close buttons */
+#viewLeadModal .btn-close,
+#matchLeadModal .btn-close {
+    width: 32px; height: 32px; padding: 0; margin: 0;
+    background-size: 12px; opacity: .6;
+    border: 1px solid #dce2ea; background-color: #fff;
+}
+#viewLeadModal .btn-close:hover,
+#matchLeadModal .btn-close:hover { opacity: 1; background-color: #f1f5f9; }
+
+/* View Lead — section headings + field cells */
+#viewLeadModal .modal-body > h6 {
+    display: flex; align-items: center; gap: .45rem;
+    padding-bottom: .55rem; margin-bottom: 1rem !important;
+    border-bottom: 1px solid #e3e9f2;
+    font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase;
+}
+#viewLeadModal .modal-body .row { margin-bottom: 1.6rem !important; }
+#viewLeadModal .modal-body .row > [class*="col-"] > .small {
+    font-size: 11px !important; font-weight: 600; letter-spacing: .04em;
+    text-transform: uppercase; color: #64748b !important;
+}
+#viewLeadModal .modal-body .row > [class*="col-"] > div:last-child {
+    background: #fff; border: 1px solid #e3e9f2;
+    padding: 9px 12px; min-height: 40px;
+    font-size: 14px; color: #172033; word-break: break-word;
+}
+
+/* Matching Properties — shell */
+#matchLeadModal .modal-body { min-height: 240px; max-height: 70vh; overflow-y: auto; }
+#matchLeadModal #matchLeadMeta { font-size: 12.5px; color: #64748b; }
+
+/* Matching Properties — content rendered from the panel partial */
+#matchLeadContent .card,
+#matchLeadContent .list-group-item {
+    border: 1px solid #e3e9f2; border-radius: 0; background: #fff;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04);
+    transition: border-color .15s, box-shadow .15s;
+}
+#matchLeadContent .card:hover,
+#matchLeadContent .list-group-item:hover {
+    border-color: #0D99FF; box-shadow: 0 4px 14px rgba(13,153,255,.12);
+}
+#matchLeadContent .list-group { gap: 10px; display: flex; flex-direction: column; }
+#matchLeadContent .list-group-item { border-radius: 0 !important; padding: 14px 16px; }
+#matchLeadContent .card-body { padding: 14px 16px; }
+#matchLeadContent .badge { border-radius: 0; font-weight: 600; padding: .4em .6em; }
+#matchLeadContent .progress { height: 6px; border-radius: 0; background: #e8edf5; }
+#matchLeadContent .table { background: #fff; border: 1px solid #e3e9f2; font-size: 13.5px; }
+#matchLeadContent .table thead th {
+    background: #f1f5f9; color: #334155; font-size: 11.5px;
+    letter-spacing: .04em; text-transform: uppercase; border-bottom: 1px solid #dce2ea;
+}
+#matchLeadContent .table td { vertical-align: middle; }
+
 </style>
 
 <div id="exportOverlay" class="crm-overlay" role="status" aria-live="polite">
@@ -476,11 +446,15 @@
 <div class="bulk-bar" id="bulkBar">
     <i class="bi bi-check2-square text-danger"></i>
     <span class="bulk-count" id="bulkCount">0 selected</span>
-    <button type="button" class="btn btn-danger btn-sm ms-auto px-3" id="bulkDeleteBtn">
+    <button type="button"
+            class="btn btn-danger btn-sm ms-auto px-3"
+            id="bulkDeleteBtn"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteLeadModal">
         <i class="bi bi-trash me-1"></i> Delete selected
     </button>
-    <button type="button" class="btn btn-outline-secondary btn-sm" id="bulkClearBtn">Clear</button>
-</div>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="bulkClearBtn">Clear</button>
+    </div>
 
 <!-- Hidden bulk-delete form -->
 <form id="bulkDeleteForm" asp-action="DeleteMany" method="post" class="d-none">
@@ -508,10 +482,10 @@
 
 @if (ViewBag.Unassigned == true)
 {
-    <div class="py-2 px-3 d-flex align-items-center justify-content-between mb-3 rounded-0 border"
+    <div class="py-2 px-3 d-flex align-items-center justify-content-between mb-3 rounded-3 border"
          style="background-color: #fff7ed; border-color: #fdba74 !important; color: #9a3412;">
         <span class="small fw-semibold">Showing Unassigned Leads Only</span>
-        <a href="@Url.Action("Index", "Leads")" class="btn btn-sm btn-outline-dark rounded-0">Clear filter</a>
+        <a href="@Url.Action("Index", "Leads")" class="btn btn-sm btn-outline-dark rounded-3">Clear filter</a>
     </div>
 }
 
@@ -536,7 +510,8 @@
                             Visited <i class="bi @SortIcon("CreatedAt")"></i>
                         </a>
                     </th>
-                    <th>Source &amp; Campaign</th>
+                    <th>Source</th>
+                    <th>Campaign</th>
                     <th>Priority</th>
                     <th>Staff</th>
                     <th>Latest Remark</th>
@@ -588,7 +563,7 @@
 
                         <td class="name-column">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="lead-avatar">@Format.Initials(lead.FullName)</span>
+                                @* <span class="lead-avatar">@Format.Initials(lead.FullName)</span> *@
                                 <div class="text-start">
                                     <div class="fw-semibold text-dark">
                                         @lead.FullName
@@ -620,21 +595,29 @@
                             </div>
                         </td>
 
-                        <td data-label="Source & Campaign">
+                        <td data-label="Source">
                             @if (sourceLabel != "-")
                             {
                                 <div><span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle px-2 py-1"><i class="bi bi-broadcast me-1"></i>@sourceLabel</span></div>
                             }
                             else
                             {
-                                <span class="text-muted">-</span>
+                                <span class="text-muted">--</span>
                             }
-                            @if (!string.IsNullOrWhiteSpace(campaignLabel))
-                            {
-                                <div class="mt-1"><span class="badge bg-light text-dark border px-2 py-1" title="Campaign"><i class="bi bi-megaphone me-1"></i>@campaignLabel</span></div>
-                            }
-                        </td>
-
+                            <td data-label="Campaign">
+                                    @if (!string.IsNullOrWhiteSpace(campaignLabel) && campaignLabel != "-")
+                                    {
+                                        <div class="mt-1">
+                                            <span class="badge bg-light text-dark border px-2 py-1" title="Campaign">
+                                                <i class="bi bi-megaphone me-1"></i>@campaignLabel
+                                            </span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">--</span>
+                                    }
+                                </td>
                         <td data-label="Priority">
                             <span class="pill" style="--pill:@priorityColor.GetValueOrDefault(lead.Priority, "#64748b")">@lead.Priority</span>
                         </td>
@@ -744,14 +727,12 @@
 
                         <td class="text-center">
                             <div class="row-actions d-inline-flex gap-2">
-                                <button class="btn btn-sm btn-link p-1 btn-view-lead"
-                                        title="View full details"
-                                        data-lead="@LeadJson(lead)"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#viewLeadModal">
-                                    <img src="~/logos/eye.png" alt="View" class="action-icon" />
-                                </button>
-
+                            <button type="button" class="btn btn-sm btn-outline-primary btn-view-lead"
+                                    data-lead="@LeadJson(lead)"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#viewLeadModal">
+                                <img src="~/logos/eye.png" alt="View" class="action-icon" />
+                            </button>
                                 <button class="btn btn-sm btn-link p-1 btn-match-lead"
                                         title="Matching properties"
                                         data-id="@lead.Id"
@@ -950,79 +931,8 @@
 <partial name="_AddLeadModal" />
 <partial name="_EditLeadModal" />
 <partial name="_DeleteLeadModal" />
-
-<!-- ═══════════════════════════════════════════════════════ -->
-<!-- VIEW LEAD DETAILS MODAL                                 -->
-<!-- ═══════════════════════════════════════════════════════ -->
-<div class="modal fade" id="viewLeadModal" tabindex="-1" aria-hidden="true">
-       <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header border-bottom">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="modal-icon-aqua rounded p-2">
-                        <i class="bi bi-eye"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-0 fw-bold" id="viewLeadName">Lead Details</h6>
-                        <small class="" id="viewLeadMeta" style="font-size:.75rem;"></small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body p-4" style="overflow-y:auto;">
-                <!-- Populated via JS -->
-                <div id="viewLeadContent">
-                    <div class="text-center py-4 ">
-                        <span class="spinner-border spinner-border-sm me-2"></span>Loading…
-                    </div>
-                </div>
-            </div>
-
-            <div class="modal-footer border-top">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                    <i class="bi bi-x-lg me-1"></i>Close
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- ═══════════════════════════════════════════════════════ -->
-<!-- MATCHING PROPERTIES MODAL                               -->
-<!-- ═══════════════════════════════════════════════════════ -->
-<div class="modal fade" id="matchLeadModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header border-bottom">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="rounded p-2" style="background:rgba(245,158,11,.18);color:#B45309;">
-                        <i class="bi bi-bullseye"></i>
-                    </div>
-                    <div>
-                        <h6 class="mb-0 fw-bold">Matching Properties</h6>
-                        <small class="" id="matchLeadMeta" style="font-size:.75rem;"></small>
-                    </div>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-
-            <div class="modal-body p-3" style="overflow-y:auto;">
-                <div id="matchLeadContent">
-                    <div class="text-center py-4 ">
-                        <span class="spinner-border spinner-border-sm me-2"></span>Finding matches…
-                    </div>
-                </div>
-            </div>
-
-            <div class="modal-footer border-top">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
-                    <i class="bi bi-x-lg me-1"></i>Close
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
+<partial name="_ViewLeadModal" />
+<partial name="_MatchingPropertiesModal" />
 
 @section Scripts {
     <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.bootstrap5.min.css" rel="stylesheet" />
@@ -1033,29 +943,8 @@
         const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
         const urls = {
             updateTags: '@Url.Action("UpdateTags", "Leads")',
-            import: '@Url.Action("Import", "Leads")',
-            matchesPanel: '@Url.Action("MatchesPanel", "Leads")'
+            import: '@Url.Action("Import", "Leads")',matchesPanel: '@Url.Action("MatchesPanel", "Leads")'
         };
-
-        // Matching popup values (from TempData — captured once)
-        const matchPopup = (function() {
-            @if (TempData["LeadId"] != null && TempData["MatchCount"] != null)
-            {
-                var mc = (int)TempData["MatchCount"]!;
-                if (mc > 0)
-                {
-                    <text>
-                    return {
-                        leadId: @((int)TempData["LeadId"]!),
-                        count: @mc,
-                        strong: @((int)TempData["StrongMatches"]!),
-                        name: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["LeadName"] ?? "new lead"))
-                    };
-                    </text>
-                }
-            }
-            return null;
-        })();
 
         // ═══════════════════════════════════════════════════════
         // Helpers
@@ -1184,97 +1073,60 @@
         // BULK DELETE - AJAX + TOAST HANDLING
         // =====================================
 
-        document.getElementById('bulkDeleteBtn')?.addEventListener('click', async function () {
+        
+document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e) {
 
-            const btn = this;
+    const ids = rowChecks()
+        .filter(c => c.checked)
+        .map(c => c.value);
 
-            const ids = rowChecks()
-                .filter(c => c.checked)
-                .map(c => c.value);
+    if (!ids.length) {
+        e.preventDefault();
+        e.stopPropagation();
 
-            if (!ids.length) {
-                crmToast('Please select at least one lead.', 'error');
-                return;
-            }
+        crmToast('Please select at least one lead.', 'error');
+        return;
+    }
 
-            if (!confirm(`Delete ${ids.length} lead(s)? This cannot be undone.`)) {
-                return;
-            }
+    // Set selected IDs for bulk delete
+    document.getElementById('bulkDeleteIds').value = ids.join(',');
 
-            const form = document.getElementById('bulkDeleteForm');
-            const oldHtml = btn.innerHTML;
+    // Update existing delete modal content
+    document.getElementById('delete-Id').value = '';
+    document.getElementById('delete-lead-name').textContent =
+        ids.length + ' selected lead(s)';
 
-            if (!form) {
-                crmToast('Something went wrong. Please refresh the page.', 'error');
-                return;
-            }
+    // Mark modal as bulk delete
+    document.getElementById('deleteLeadModal').dataset.bulkDelete = 'true';
+});
 
-            try {
-                btn.disabled = true;
-                btn.innerHTML =
-                    '<span class="spinner-border spinner-border-sm me-1"></span> Deleting...';
-
-                document.getElementById('bulkDeleteIds').value = ids.join(',');
-
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    credentials: 'same-origin'
-                });
-
-                if (!response.ok) {
-                    throw new Error('Bulk delete request failed.');
-                }
-
-                const contentType = response.headers.get('content-type') || '';
-
-                if (!contentType.includes('application/json')) {
-                    throw new Error('Unexpected server response.');
-                }
-
-                const result = await response.json();
-
-                if (!result.success) {
-                    throw new Error(result.message || 'Unable to delete selected leads.');
-                }
-                sessionStorage.setItem('crmFlash', JSON.stringify({
-                    msg: result.message || 'Selected leads deleted successfully!',
-                    type: 'success'
-                }));
-                window.location.reload();
-            }
-            catch (error) {
-                console.error('Bulk delete error:', error);
-
-                crmToast(
-                    'Something went wrong. Please try again.',
-                    'error'
-                );
-            }
-            finally {
-                btn.disabled = false;
-                btn.innerHTML = oldHtml;
-            }
-        });
 
         // =====================================
         // SINGLE DELETE - AJAX + TOAST HANDLING
         // =====================================
 
+        
         document.addEventListener('click', e => {
             const del = e.target.closest('.btn-delete-lead');
             if (!del) return;
+
+            const modal = document.getElementById('deleteLeadModal');
+
+            modal.dataset.bulkDelete = 'false';
 
             document.getElementById('delete-Id').value = del.dataset.id;
             document.getElementById('delete-lead-name').textContent =
                 del.dataset.fullname || 'this lead';
         });
 
+
         document.getElementById('singleDeleteForm')?.addEventListener('submit', async function (e) {
             e.preventDefault();
+
+            if (document.getElementById('deleteLeadModal').dataset.bulkDelete === 'true') {
+                e.preventDefault();
+                return;
+            }
 
             const form = this;
             const submitBtn = form.querySelector('button[type="submit"]');
@@ -1333,7 +1185,7 @@
                 console.error('Delete lead error:', error);
 
                 crmToast(
-                    'Something went wrong. Please try again.',
+                    'Something went wrong!.',
                     'error'
                 );
             }
@@ -1597,207 +1449,50 @@
         });
 
         // ═══════════════════════════════════════════════════════
-        // Matching properties popup (after create)
+        // View single lead (fills the read-only modal)
         // ═══════════════════════════════════════════════════════
-        if (matchPopup) {
-            setTimeout(async function () {
-                try {
-                    const res = await fetch(urls.matchesPanel + '?leadId=' + matchPopup.leadId);
-                    if (!res.ok) return;
-                    const html = await res.text();
-
-                    const modal = document.createElement('div');
-                    modal.className = 'modal fade';
-                    modal.tabIndex = -1;
-                    modal.innerHTML = `
-                        <div class="modal-dialog modal-dialog-centered modal-lg">
-                            <div class="modal-content border-0 shadow-lg">
-                                <div class="modal-header border-bottom">
-                                    <div>
-                                        <h6 class="fw-bold mb-0">
-                                            <i class="bi bi-stars text-warning me-1"></i>
-                                            ${matchPopup.count} matching properties found
-                                        </h6>
-                                        <div class="small ">
-                                            ${matchPopup.strong} strong matches · Lead: ${esc(matchPopup.name)}
-                                        </div>
-                                    </div>
-                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                </div>
-                                <div class="modal-body p-3">${html}</div>
-                                <div class="modal-footer">
-                                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                                </div>
-                            </div>
-                        </div>`;
-                    document.body.appendChild(modal);
-                    new bootstrap.Modal(modal).show();
-                    modal.addEventListener('hidden.bs.modal', () => modal.remove());
-                } catch (e) {
-                    console.error('Match popup error:', e);
-                }
-            }, 300);
-        }
-
-        // ═══════════════════════════════════════════════════════
-        // View lead details — eye icon
-        // ═══════════════════════════════════════════════════════
-        document.addEventListener('click', function (e) {
+        document.addEventListener('click', e => {
             const btn = e.target.closest('.btn-view-lead');
             if (!btn) return;
-
-            const lead = JSON.parse(btn.dataset.lead);
-
-            document.getElementById('viewLeadName').textContent = lead.FullName || 'Lead';
-            document.getElementById('viewLeadMeta').textContent =
-                (lead.Phone ? '📞 ' + lead.Phone : '') +
-                (lead.Email ? ' · ✉️ ' + lead.Email : '');
-
-            const content = document.getElementById('viewLeadContent');
-
-          const row = (label, value, opts = {}) => {
-          if (!value && value !== 0) return '';
-            const isHtmlString = typeof value === 'string' && /^\s*</.test(value.trim());
-            const content = opts.html != null
-                ? opts.html
-                : isHtmlString
-                    ? value                        // already HTML — use as-is
-                    : esc(value);                  // plain text — escape
-
-           return `
-                <div class="view-field">
-                    <div>${esc(label)}</div>
-                    <div>${content}</div>
-                </div>`;
-        };
-
-           const section = (title, icon, fields) => {
-            const html = fields.filter(Boolean).join('');
-            if (!html) return '';
-
-            return `
-                <div class="view-section">
-                    <h6>
-                        <i class="bi ${icon} me-2"></i>
-                        ${esc(title)}
-                    </h6>
-                    <div class="view-fields">
-                        ${html}
-                    </div>
-                </div>`;
-        };
-
-            const money = v => v != null ? '₹' + Number(v).toLocaleString('en-IN') : null;
-            const dateFmt = d => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : null;
-            const dtFmt = d => d ? new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
-            const badge = (v, color) => v ? `<span class="badge" style="background:${color || '#64748b'}20;color:${color || '#64748b'};">${esc(v)}</span>` : null;
-
-            content.innerHTML = `
-                ${section('Basic Info', 'bi-person', [
-                    row('Full Name', lead.FullName),
-                    row('Phone', lead.Phone, { html: lead.Phone ? `<a href="tel:${esc(lead.Phone)}" class="text-decoration-none">${esc(lead.Phone)}</a>` : null }),
-                    row('Alternate Phone', lead.AltPhone),
-                    row('Email', lead.Email, { html: lead.Email ? `<a href="mailto:${esc(lead.Email)}" class="text-decoration-none">${esc(lead.Email)}</a>` : null }),
-                    row('City', lead.City),
-                    row('Location', lead.Location),
-                    row('Birth Date', dateFmt(lead.BirthDate)),
-                ])}
-
-                ${section('Status & Assignment', 'bi-clipboard-check', [
-                    row('Status', lead.Status, { html: badge(lead.Status, '#4f46e5') }),
-                    row('Priority', lead.Priority, { html: badge(lead.Priority, '#f59e0b') }),
-                    row('Staff', lead.Staff),
-                    row('Secondary Staff', lead.SecondaryStaff),
-                    row('Source', lead.Source),
-                    row('Primary Source', lead.PrimarySource),
-                    row('Channel Partner', lead.ChannelPartner),
-                    row('Customer Type', lead.CustomerType),
-                    row('Customer Category', lead.CustomerCategory),
-                ])}
-
-                ${section('Requirement', 'bi-house-door', [
-                    row('Looking For', lead.LookingFor),
-                    row('Project', lead.Project),
-                    row('BHK', lead.BHK),
-                    row('Furnished', lead.Furnished),
-                    row('Min Price', money(lead.MinPrice)),
-                    row('Max Price', money(lead.MaxPrice)),
-                    row('Price', money(lead.Price)),
-                    row('Min Area', lead.MinArea ? `${lead.MinArea} ${lead.AreaUnit || 'sqft'}` : null),
-                    row('Max Area', lead.MaxArea ? `${lead.MaxArea} ${lead.AreaUnit || 'sqft'}` : null),
-                    row('Area', lead.AreaSqft ? `${lead.AreaSqft} ${lead.AreaUnit || 'sqft'}` : null),
-                ])}
-
-                ${section('Remarks & Tags', 'bi-chat-dots', [
-                    row('Latest Remark', lead.LatestRemark),
-                    row('Remark Assigned', lead.RemarkAssignedTo),
-                    row('FollowUp Date', dtFmt(lead.RemarkDate)),
-                    row('Additional Requirements', lead.AdditionalRequirements),
-                    row('Tags', lead.Tags, {
-                        html: lead.Tags
-                            ? lead.Tags.split(',').map(t => `<span class="badge bg-light text-dark me-1 mb-1">${esc(t.trim())}</span>`).join('')
-                            : null
-                    }),
-                ])}
-
-                ${section('Timeline', 'bi-clock-history', [
-                    row('Created', dtFmt(lead.CreatedAt)),
-                    row('Updated', dtFmt(lead.UpdatedAt)),
-                    row('Assigned At', dtFmt(lead.AssignedAt)),
-                ])}
-            `;
+            try {
+                window.fillViewLeadModal(JSON.parse(btn.dataset.lead));
+            } catch (err) {
+                console.error('View lead parse failed', err);
+            }
         });
 
         // ═══════════════════════════════════════════════════════
-        // Matching properties — bullseye icon
+        // Matching properties
         // ═══════════════════════════════════════════════════════
-       document.addEventListener('click', function (e) {
+        let matchReq = 0;
+        document.addEventListener('click', async e => {
             const btn = e.target.closest('.btn-match-lead');
             if (!btn) return;
 
-            const leadId = btn.dataset.id;
-            const fullName = btn.dataset.fullname || 'Lead';
+            const meta = document.getElementById('matchLeadMeta');
+            const box  = document.getElementById('matchLeadContent');
+            const myReq = ++matchReq;
 
-            document.getElementById('matchLeadMeta').textContent = 'for ' + fullName;
-
-            const content = document.getElementById('matchLeadContent');
-            content.innerHTML = `
+            meta.textContent = 'for ' + (btn.dataset.fullname || 'Lead');
+            box.innerHTML = `
                 <div class="text-center py-5">
                     <div class="spinner-border text-warning" role="status"></div>
                     <div class="mt-3 small">Finding matching properties…</div>
                 </div>`;
 
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 10000);
-
-            fetch(urls.matchesPanel + '?leadId=' + encodeURIComponent(leadId), {
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                signal: controller.signal
-            })
-                .then(res => {
-                    clearTimeout(timer);
-                    if (!res.ok) throw new Error('HTTP ' + res.status);
-                    return res.text();
-                })
-                .then(html => {
-                    content.innerHTML = html || '<div class="text-center py-4 text-muted">No matching properties found.</div>';
-                })
-                .catch(err => {
-                    clearTimeout(timer);
-                    content.innerHTML = `
-                        <div class="alert alert-warning mb-0">
-                            <i class="bi bi-exclamation-triangle me-1"></i>
-                            ${err.name === 'AbortError' ? 'Request timed out.' : 'Could not load matches: ' + esc(err.message)}
-                        </div>`;
-                });
+            try {
+                const res = await fetch(`${urls.matchesPanel}?leadId=${encodeURIComponent(btn.dataset.id)}`,
+                    { credentials: 'same-origin' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const html = await res.text();
+                if (myReq === matchReq) box.innerHTML = html;
+            } catch (err) {
+                if (myReq === matchReq)
+                    box.innerHTML = '<div class="text-center text-danger py-5 small">Could not load matching properties.</div>';
+                console.error(err);
+            }
         });
 
-        document.getElementById('matchLeadModal')?.addEventListener('hidden.bs.modal', function () {
-            document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
-            document.body.classList.remove('modal-open');
-            document.body.style.removeProperty('overflow');
-            document.body.style.removeProperty('padding-right');
-        });
         // ═══════════════════════════════════════════════════════
         // Clear modals on close
         // ═══════════════════════════════════════════════════════
@@ -1854,4 +1549,101 @@
 
     });
     </script>
+    <script>
+(function () {
+     
+        const CURRENCY = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AppOpt.Value.CurrencySymbol ?? "₹"));
+    const PHONE_PREFIX = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AppOpt.Value.PhonePrefix ?? "+91"));
+
+    function esc(v) {
+        if (v === null || v === undefined) return '';
+        return String(v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtMoney(v) {
+        if (v === null || v === undefined || v === '') return '';
+        const n = Number(v);
+        if (isNaN(n)) return esc(v);
+        return CURRENCY + ' ' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+    }
+
+    function fmtDate(v, withTime) {
+        if (!v) return '';
+        const d = new Date(v);
+        if (isNaN(d.getTime())) return esc(v);
+        const opts = { day: '2-digit', month: 'short', year: 'numeric' };
+        if (withTime) { opts.hour = '2-digit'; opts.minute = '2-digit'; }
+        return d.toLocaleDateString('en-IN', opts);
+    }
+
+    function fmtPhone(v) {
+        if (!v) return '';
+        return esc(PHONE_PREFIX) + ' ' + esc(v);
+    }
+
+    function fmtBadges(csv, color) {
+        if (!csv) return '';
+        return csv.split(',')
+            .map(s => s.trim()).filter(Boolean)
+            .map(t => `<span class="badge rounded-pill ${color || 'bg-secondary-subtle text-secondary-emphasis'} me-1 mb-1">${esc(t)}</span>`)
+            .join('');
+    }
+
+    function setField(root, field, html) {
+        const el = root.querySelector(`[data-vfield="${field}"]`);
+        if (el) el.innerHTML = html && String(html).trim() !== '' ? html : '<span class="text-muted">—</span>';
+    }
+
+    window.fillViewLeadModal = function (lead) {
+        if (!lead) return;
+        const modal = document.getElementById('viewLeadModal');
+        if (!modal) return;
+
+        // Basic
+        setField(modal, 'FullName', esc(lead.FullName));
+        setField(modal, 'Phone', fmtPhone(lead.Phone));
+        setField(modal, 'Priority', esc(lead.Priority));
+        setField(modal, 'Staff', esc(lead.Staff));
+        setField(modal, 'SecondaryStaff', esc(lead.SecondaryStaff));
+        setField(modal, 'Source', esc(lead.Source));
+        setField(modal, 'PrimarySource', esc(lead.PrimarySource));
+        setField(modal, 'AltPhone', lead.AltPhone ? fmtPhone(lead.AltPhone) : '');
+        setField(modal, 'Email', esc(lead.Email));
+        setField(modal, 'City', esc(lead.City));
+        setField(modal, 'Location', esc(lead.Location));
+
+        // Budget & Area
+        setField(modal, 'MinPrice', lead.MinPrice != null ? fmtMoney(lead.MinPrice) : '');
+        setField(modal, 'MaxPrice', lead.MaxPrice != null ? fmtMoney(lead.MaxPrice) : '');
+        setField(modal, 'AreaSqft', lead.AreaSqft != null ? esc(lead.AreaSqft) : '');
+        setField(modal, 'MinArea', lead.MinArea != null ? esc(lead.MinArea) : '');
+        setField(modal, 'MaxArea', lead.MaxArea != null ? esc(lead.MaxArea) : '');
+        setField(modal, 'AreaUnit', esc(lead.AreaUnit));
+
+        // Remarks & Tags
+        setField(modal, 'RemarkAssignedTo', esc(lead.RemarkAssignedTo));
+        setField(modal, 'RemarkDate', lead.RemarkDate ? fmtDate(lead.RemarkDate, true) : '');
+        setField(modal, 'Tags', fmtBadges(lead.Tags, 'bg-primary-subtle text-primary-emphasis'));
+        setField(modal, 'LatestRemark', esc(lead.LatestRemark));
+        setField(modal, 'AdditionalRequirements', esc(lead.AdditionalRequirements));
+
+        // Property Preference
+        setField(modal, 'Project', esc(lead.Project));
+        setField(modal, 'Properties', esc(lead.Properties));
+        setField(modal, 'BHK', esc(lead.BHK));
+        setField(modal, 'Furnished', esc(lead.Furnished));
+        setField(modal, 'LookingFor', esc(lead.LookingFor));
+
+        // Customer Details
+        setField(modal, 'CustomerType', esc(lead.CustomerType));
+        setField(modal, 'CustomerCategory', esc(lead.CustomerCategory));
+        setField(modal, 'BirthDate', lead.BirthDate ? fmtDate(lead.BirthDate, false) : '');
+        setField(modal, 'ChannelPartner', esc(lead.ChannelPartner));
+        setField(modal, 'Status', esc(lead.Status));
+        setField(modal, 'Price', lead.Price != null ? fmtMoney(lead.Price) : '');
+    };
+})();
+</script>
 }
