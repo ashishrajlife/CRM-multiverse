@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#04202E" />
   <title>LeadRat — Attendance</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     :root {
       --navy-950: #020c14;
@@ -878,6 +879,7 @@
     .punch-selfie-link:hover {
       text-decoration: underline;
     }
+
     .punch-in-banner {
       border: 1px solid #bbf7d0;
       background: #f0fdf4;
@@ -953,23 +955,16 @@
           <span>Role</span>
           <span id="drawerRoleVal">Field User</span>
         </div>
-        <!-- <div class="drawer-kv">
-          <span>Session</span>
-          <span id="drawerLoginTime">—</span> -->
-        </div>
       </div>
 
-      <!-- <div class="drawer-section-label">Actions</div>
-      <button type="button" class="drawer-nav-btn" onclick="syncServerPunches(true)">
-        Sync Punches from Server
+      <div class="drawer-section-label">Reports</div>
+      <button type="button" class="drawer-nav-btn" onclick="openMonthlyReportScreen()">
+        Monthly Attendance Report
       </button>
-      <button type="button" class="drawer-nav-btn" onclick="closeDrawer()">
-        Attendance Dashboard
+      <button type="button" class="drawer-nav-btn" onclick="showAttendanceScreen()">
+        Punch In / Punch Out
       </button>
-      <button type="button" class="drawer-nav-btn" onclick="clearLocalLogs()">
-        Clear Cached History
-      </button>
-    </div> -->
+    </div>
 
     <div class="drawer-foot">
       <button type="button" class="btn-drawer-logout" onclick="logoutUser()">
@@ -1111,7 +1106,6 @@
                 Punch Out
               </button>
             </div>
-
             <div id="selfiePreview" class="selfie-preview">
               <img id="selfieImg" alt="Captured selfie preview" />
               <div class="selfie-caption">
@@ -1127,6 +1121,75 @@
             </div>
             <div id="historyList" class="history-list">
               <div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="reportScreen" class="screen">
+          <div class="profile-hero-card" style="padding:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div class="hero-company" id="repScopeBadge">REPORT</div>
+                <h2 class="hero-name" style="font-size:17px;">Monthly Attendance</h2>
+              </div>
+              <button type="button" class="drawer-close" style="width:auto; padding:0 12px; font-size:12px; font-weight:700;" onclick="showAttendanceScreen()">
+                &larr; Punch
+              </button>
+            </div>
+
+            <div class="details-grid" style="margin-top:12px; grid-template-columns: repeat(3, minmax(0, 1fr));">
+              <div class="detail-tile">
+                <div class="detail-label">Present</div>
+                <div id="repPresentDays" class="detail-value">0</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Hours</div>
+                <div id="repTotalHours" class="detail-value">0h</div>
+              </div>
+              <div class="detail-tile">
+                <div class="detail-label">Late In</div>
+                <div id="repLateIns" class="detail-value">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="action-card">
+            <div id="repEmpFilterWrap" class="field" style="margin-bottom:12px; display:none;">
+              <label for="repEmployeeSelect">Employee / Team</label>
+              <select id="repEmployeeSelect" style="width:100%; min-height:42px; border-radius:10px; padding:8px 12px; border:1.5px solid #e2e8f0; background:#f8fafc;">
+                <option value="">All in Scope</option>
+              </select>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;">
+              <div>
+                <label for="repFromDate">From Date</label>
+                <input id="repFromDate" type="date" style="min-height:42px; padding:8px 10px; font-size:13px;" />
+              </div>
+              <div>
+                <label for="repToDate">To Date</label>
+                <input id="repToDate" type="date" style="min-height:42px; padding:8px 10px; font-size:13px;" />
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-primary" style="margin-top:0; min-height:42px;" onclick="loadMobileMonthlyReport()">
+              Load Report
+            </button>
+          </div>
+
+          <div class="history-card" style="margin-bottom:16px;">
+            <div class="section-header">
+              <h3 class="section-title">Daily Hours Chart</h3>
+            </div>
+            <canvas id="mobileReportChart" height="170"></canvas>
+          </div>
+
+          <div class="history-card">
+            <div class="section-header">
+              <h3 class="section-title">Employee Summary</h3>
+            </div>
+            <div id="mobileReportList" class="history-list">
+              <div class="punch-row" style="color:var(--ink-faint);">Select date range and tap Load Report.</div>
             </div>
           </div>
         </section>
@@ -1257,14 +1320,7 @@
       renderDashboardStats();
     }
 
-    function clearLocalLogs() {
-      localStorage.removeItem(KEYS.punches);
-      renderDashboardStats();
-      closeDrawer();
-      showToast('Cached punch history cleared.', 'info');
-    }
-
- function parsePunchDate(item) {
+    function parsePunchDate(item) {
       if (!item || !item.punchedAtUtc) return null;
       const raw = String(item.punchedAtUtc);
       const normalized = /([zZ]|[+-]\d{2}:?\d{2})$/.test(raw) ? raw : `${raw}Z`;
@@ -1316,135 +1372,274 @@
       return `${hrs} hr ${mins} min`;
     }
 
-    function renderDashboardStats() {
-      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
-      const list = getSavedPunches().filter(p =>
-        !session || (
-          p.company.toLowerCase() === session.company.toLowerCase() &&
-          p.username.toLowerCase() === session.username.toLowerCase()
-        )
+ async function getHighAccuracyPosition(GeoPlugin, maxAccuracyMeters = 5, maxWaitMs = 15000) {
+  let bestPos = null;
+  let watchId = null;
+
+  return new Promise((resolve) => {
+    let settled = false;
+
+    const finish = (pos) => {
+      if (settled) return;
+      settled = true;
+      if (watchId !== null) {
+        if (GeoPlugin && typeof GeoPlugin.clearWatch === 'function') {
+          GeoPlugin.clearWatch({ id: watchId }).catch(() => {});
+        } else if (navigator.geolocation) {
+          navigator.geolocation.clearWatch(watchId);
+        }
+      }
+      clearTimeout(timer);
+      resolve(pos || bestPos || null);
+    };
+
+    const timer = setTimeout(() => finish(bestPos), maxWaitMs);
+
+    const onReading = (pos, err) => {
+      if (err || !pos || !pos.coords) return;
+      const acc = Number(pos.coords.accuracy ?? 9999);
+      const bestAcc = bestPos ? Number(bestPos.coords.accuracy ?? 9999) : 9999;
+
+      if (!bestPos || acc < bestAcc) {
+        bestPos = pos;
+      }
+
+      if (acc <= maxAccuracyMeters) {
+        finish(pos);
+      }
+    };
+
+    if (GeoPlugin && typeof GeoPlugin.watchPosition === 'function') {
+      GeoPlugin.watchPosition(
+        { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 },
+        onReading
+      ).then((id) => {
+        watchId = id;
+      }).catch(() => finish(bestPos));
+    } else if (navigator.geolocation) {
+      watchId = navigator.geolocation.watchPosition(
+        onReading,
+        () => finish(bestPos),
+        { enableHighAccuracy: true, timeout: maxWaitMs, maximumAge: 0 }
       );
+    } else {
+      finish(null);
+    }
+  });
+}
 
-      const titleEl = document.getElementById('summaryCardTitle');
-      const listEl = document.getElementById('historyList');
-
-      const checkIns = list.filter(p => String(p.punchType).toLowerCase() === 'checkin');
-      const checkOuts = list.filter(p => String(p.punchType).toLowerCase() === 'checkout');
-
-      document.getElementById('tileFirstIn').textContent = checkIns.length
-        ? checkIns[0].timeText
-        : 'Not punched';
-
-      document.getElementById('tileLastOut').textContent = checkOuts.length
-        ? checkOuts[0].timeText
-        : 'Not punched';
-
-      if (!list.length) {
-        titleEl.textContent = "Today's Status";
-        document.getElementById('shiftStatusPill').textContent = 'Ready';
-        updatePunchButtonsState(null);
-        listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>';
-        return;
+async function resolveLocationName(lat, lng) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+    const res = await fetch(url, {
+      headers: {
+        'Accept': 'application/json',
+        'Accept-Language': 'en'
       }
+    });
+    if (!res.ok) return 'Current Location';
 
-      const latest = list[0];
-      const latestType = String(latest.punchType).toLowerCase();
-      document.getElementById('shiftStatusPill').textContent =
-        latestType === 'checkin' ? 'Punched In' : 'Punched Out';
-      updatePunchButtonsState(latest.punchType);
+    const data = await res.json();
+    const addr = data.address || {};
 
-      if (latestType === 'checkin') {
-        titleEl.textContent = 'Check-In Status';
-        const inDateTime = formatDateTimeIst(latest);
-        const fullSelfie = resolveSelfieUrl(latest.selfieUrl);
-        listEl.innerHTML = `
-          <div class="punch-in-banner">
-            you punched in today at ${inDateTime}
-          </div>
-          <div class="punch-row">
-            <div class="punch-sub">GPS: ${Number(latest.latitude).toFixed(6)}, ${Number(latest.longitude).toFixed(6)} (±${Math.round(latest.accuracy || 0)}m)</div>
-            ${fullSelfie ? `<a class="punch-selfie-link" href="${fullSelfie}" target="_blank" rel="noopener">View Selfie</a>` : ''}
-          </div>
-        `;
-      } else {
-        titleEl.textContent = "Today's Summary";
-        const latestOut = latest;
-        const matchedIn = checkIns.find(i => {
-          const dOut = parsePunchDate(latestOut);
-          const dIn = parsePunchDate(i);
-          return !dOut || !dIn || dIn.getTime() <= dOut.getTime();
-        }) || checkIns[0] || null;
+    const specificPlace =
+      addr.amenity ||
+      addr.building ||
+      addr.shop ||
+      addr.tourism ||
+      addr.quarter ||
+      addr.neighbourhood ||
+      addr.residential ||
+      addr.road ||
+      addr.hamlet ||
+      addr.suburb ||
+      addr.village ||
+      '';
 
-        const dateText = formatDateOnlyIst(latestOut);
-        const punchInTimeText = matchedIn ? matchedIn.timeText : '--';
-        const punchOutTimeText = latestOut.timeText || '--';
-        const workingHourText = matchedIn ? calcWorkingHoursText(matchedIn, latestOut) : '--';
+    const cityOrDistrict =
+      addr.city ||
+      addr.town ||
+      addr.state_district ||
+      addr.county ||
+      '';
 
-        listEl.innerHTML = `
-          <div class="shift-summary-box">
-            <div class="shift-summary-line">
-              <span>Date :</span>
-              <span>${dateText}</span>
-            </div>
-            <div class="shift-summary-line">
-              <span>working hour :</span>
-              <span>${workingHourText}</span>
-            </div>
-            <div class="shift-summary-line">
-              <span>punchin time :</span>
-              <span>${punchInTimeText}</span>
-            </div>
-            <div class="shift-summary-line">
-              <span>punchout time :</span>
-              <span>${punchOutTimeText}</span>
-            </div>
-          </div>
-        `;
-      }
+    const parts = [];
+    if (specificPlace) parts.push(specificPlace.trim());
+    if (cityOrDistrict && cityOrDistrict.toLowerCase() !== specificPlace.toLowerCase()) {
+      parts.push(cityOrDistrict.trim());
     }
 
-    async function syncServerPunches(notify = false) {
-      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
-      if (!session) return;
-
-      try {
-        const qs = new URLSearchParams({
-          company: session.company,
-          username: session.username
-        });
-        const res = await fetch(`${API_BASE_URL}/api/mobile/today?${qs.toString()}`, {
-          credentials: 'include'
-        });
-        if (!res.ok) return;
-
-        const data = await res.json();
-        if (!data || !Array.isArray(data.punches)) return;
-
-        const normalized = data.punches.map(p => ({
-          id: p.id,
-          company: session.company,
-          username: session.username,
-          punchType: p.punchType,
-          latitude: p.latitude,
-          longitude: p.longitude,
-          accuracy: p.accuracyMeters || 0,
-          selfieUrl: p.selfieUrl || '',
-          punchedAtUtc: p.punchedAtUtc || '',
-          timeText: p.punchedAtIst || formatUtcToLocalTime(p.punchedAtUtc)
-        }));
-
-        setUserPunches(session.company, session.username, normalized);
-        if (notify) {
-          closeDrawer();
-          showToast('Punches synced from server.', 'ok');
-        }
-      } catch {
-        if (notify) {
-          closeDrawer();
-          showToast('Could not sync punches from server.', 'err');
-        }
-      }
+    if (parts.length > 0) {
+      return parts.join(', ');
     }
+
+    if (data.display_name) {
+      return data.display_name.split(',').slice(0, 2).map(s => s.trim()).join(', ');
+    }
+
+    return 'Current Location';
+  } catch {
+    return 'Current Location';
+  }
+}
+
+    function renderDashboardStats() {
+  const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+  const list = getSavedPunches().filter(p =>
+    !session || (
+      p.company.toLowerCase() === session.company.toLowerCase() &&
+      p.username.toLowerCase() === session.username.toLowerCase()
+    )
+  );
+
+  const titleEl = document.getElementById('summaryCardTitle');
+  const listEl = document.getElementById('historyList');
+
+  const checkIns = list.filter(p => String(p.punchType).toLowerCase() === 'checkin');
+  const checkOuts = list.filter(p => String(p.punchType).toLowerCase() === 'checkout');
+
+  document.getElementById('tileFirstIn').textContent = checkIns.length
+    ? checkIns[0].timeText
+    : 'Not punched';
+
+  document.getElementById('tileLastOut').textContent = checkOuts.length
+    ? checkOuts[0].timeText
+    : 'Not punched';
+
+  if (!list.length) {
+    titleEl.textContent = "Today's Status";
+    document.getElementById('shiftStatusPill').textContent = 'Ready';
+    updatePunchButtonsState(null);
+    listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No punches recorded yet.</div>';
+    return;
+  }
+
+  const latest = list[0];
+  const latestType = String(latest.punchType).toLowerCase();
+  document.getElementById('shiftStatusPill').textContent =
+    latestType === 'checkin' ? 'Punched In' : 'Punched Out';
+  updatePunchButtonsState(latest.punchType);
+
+  if (latestType === 'checkin') {
+    titleEl.textContent = 'Check-In Status';
+    const inDateTime = formatDateTimeIst(latest);
+    const fullSelfie = resolveSelfieUrl(latest.selfieUrl);
+    const locText = latest.locationAddress || 'Fetching location...';
+    const accText = latest.accuracy ? ` (±${Math.round(latest.accuracy)}m)` : '';
+
+    listEl.innerHTML = `
+      <div class="punch-in-banner">
+        you punched in today at ${inDateTime}
+      </div>
+      <div class="punch-row">
+        <div class="punch-sub">Location: <strong>${locText}</strong>${accText}</div>
+        ${fullSelfie ? `<a class="punch-selfie-link" href="${fullSelfie}" target="_blank" rel="noopener">View Selfie</a>` : ''}
+      </div>
+    `;
+
+    if (!latest.locationAddress && latest.latitude && latest.longitude) {
+      resolveLocationName(latest.latitude, latest.longitude).then(name => {
+        const all = getSavedPunches();
+        const idx = all.findIndex(x => String(x.id) === String(latest.id));
+        if (idx !== -1) {
+          all[idx].locationAddress = name;
+          localStorage.setItem(KEYS.punches, JSON.stringify(all));
+          renderDashboardStats();
+        }
+      });
+    }
+  } else {
+    titleEl.textContent = "Today's Summary";
+    const latestOut = latest;
+    const matchedIn = checkIns.find(i => {
+      const dOut = parsePunchDate(latestOut);
+      const dIn = parsePunchDate(i);
+      return !dOut || !dIn || dIn.getTime() <= dOut.getTime();
+    }) || checkIns[0] || null;
+
+    const dateText = formatDateOnlyIst(latestOut);
+    const punchInTimeText = matchedIn ? matchedIn.timeText : '--';
+    const punchOutTimeText = latestOut.timeText || '--';
+    const workingHourText = matchedIn ? calcWorkingHoursText(matchedIn, latestOut) : '--';
+    const outLocText = latestOut.locationAddress || 'Current Location';
+
+    listEl.innerHTML = `
+      <div class="shift-summary-box">
+        <div class="shift-summary-line">
+          <span>Date :</span>
+          <span>${dateText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>working hour :</span>
+          <span>${workingHourText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>punchin time :</span>
+          <span>${punchInTimeText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>punchout time :</span>
+          <span>${punchOutTimeText}</span>
+        </div>
+        <div class="shift-summary-line">
+          <span>Location :</span>
+          <span>${outLocText}</span>
+        </div>
+      </div>
+    `;
+  }
+}
+
+   async function syncServerPunches(notify = false) {
+  const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+  if (!session) return;
+
+  try {
+    const qs = new URLSearchParams({
+      company: session.company,
+      username: session.username
+    });
+    const res = await fetch(`${API_BASE_URL}/api/mobile/today?${qs.toString()}`, {
+      credentials: 'include'
+    });
+    if (!res.ok) return;
+
+    const data = await res.json();
+    if (!data || !Array.isArray(data.punches)) return;
+
+    const existingMap = new Map(
+      getSavedPunches().map(item => [String(item.id), item])
+    );
+
+    const normalized = data.punches.map(p => {
+      const prev = existingMap.get(String(p.id));
+      return {
+        id: p.id,
+        company: session.company,
+        username: session.username,
+        punchType: p.punchType,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        accuracy: p.accuracyMeters || (prev ? prev.accuracy : 0) || 0,
+        locationAddress: p.locationAddress || (prev ? prev.locationAddress : '') || '',
+        selfieUrl: p.selfieUrl || '',
+        punchedAtUtc: p.punchedAtUtc || '',
+        timeText: p.punchedAtIst || formatUtcToLocalTime(p.punchedAtUtc)
+      };
+    });
+
+    setUserPunches(session.company, session.username, normalized);
+    if (notify) {
+      closeDrawer();
+      showToast('Punches synced from server.', 'ok');
+    }
+  } catch {
+    if (notify) {
+      closeDrawer();
+      showToast('Could not sync punches from server.', 'err');
+    }
+  }
+}
 
     function populateUserUI(session) {
       const displayName = session.fullName || session.username;
@@ -1468,6 +1663,7 @@
       menuBtn.classList.add('visible');
       topStatusText.textContent = 'Active';
       loginScreen.classList.remove('active');
+      document.getElementById('reportScreen').classList.remove('active');
       dashboardScreen.classList.add('active');
       renderDashboardStats();
       syncServerPunches(false);
@@ -1480,6 +1676,7 @@
       menuBtn.classList.remove('visible');
       topStatusText.textContent = 'Sign In';
       dashboardScreen.classList.remove('active');
+      document.getElementById('reportScreen').classList.remove('active');
       loginScreen.classList.add('active');
       showToast('Logged out successfully.', 'info');
     }
@@ -1547,89 +1744,104 @@
     }
 
     async function submitPunch(punchType) {
-      const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
-      if (!session) { logoutUser(); return; }
+  const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+  if (!session) { logoutUser(); return; }
 
-      const cap = window.Capacitor;
-      const CameraPlugin = cap && cap.Plugins ? cap.Plugins.Camera : null;
-      const GeoPlugin = cap && cap.Plugins ? cap.Plugins.Geolocation : null;
+  const cap = window.Capacitor;
+  const CameraPlugin = cap && cap.Plugins ? cap.Plugins.Camera : null;
+  const GeoPlugin = cap && cap.Plugins ? cap.Plugins.Geolocation : null;
 
-      const btnIn = document.getElementById('btnCheckIn');
-      const btnOut = document.getElementById('btnCheckOut');
-      if (punchType === 'CheckIn') btnIn.disabled = true;
-      if (punchType === 'CheckOut') btnOut.disabled = true;
+  const btnIn = document.getElementById('btnCheckIn');
+  const btnOut = document.getElementById('btnCheckOut');
+  if (punchType === 'CheckIn') btnIn.disabled = true;
+  if (punchType === 'CheckOut') btnOut.disabled = true;
 
-      try {
-        let photoWebPath = '';
-        let latitude = 21.2514;
-        let longitude = 81.6296;
-        let accuracy = 15;
+  try {
+    let photoWebPath = '';
+    let latitude = 0;
+    let longitude = 0;
+    let accuracy = 0;
 
-        if (CameraPlugin) {
-          showToast('Opening live camera...', 'info', 2000);
-          const photo = await CameraPlugin.getPhoto({
-            quality: 75, allowEditing: false, resultType: 'uri', source: 'CAMERA'
-          });
-          photoWebPath = photo.webPath || '';
-        }
-
-        if (GeoPlugin) {
-          showToast('Fetching GPS location...', 'info', 2000);
-          const pos = await GeoPlugin.getCurrentPosition({
-            enableHighAccuracy: true, timeout: 15000
-          });
-          latitude = pos.coords.latitude;
-          longitude = pos.coords.longitude;
-          accuracy = pos.coords.accuracy || 0;
-        }
-
-        let blob;
-        if (photoWebPath) {
-          const resp = await fetch(photoWebPath);
-          blob = await resp.blob();
-        } else {
-          blob = new Blob(['browser-test-selfie'], { type: 'image/jpeg' });
-        }
-
-        const previewEl = document.getElementById('selfiePreview');
-        document.getElementById('selfieImg').src = photoWebPath || URL.createObjectURL(blob);
-        document.getElementById('selfieTypeLabel').textContent = punchType === 'CheckIn' ? 'Punch In Selfie' : 'Punch Out Selfie';
-        document.getElementById('selfieCoordsLabel').textContent = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-        previewEl.classList.add('show');
-
-        const formData = new FormData();
-        formData.append('Company', session.company);
-        formData.append('Username', session.username);
-        formData.append('PunchType', punchType);
-        formData.append('Latitude', String(latitude));
-        formData.append('Longitude', String(longitude));
-        formData.append('Accuracy', String(accuracy));
-        formData.append('Photo', blob, `leadrat_${punchType.toLowerCase()}_${Date.now()}.jpg`);
-
-        const res = await fetch(`${API_BASE_URL}/api/mobile/punch`, {
-          method: 'POST', body: formData, credentials: 'include'
-        });
-
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error(errText || `Server error (${res.status})`);
-        }
-
-        const created = await res.json();
-        await syncServerPunches(false);
-        updatePunchButtonsState(punchType);
-
-        if (!created || !created.id) {
-          renderDashboardStats();
-        }
-
-        showToast(`${punchType === 'CheckIn' ? 'Punch In' : 'Punch Out'} saved.`, 'ok');
-      } catch (err) {
-        showToast(err.message || 'Punch failed.', 'err');
-      } finally {
-        renderDashboardStats();
-      }
+    if (CameraPlugin) {
+      showToast('Opening live camera...', 'info', 2000);
+      const photo = await CameraPlugin.getPhoto({
+        quality: 75, allowEditing: false, resultType: 'uri', source: 'CAMERA'
+      });
+      photoWebPath = photo.webPath || '';
     }
+
+    showToast('Locking GPS (target ≤ 5m)...', 'info', 2500);
+    const pos = await getHighAccuracyPosition(GeoPlugin, 5, 12000);
+    if (!pos || !pos.coords) {
+      throw new Error('Location permission denied or GPS unavailable.');
+    }
+
+    latitude = pos.coords.latitude;
+    longitude = pos.coords.longitude;
+    accuracy = Number(pos.coords.accuracy ?? 0);
+
+    if (accuracy > 5) {
+      showToast(`GPS accuracy is ±${Math.round(accuracy)}m (target ≤ 5m).`, 'info', 3000);
+    }
+
+    const locationName = await resolveLocationName(latitude, longitude);
+
+    let blob;
+    if (photoWebPath) {
+      const resp = await fetch(photoWebPath);
+      blob = await resp.blob();
+    } else {
+      blob = new Blob(['browser-test-selfie'], { type: 'image/jpeg' });
+    }
+
+    const previewEl = document.getElementById('selfiePreview');
+    document.getElementById('selfieImg').src = photoWebPath || URL.createObjectURL(blob);
+    document.getElementById('selfieTypeLabel').textContent = punchType === 'CheckIn' ? 'Punch In Selfie' : 'Punch Out Selfie';
+    document.getElementById('selfieCoordsLabel').textContent = `${locationName} (±${Math.round(accuracy)}m)`;
+    previewEl.classList.add('show');
+
+    const formData = new FormData();
+    formData.append('Company', session.company);
+    formData.append('Username', session.username);
+    formData.append('PunchType', punchType);
+    formData.append('Latitude', String(latitude));
+    formData.append('Longitude', String(longitude));
+    formData.append('Accuracy', String(accuracy));
+    formData.append('LocationAddress', locationName);
+    formData.append('Photo', blob, `leadrat_${punchType.toLowerCase()}_${Date.now()}.jpg`);
+
+    const res = await fetch(`${API_BASE_URL}/api/mobile/punch`, {
+      method: 'POST', body: formData, credentials: 'include'
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(errText || `Server error (${res.status})`);
+    }
+
+    const created = await res.json();
+    await syncServerPunches(false);
+
+    const currentList = getSavedPunches();
+    if (currentList.length && !currentList[0].locationAddress) {
+      currentList[0].locationAddress = locationName;
+      currentList[0].accuracy = accuracy;
+      localStorage.setItem(KEYS.punches, JSON.stringify(currentList));
+    }
+
+    updatePunchButtonsState(punchType);
+
+    if (!created || !created.id) {
+      renderDashboardStats();
+    }
+
+    showToast(`${punchType === 'CheckIn' ? 'Punch In' : 'Punch Out'} saved.`, 'ok');
+  } catch (err) {
+    showToast(err.message || 'Punch failed.', 'err');
+  } finally {
+    renderDashboardStats();
+  }
+}
 
     const existingSession = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
     if (existingSession && existingSession.company && existingSession.username) {
@@ -1644,17 +1856,155 @@
       const type = String(latestPunchType || '').toLowerCase();
 
       if (type === 'checkin') {
-        // Punch In ho chuka hai -> sirf Punch In disabled, Punch Out active
         btnIn.disabled = true;
         btnOut.disabled = false;
       } else if (type === 'checkout') {
-        // Punch Out ho chuka hai -> sirf Punch Out disabled, Punch In active
         btnIn.disabled = false;
         btnOut.disabled = true;
       } else {
-        // Abhi koi punch nahi hua -> Punch In active, Punch Out disabled
         btnIn.disabled = false;
         btnOut.disabled = true;
+      }
+    }
+
+    let mobileChartInstance = null;
+
+    function showAttendanceScreen() {
+      closeDrawer();
+      document.getElementById('reportScreen').classList.remove('active');
+      loginScreen.classList.remove('active');
+      dashboardScreen.classList.add('active');
+    }
+
+    function openMonthlyReportScreen() {
+      closeDrawer();
+      const now = new Date();
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const toIso = (d) => d.toISOString().slice(0, 10);
+
+      const fromEl = document.getElementById('repFromDate');
+      const toEl = document.getElementById('repToDate');
+      if (!fromEl.value) fromEl.value = toIso(firstDay);
+      if (!toEl.value) toEl.value = toIso(now);
+
+      loginScreen.classList.remove('active');
+      dashboardScreen.classList.remove('active');
+      document.getElementById('reportScreen').classList.add('active');
+      loadMobileMonthlyReport();
+    }
+
+    async function loadMobileMonthlyReport() {
+      const fromDate = document.getElementById('repFromDate').value;
+      const toDate = document.getElementById('repToDate').value;
+      const empSelect = document.getElementById('repEmployeeSelect');
+      const employeeId = empSelect && empSelect.value ? empSelect.value : '';
+
+      try {
+        const session = JSON.parse(localStorage.getItem(KEYS.session) || 'null');
+        if (!session || !session.company || !session.username) {
+          throw new Error('Please sign in first.');
+        }
+
+        const qs = new URLSearchParams({
+          formatJson: 'true',
+          company: session.company,
+          username: session.username
+        });
+        if (fromDate) qs.set('fromDate', fromDate);
+        if (toDate) qs.set('toDate', toDate);
+        if (employeeId) qs.set('employeeId', employeeId);
+
+        const res = await fetch(`${API_BASE_URL}/Attendance/MonthlyReport?${qs.toString()}`, {
+          method: 'GET',
+          credentials: 'include',
+          headers: {
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json'
+          }
+        });
+
+        const contentType = res.headers.get('content-type') || '';
+        const rawText = await res.text();
+
+        if (res.status === 401 || res.status === 403 || rawText.trim().startsWith('<!DOCTYPE') || rawText.trim().startsWith('<html')) {
+          throw new Error('Session expired or not authorized. Please sign in again.');
+        }
+
+        if (!res.ok) {
+          throw new Error(rawText || `Failed to load report (${res.status})`);
+        }
+
+        if (!contentType.includes('application/json')) {
+          throw new Error('Server did not return valid JSON.');
+        }
+
+        const data = JSON.parse(rawText);
+
+        document.getElementById('repScopeBadge').textContent = `${data.viewerRole} • ${data.accessScope}`;
+        document.getElementById('repPresentDays').textContent = String(data.totalPresentDays ?? 0);
+        document.getElementById('repTotalHours').textContent = `${data.totalWorkingHours ?? 0}h`;
+        document.getElementById('repLateIns').textContent = String(data.totalLateCheckIns ?? 0);
+
+        const filterWrap = document.getElementById('repEmpFilterWrap');
+        if (data.canFilterEmployees && Array.isArray(data.allowedEmployees)) {
+          filterWrap.style.display = 'block';
+          const currentVal = empSelect.value;
+          empSelect.innerHTML = '<option value="">All in Scope</option>';
+          data.allowedEmployees.forEach(e => {
+            const opt = document.createElement('option');
+            opt.value = String(e.id);
+            opt.textContent = e.label;
+            if (String(e.id) === currentVal) opt.selected = true;
+            empSelect.appendChild(opt);
+          });
+        } else {
+          filterWrap.style.display = 'none';
+          empSelect.value = '';
+        }
+
+        const listEl = document.getElementById('mobileReportList');
+        const rows = data.summaries || [];
+        if (!rows.length) {
+          listEl.innerHTML = '<div class="punch-row" style="color:var(--ink-faint);">No report rows for selected dates.</div>';
+        } else {
+          listEl.innerHTML = rows.map(r => `
+            <div class="punch-row">
+              <div class="punch-row-top">
+                <span>${r.employeeName} <span style="font-weight:500;color:#64748b;">(${r.roleName})</span></span>
+                <span class="badge-in">${r.totalWorkingHours}h</span>
+              </div>
+              <div class="punch-sub">
+                Present: <strong>${r.presentDays}d</strong> &middot; Avg: <strong>${r.avgWorkingHours}h/d</strong> &middot; Late: <strong>${r.lateCheckIns}</strong>
+              </div>
+              <div class="punch-sub" style="margin-top:2px;">First In: ${r.firstCheckInIst} | Last Out: ${r.lastCheckOutIst}</div>
+            </div>
+          `).join('');
+        }
+
+        const chartPoints = data.dailyChart || [];
+        const ctx = document.getElementById('mobileReportChart');
+        if (ctx && window.Chart) {
+          if (mobileChartInstance) mobileChartInstance.destroy();
+          mobileChartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: chartPoints.map(p => p.dateLabel),
+              datasets: [{
+                label: 'Hours',
+                data: chartPoints.map(p => p.totalHours),
+                backgroundColor: 'rgba(47, 91, 234, 0.8)',
+                borderRadius: 5
+              }]
+            },
+            options: {
+              responsive: true,
+              plugins: { legend: { display: false } },
+              scales: { y: { beginAtZero: true } }
+            }
+          });
+        }
+      } catch (err) {
+        showToast(err.message || 'Could not load monthly report.', 'err');
       }
     }
   </script>

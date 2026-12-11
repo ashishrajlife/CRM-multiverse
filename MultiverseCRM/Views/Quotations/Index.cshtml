@@ -60,16 +60,15 @@
     .q-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
     .q-stat { background: #fff; border: 1px solid lightslategrey; border-radius: 12px; padding: .9rem 1rem; position: relative; overflow: hidden; }
     .q-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;}
-    .q-stat-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: #64748b; font-weight: 600; }
+    .q-stat-label { font-size: .9rem; text-transform: uppercase; letter-spacing: .06em; color: black; font-weight: 700; }
     .q-stat-value { font-size: 1.35rem; font-weight: 700; color: #0f172a; line-height: 1.1; margin-top: .2rem; }
     .q-stat-sub { font-size: .72rem; color: #94a3b8; margin-top: .2rem; }
 
     /* Filter */
-    .q-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
+    .q-filter { background: #fff; border: 0.8px solid black; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
                 display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
     .q-filter-group { display: flex; flex-direction: column; gap: .2rem; }
-    .q-filter-label { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em;
-                      color: #64748b; font-weight: 600; margin: 0; }
+    .q-filter-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: black; font-weight: 600; margin: 0; }
     .q-filter input, .q-filter select { font-size: .85rem; }
     .q-filter input[name="search"] { min-width: 220px; }
     .q-filter input[type="date"] { width: 150px; }
@@ -79,9 +78,9 @@
         .q-filter-actions { flex: 1 1 100%; }
     }
 
-    .q-table { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
-    .q-table thead th { background: #f8fafc; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: #64748b;
-                        font-weight: 600; border-bottom: 1px solid #e2e8f0; padding: .7rem .75rem; white-space: nowrap; }
+    .q-table { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #8693a3; }
+    .q-table thead th { background: #f8fafc; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: black;
+                        font-weight: 600; border-bottom: 1px solid black; padding: .7rem .75rem; white-space: nowrap; }
     .q-table tbody td { padding: .65rem .75rem; font-size: .85rem; vertical-align: middle; }
     .q-table tbody tr:hover { background: #f8fafc; }
     .q-table tbody tr.selected { background: #eff6ff; }
@@ -267,7 +266,7 @@
                 <th>Lead / Project</th>
                 <th>Created By</th>
                 <th>Date</th>
-                <th class="text-end">Amount</th>
+                <th class="">Amount</th>
                 @* <th>Status</th> *@
                 <th>Approval</th>
                 <th class="text-center" style="width:180px;">Actions</th>
@@ -751,8 +750,8 @@
                             <td>${esc(i.Description)}</td>
                             <td class="text-end">${Number(i.Quantity).toFixed(2)}</td>
                             <td>${esc(i.Unit || '—')}</td>
-                            <td class="text-end">₹${Number(i.Rate).toFixed(2)}</td>
-                            <td class="text-end fw-semibold">₹${Number(i.Amount).toFixed(2)}</td>
+                            <td class="">₹${Number(i.Rate).toFixed(2)}</td>
+                            <td class="fw-semibold">₹${Number(i.Amount).toFixed(2)}</td>
                         </tr>`;
                 });
             } else {
@@ -819,7 +818,7 @@
                     <td><input name="Items[${idx}].Quantity" value="${item.Quantity}" type="number" step="0.01" class="form-control form-control-sm eq-qty" /></td>
                     <td><input name="Items[${idx}].Unit" value="${escAttr(item.Unit || 'Unit')}" class="form-control form-control-sm" /></td>
                     <td><input name="Items[${idx}].Rate" value="${item.Rate}" type="number" step="0.01" class="form-control form-control-sm eq-rate" /></td>
-                    <td class="eq-amt text-end">₹${Number(item.Amount).toFixed(2)}</td>
+                    <td class="eq-amt">₹${Number(item.Amount).toFixed(2)}</td>
                     <td><button type="button" class="btn btn-sm btn-link text-danger eq-remove"><i class="bi bi-x-lg"></i></button></td>
                 </tr>`;
         });

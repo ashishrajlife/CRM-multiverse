@@ -59,42 +59,6 @@
     .records-select { width: 75px; min-width: 75px; height: 32px; border: 1px solid #dce2ea; font-size: 13px; font-weight: 600; color: #334155; background-color: #fff; cursor: pointer; box-shadow: none; }
     .records-select:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.1); outline: none; }
 
-    .premium-table { border-collapse: separate; border-spacing: 0; }
-
-    .premium-table th.checkbox-column, .premium-table td.checkbox-column {
-        position: sticky; left: 0;
-        width: 44px !important; min-width: 44px !important; max-width: 44px !important;
-        text-align: center; padding: 10px 6px !important;
-        background: #fff; z-index: 7;
-    }
-
-    .premium-table th.sno-column, .premium-table td.sno-column {
-        position: sticky; left: 44px;
-        width: 40px !important; min-width: 40px !important; max-width: 40px !important;
-        padding: 10px 4px !important;
-        text-align: center !important; vertical-align: middle !important;
-        font-size: 12.5px; font-weight: 600; color: black;
-        white-space: nowrap; background: #fff; z-index: 7;
-    }
-
-    .premium-table th.name-column, .premium-table td.name-column {
-        position: sticky; left: 84px;
-        min-width: 216px; width: 216px; max-width: 216px;
-        background: #fff; z-index: 7;
-        border-right: 1px solid #edf0f5;
-    }
-
-    .premium-table thead th { position: sticky; top: 0; z-index: 9; background: #f8fafc; font-size: 14px; }
-    .premium-table thead th.checkbox-column,
-    .premium-table thead th.sno-column,
-    .premium-table thead th.name-column { z-index: 15; background: #f1f5f9; }
-
-    .premium-table .checkbox-column input { margin: 0; vertical-align: middle; }
-    .premium-table tbody td { padding-top: 13px !important; padding-bottom: 13px !important; white-space: nowrap; }
-    .table-scroll-area { overflow: auto; max-height: none; scrollbar-width: thin; }
-    .table-scroll-area::-webkit-scrollbar { width: 7px; height: 7px; }
-    .table-scroll-area::-webkit-scrollbar-thumb { background: #cbd5e1; }
-
     #bulkBar {
         display: none; align-items: center; gap: .6rem; flex-wrap: wrap;
         position: sticky; top: 8px; z-index: 20;
@@ -323,7 +287,7 @@
                                 <input type="checkbox" class="form-check-input row-check" value="@row.FollowUpId" aria-label="Select @row.FullName" />
                                 <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span>
                                 <div class="min-w-0">
-                                    <div class="fw-semibold text-truncate">@row.FullName</div>
+                                     @row.FullName
                                     <div class="small text-truncate">@row.City@(row.Project != null ? " · " + row.Project : "")</div>
                                 </div>
                             </div>
@@ -428,8 +392,7 @@
                                     <td class="sno-column">@(rowNumber++).</td>
                                     <td class="name-column">
                                         <div class="d-flex align-items-center gap-2 min-w-0">
-                                            <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span>
-                                            <div class="min-w-0">
+                                            @* <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span> *@
                                                 <div class="fw-semibold text-truncate">@row.FullName</div>
                                                 <div class="small text-truncate">@row.City@(row.Project != null ? " · " + row.Project : "")</div>
                                                 @if (!string.IsNullOrWhiteSpace(row.Phone))
@@ -442,7 +405,6 @@
                                                         <button type="button" class="copy-phone" title="Copy phone number" aria-label="Copy phone number" data-phone="@row.Phone"><i class="bi bi-files"></i></button>
                                                     </div>
                                                 }
-                                            </div>
                                         </div>
                                     </td>
                                     <td class="small">

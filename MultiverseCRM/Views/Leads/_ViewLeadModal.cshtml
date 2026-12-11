@@ -1,0 +1,185 @@
+@* _ViewLeadModal.cshtml — read-only mirror of the Add/Edit Lead modal *@
+<div class="modal fade" id="viewLeadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down" style="max-width: 95vw; width: 95vw; height: 92vh;">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="modal-icon-aqua rounded p-2">
+                        <i class="bi bi-person-vcard"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-0 fw-bold">Lead Details</h6>
+                        <small class="text-muted" style="font-size:.75rem;">Read-only view of the lead record.</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-body p-4" style="overflow-y:auto;">
+
+                <!-- ============ BASIC INFORMATION ============ -->
+                <h6 class="fw-bold mb-3" style="color:var(--aqua-deep);"><i class="bi bi-info-circle me-1"></i> Basic Information</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Full Name</div>
+                        <div class="fw-medium" data-vfield="FullName">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Phone</div>
+                        <div class="fw-medium" data-vfield="Phone">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Priority</div>
+                        <div data-vfield="Priority">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Assign Staff</div>
+                        <div data-vfield="Staff">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Secondary Staff</div>
+                        <div data-vfield="SecondaryStaff">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Source</div>
+                        <div data-vfield="Source">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Primary Source</div>
+                        <div data-vfield="PrimarySource">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Alternate Mobile</div>
+                        <div data-vfield="AltPhone">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Email</div>
+                        <div data-vfield="Email">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">City</div>
+                        <div data-vfield="City">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Location</div>
+                        <div data-vfield="Location">—</div>
+                    </div>
+                </div>
+
+                <!-- ============ BUDGET & AREA ============ -->
+                <h6 class="fw-bold mb-3" style="color:var(--aqua-deep);"><i class="bi bi-cash me-1"></i> Budget &amp; Area</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-lg-4">
+                        <div class="small text-muted mb-1">Min Price</div>
+                        <div data-vfield="MinPrice">—</div>
+                    </div>
+                    <div class="col-6 col-lg-4">
+                        <div class="small text-muted mb-1">Max Price</div>
+                        <div data-vfield="MaxPrice">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Area</div>
+                        <div data-vfield="AreaSqft">—</div>
+                    </div>
+                    <div class="col-6 col-lg-4">
+                        <div class="small text-muted mb-1">Min Area</div>
+                        <div data-vfield="MinArea">—</div>
+                    </div>
+                    <div class="col-6 col-lg-4">
+                        <div class="small text-muted mb-1">Max Area</div>
+                        <div data-vfield="MaxArea">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Area Unit</div>
+                        <div data-vfield="AreaUnit">—</div>
+                    </div>
+                </div>
+
+                <!-- ============ REMARKS & TAGS ============ -->
+                <h6 class="fw-bold mb-3" style="color:var(--aqua-deep);"><i class="bi bi-chat-dots me-1"></i> Remarks &amp; Tags</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">FollowUp Assigned To</div>
+                        <div data-vfield="RemarkAssignedTo">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">FollowUp Date</div>
+                        <div data-vfield="RemarkDate">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Tags</div>
+                        <div data-vfield="Tags">—</div>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <div class="small text-muted mb-1">Latest Remark</div>
+                        <div data-vfield="LatestRemark">—</div>
+                    </div>
+                    <div class="col-12 col-lg-6">
+                        <div class="small text-muted mb-1">Additional Requirements</div>
+                        <div data-vfield="AdditionalRequirements">—</div>
+                    </div>
+                </div>
+
+                <!-- ============ PROPERTY PREFERENCE ============ -->
+                <h6 class="fw-bold mb-3" style="color:var(--aqua-deep);"><i class="bi bi-house-door me-1"></i> Property Preference</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Project</div>
+                        <div data-vfield="Project">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Properties</div>
+                        <div data-vfield="Properties">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">BHK</div>
+                        <div data-vfield="BHK">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Furnished</div>
+                        <div data-vfield="Furnished">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Looking For</div>
+                        <div data-vfield="LookingFor">—</div>
+                    </div>
+                </div>
+
+                <!-- ============ CUSTOMER DETAILS ============ -->
+                <h6 class="fw-bold mb-3" style="color:var(--aqua-deep);"><i class="bi bi-person-badge me-1"></i> Customer Details</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Customer Type</div>
+                        <div data-vfield="CustomerType">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Customer Category</div>
+                        <div data-vfield="CustomerCategory">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Birth Date</div>
+                        <div data-vfield="BirthDate">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Channel Partner</div>
+                        <div data-vfield="ChannelPartner">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Status</div>
+                        <div data-vfield="Status">—</div>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="small text-muted mb-1">Price (@AppOpt.Value.CurrencySymbol)</div>
+                        <div data-vfield="Price">—</div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="modal-footer border-top d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">
+                Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

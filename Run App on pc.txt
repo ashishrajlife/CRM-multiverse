@@ -1,0 +1,7 @@
+Run App on pc
+
+cd E:\CRM-multiverse\LeadBatApp
+npx cap sync android
+
+cd E:\CRM-multiverse\LeadBatApp
+npx http-server www -p 5500 -o

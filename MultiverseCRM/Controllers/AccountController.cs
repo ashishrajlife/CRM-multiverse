@@ -78,8 +78,6 @@ public class AccountController : Controller
             claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
             claims.Add(new Claim("DataScope", dataScope));
 
-        claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
-
         // ═══ Permissions claims ═══
         if (!user.IsSuperAdmin)
         {
