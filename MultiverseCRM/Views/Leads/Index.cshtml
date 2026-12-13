@@ -13,6 +13,10 @@
     var totalPages = Math.Max(1, (int)Math.Ceiling(Model.FilteredCount / (double)Model.PageSize));
     var firstRow = Model.FilteredCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
     var lastRow = Math.Min(Model.Page * Model.PageSize, Model.FilteredCount);
+    var staffOpts = (ViewBag.StaffOptions as IEnumerable<string>) ?? Enumerable.Empty<string>();
+    string? fStaff = ViewBag.Staff as string;
+    string? fFrom = ViewBag.VisitedFrom as string;
+    string? fTo = ViewBag.VisitedTo as string;
 
     Dictionary<string, string> Rd(int p) => new()
     {
@@ -57,6 +61,9 @@
     string PageUrl(int p) =>
         $"{baseUrl}?status={Uri.EscapeDataString(Model.ActiveStatus ?? "All")}" +
         (string.IsNullOrEmpty(Model.SearchTerm) ? "" : $"&search={Uri.EscapeDataString(Model.SearchTerm)}") +
+        (string.IsNullOrEmpty(fStaff) ? "" : $"&staff={Uri.EscapeDataString(fStaff)}") +
+        (string.IsNullOrEmpty(fFrom) ? "" : $"&visitedFrom={fFrom}") +
+        (string.IsNullOrEmpty(fTo) ? "" : $"&visitedTo={fTo}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
 }
 <style>
@@ -389,6 +396,129 @@
 }
 #matchLeadContent .table td { vertical-align: middle; }
 
+/* Leads filter redesign */
+.leads-filters {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 16px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, .035);
+}
+
+.leads-filters .filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 150px;
+}
+
+.leads-filters .filter-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: .035em;
+    margin: 0;
+}
+
+.leads-filters .form-select,
+.leads-filters input[type="date"] {
+    height: 36px;
+    min-height: 36px;
+    border-radius: 7px;
+    background-color: #fff;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: none;
+    transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.leads-filters .form-select {
+    min-width: 155px;
+}
+
+.leads-filters input[type="date"] {
+    width: 100%;
+    padding: 0 8px;
+}
+
+.leads-filters .form-select:focus,
+.leads-filters input[type="date"]:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .10);
+    outline: none;
+}
+
+.leads-filters .filter-range {
+    min-width: 290px;
+}
+
+.leads-filters .filter-range-inputs {
+    display: flex;
+    align-items: flex-end;
+    gap: 9px;
+}
+
+.leads-filters .date-filter-item {
+    flex: 1;
+    min-width: 0;
+}
+
+.leads-filters .date-box {
+    display: block;
+    width: 100%;
+}
+
+.leads-filters .date-range-separator {
+    height: 36px;
+    display: flex;
+    align-items: center;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+.leads-filters .filter-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.leads-filters .filter-actions .btn {
+    height: 36px;
+    padding: 0 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    border-radius: 7px;
+}
+
+@@media (max-width: 650px) {
+    .leads-filters {
+        gap: 12px;
+    }
+
+    .leads-filters .filter-field {
+        flex: 1 1 calc(50% - 12px);
+        min-width: 130px;
+    }
+
+    .leads-filters .filter-range {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .leads-filters .filter-actions {
+        flex: 1 1 100%;
+    }
+}
+
 </style>
 
 <div id="exportOverlay" class="crm-overlay" role="status" aria-live="polite">
@@ -416,7 +546,10 @@
             asp-route-status="@Model.ActiveStatus"
             asp-route-search="@Model.SearchTerm"
             asp-route-sortBy="@Model.SortBy"
-            asp-route-sortOrder="@Model.SortOrder">
+            asp-route-sortOrder="@Model.SortOrder"
+            asp-route-staff="@fStaff"
+            asp-route-visitedFrom="@fFrom"
+            asp-route-visitedTo="@fTo">
                 <span class="label"><i class="bi bi-download me-1"></i> Export</span>
                 <span class="busy d-none">
                     <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting…
@@ -430,6 +563,9 @@
         <input type="hidden" name="sortBy" value="@Model.SortBy" />
         <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
         <input type="hidden" name="pageSize" value="@Model.PageSize" />
+        <input type="hidden" name="staff" value="@fStaff" />
+        <input type="hidden" name="visitedFrom" value="@fFrom" />
+        <input type="hidden" name="visitedTo" value="@fTo" />
         <div class="input-group input-group-sm">
             <span class="input-group-text bg-white border-end-0"><i class="bi bi-search "></i></span>
             <input type="text" name="search" value="@Model.SearchTerm" class="form-control border-start-0" placeholder="Search leads..." />
@@ -468,17 +604,102 @@
 <datalist id="dl-city">@foreach (var c in await Lookups.DistinctAsync("City")) { <option value="@c" /> }</datalist>
 <datalist id="dl-project">@foreach (var c in await Lookups.DistinctAsync("Project")) { <option value="@c" /> }</datalist>
 
-<!-- Tabs -->
-<div class="premium-tabs mb-3">
-    @foreach (var s in tabs)
+
+<!-- Filters -->
+<form method="get" class="leads-filters mb-3">
+
+    <input type="hidden" name="search" value="@Model.SearchTerm" />
+    <input type="hidden" name="sortBy" value="@Model.SortBy" />
+    <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
+    <input type="hidden" name="pageSize" value="@Model.PageSize" />
+
+    @if (ViewBag.Unassigned == true)
     {
-        <a class="nav-link @(Model.ActiveStatus == s.Name ? "active" : "")"
-           asp-action="Index" asp-route-status="@s.Name" asp-route-search="@Model.SearchTerm"
-           asp-route-sortBy="@Model.SortBy" asp-route-sortOrder="@Model.SortOrder">
-            @s.Name <span class="badge bg-light text-dark ms-1 border">@s.Count</span>
-        </a>
+        <input type="hidden" name="unassigned" value="true" />
     }
-</div>
+
+    <!-- Status -->
+    <div class="filter-field">
+        <label class="filter-label" for="fStatus">
+            STATUS
+        </label>
+        <select id="fStatus" name="status" class="form-select form-select-sm">
+            @foreach (var s in tabs)
+            {
+                <option value="@s.Name" selected="@(Model.ActiveStatus == s.Name)">
+                    @s.Name (@s.Count)
+                </option>
+            }
+        </select>
+    </div>
+
+    <!-- Staff -->
+    <div class="filter-field">
+        <label class="filter-label" for="fStaff">
+            ASSIGNED STAFF
+        </label>
+        <select id="fStaff" name="staff" class="form-select form-select-sm">
+            <option value="">All Staff</option>
+            @foreach (var st in staffOpts)
+            {
+                <option value="@st" selected="@(fStaff == st)">
+                    @st
+                </option>
+            }
+        </select>
+    </div>
+
+    <!-- Visited Date -->
+    <div class="filter-field filter-range">
+        <div class="filter-range-inputs">
+            <div class="date-filter-item">
+                <label class="filter-label mb-1" for="visitedFrom">
+                    From
+                </label>
+                <label class="date-box">
+                    <input type="date"
+                           id="visitedFrom"
+                           name="visitedFrom"
+                           value="@fFrom"
+                           max="@fTo" />
+                </label>
+            </div>
+
+            <div class="date-range-separator">
+                <i class="bi bi-arrow-right"></i>
+            </div>
+
+            <div class="date-filter-item">
+                <label class="filter-label mb-1" for="visitedTo">
+                    To
+                </label>
+                <label class="date-box">
+                    <input type="date"
+                           id="visitedTo"
+                           name="visitedTo"
+                           value="@fTo"
+                           min="@fFrom" />
+                </label>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="filter-actions">
+        <button type="submit" class="btn btn-primary btn-sm">
+            <i class="bi bi-search me-1"></i>
+            Search
+        </button>
+
+        <a class="btn btn-outline-secondary btn-sm"
+           href="@Url.Action("Index", "Leads")">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>
+            Reset
+        </a>
+    </div>
+
+</form>
 
 @if (ViewBag.Unassigned == true)
 {
@@ -504,9 +725,10 @@
                     <th class="sno-column">S.No</th>
                     <th class="name-column">Name &amp; Contact</th>
                     <th style="min-width: 11.5rem;">
-                        <a class="sort-header" asp-action="Index"
-                           asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
-                           asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
+                        <a class="sort-header" asp-action="Index"                      
+                        asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
+                        asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
+                        asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                             Visited <i class="bi @SortIcon("CreatedAt")"></i>
                         </a>
                     </th>
@@ -517,6 +739,7 @@
                     <th>Latest Remark</th>
                     <th>
                         <a class="sort-header" asp-action="Index"
+                                                   asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
                            asp-route-sortBy="RemarkDate" asp-route-sortOrder="@NextOrder("RemarkDate")"
                            asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                             FollowUp Date <i class="bi @SortIcon("RemarkDate")"></i>
@@ -531,6 +754,7 @@
                     <th>Price / Budget</th>
                     <th>
                         <a class="sort-header" asp-action="Index"
+                                                   asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
                            asp-route-sortBy="AreaSqft" asp-route-sortOrder="@NextOrder("AreaSqft")"
                            asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                             Area <i class="bi @SortIcon("AreaSqft")"></i>
@@ -798,6 +1022,9 @@
                 <input type="hidden" name="sortBy" value="@Model.SortBy" />
                 <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
                 <input type="hidden" name="page" value="1" />
+                <input type="hidden" name="staff" value="@fStaff" />
+                <input type="hidden" name="visitedFrom" value="@fFrom" />
+                <input type="hidden" name="visitedTo" value="@fTo" />
 
                 <span class="small text-muted text-nowrap">Show</span>
 
@@ -1123,11 +1350,8 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
         document.getElementById('singleDeleteForm')?.addEventListener('submit', async function (e) {
             e.preventDefault();
 
-            if (document.getElementById('deleteLeadModal').dataset.bulkDelete === 'true') {
-                e.preventDefault();
-                return;
-            }
-
+            const isBulk = document.getElementById('deleteLeadModal').dataset.bulkDelete === 'true';
+            const target = isBulk ? document.getElementById('bulkDeleteForm') : this;
             const form = this;
             const submitBtn = form.querySelector('button[type="submit"]');
 
@@ -1144,9 +1368,9 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
                         '<span class="spinner-border spinner-border-sm me-1"></span> Deleting...';
                 }
 
-                const response = await fetch(form.action, {
+                    const response = await fetch(target.action, {
                     method: 'POST',
-                    body: new FormData(form),
+                    body: new FormData(target),
                     headers: {
                         'X-Requested-With': 'XMLHttpRequest'
                     },
@@ -1525,7 +1749,7 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
     const headerHeight = thead.getBoundingClientRect().height;
 
     // Maximum 10 rows visible
-    const visibleRows = Math.min(rows.length, 10);
+   scrollArea.style.maxHeight = Math.ceil(headerHeight + rowsHeight + 8) + 'px';
 
     if (visibleRows === 0) {
         scrollArea.style.maxHeight = 'none';
@@ -1538,9 +1762,14 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
             return total + row.getBoundingClientRect().height;
         }, 0);
 
-    // Extra breathing space
+       // Fill the screen when zoomed out (never less than 10 rows)
+    const footer = document.querySelector('.leads-page .table-footer');
+    const avail = window.innerHeight
+        - scrollArea.getBoundingClientRect().top
+        - (footer ? footer.offsetHeight : 0) - 24;
+
     scrollArea.style.maxHeight =
-        Math.ceil(headerHeight + rowsHeight + 8) + 'px';
+        Math.max(Math.ceil(headerHeight + rowsHeight + 8), avail) + 'px';
 }
 
         adjustTableHeight();

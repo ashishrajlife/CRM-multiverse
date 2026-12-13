@@ -42,7 +42,8 @@ public class LeadsController : Controller
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
 
     private IQueryable<Lead> BuildFilteredQuery(
-        string? status, string? search, string? sortBy, string? sortOrder)
+        string? status, string? search, string? sortBy, string? sortOrder,
+        string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null)
     {
         var query = _context.Leads.AsNoTracking().AsQueryable();
 
@@ -54,8 +55,11 @@ public class LeadsController : Controller
                 (l.Email != null && l.Email.Contains(search)));
 
         // Status
+        
         if (!string.IsNullOrWhiteSpace(status) && status != "All")
             query = query.Where(l => l.Status == status);
+
+                    query = ApplyStaffAndVisitedFilters(query, staff, visitedFrom, visitedTo);
 
         // Sort (match the exact strings Index uses)
         sortBy ??= "CreatedAt";
@@ -79,7 +83,8 @@ public class LeadsController : Controller
     string? search, string? status,
     string sortBy = "CreatedAt", string sortOrder = "desc",
     int page = 1, int pageSize = 25,
-    bool unassigned = false)
+    bool unassigned = false,
+    string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null)
 {
     // Base query
     var query = _context.Leads.AsQueryable();
@@ -92,6 +97,8 @@ public class LeadsController : Controller
 
     if (!string.IsNullOrWhiteSpace(status) && status != "All")
         query = query.Where(l => l.Status == status);
+
+       query = ApplyStaffAndVisitedFilters(query, staff, visitedFrom, visitedTo);
 
     if (unassigned)
         query = query.Where(l => l.Staff == null || l.Staff == "");
@@ -192,6 +199,9 @@ public class LeadsController : Controller
             .ToListAsync();
         
         ViewBag.Unassigned = unassigned;
+        ViewBag.Staff = staff;
+        ViewBag.VisitedFrom = visitedFrom?.ToString("yyyy-MM-dd");
+        ViewBag.VisitedTo = visitedTo?.ToString("yyyy-MM-dd");
 
         return View(vm);
     }
@@ -815,9 +825,10 @@ public class LeadsController : Controller
 
     [HttpGet]
     [RequirePermission("leads.view")]
-    public async Task<IActionResult> Export(string? status, string? search, string? sortBy, string? sortOrder)
+    public async Task<IActionResult> Export(string? status, string? search, string? sortBy, string? sortOrder,
+        string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null)
     {
-        var leads = await BuildFilteredQuery(status, search, sortBy, sortOrder).ToListAsync();
+        var leads = await BuildFilteredQuery(status, search, sortBy, sortOrder, staff, visitedFrom, visitedTo).ToListAsync();
         var bytes = _importExport.Export(leads);
         var fileName = $"leads_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
         return File(bytes,
@@ -970,6 +981,25 @@ public class LeadsController : Controller
             try { return TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata"); }
             catch { return TimeZoneInfo.Utc; }
         }
+    }
+
+        private static IQueryable<Lead> ApplyStaffAndVisitedFilters(
+        IQueryable<Lead> query, string? staff, DateTime? visitedFrom, DateTime? visitedTo)
+    {
+        if (!string.IsNullOrWhiteSpace(staff))
+            query = query.Where(l => l.Staff == staff);
+
+        if (visitedFrom.HasValue)
+        {
+            var fromUtc = IstTime.IstToUtc(visitedFrom.Value.Date);
+            query = query.Where(l => l.CreatedAt >= fromUtc);
+        }
+        if (visitedTo.HasValue)
+        {
+            var toUtc = IstTime.IstToUtc(visitedTo.Value.Date.AddDays(1));
+            query = query.Where(l => l.CreatedAt < toUtc);
+        }
+        return query;
     }
 
     private static DateTime TodayIst() =>
