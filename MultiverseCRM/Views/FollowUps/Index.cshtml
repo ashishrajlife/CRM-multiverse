@@ -313,10 +313,10 @@
                                 <strong>@row.RemarkDate.ToString("dd MMM yyyy")</strong>
                               <small>@row.RemarkDate.ToString("hh:mm tt", CultureInfo.InvariantCulture) · @row.RemarkDate.DayOfWeek</small>
                             </div>
-                            <div class="fu-mobile-info">
+                            @* <div class="fu-mobile-info">
                                 <span>Due</span>
                                 <strong><span class="fu-badge @mobileBadgeClass">@mobileBadgeText</span></strong>
-                            </div>
+                            </div> *@
                             <div class="fu-mobile-info">
                                 <span>Staff</span>
                                 <strong>@(string.IsNullOrEmpty(row.Staff) ? "—" : row.Staff)</strong>
@@ -407,7 +407,7 @@
                                 <th class="text-center">Status</th>
                                 <th>Staff</th>
                                 <th>Follow-up date</th>
-                                <th class="text-center">Due</th>
+                                @* <th class="text-center">Due</th> *@
                                 <th>Remark</th>
                                 <th class="text-center" style="min-width: 150px;">Actions</th>
                             </tr>
@@ -470,9 +470,9 @@
                                          <span class="dt-time">@row.RemarkDate.ToString("hh:mm tt", CultureInfo.InvariantCulture)· @row.RemarkDate.DayOfWeek</span>
                                         </div>
                                     </td>
-                                    <td class="text-center">
+                                    @* <td class="text-center">
                                         <span class="fu-badge @badgeClass">@badgeText</span>
-                                    </td>
+                                    </td> *@
                                     <td class="small" style="max-width:20rem;">
                                         <div class="text-truncate" title="@row.LatestRemark">@(row.LatestRemark ?? "—")</div>
                                     </td>
@@ -595,7 +595,9 @@
             <div class="modal-body">
                 <label class="form-label">New follow-up date</label>
                 <input type="text" autocomplete="off" class="form-control" id="rescheduleDate" />
-                <div class="small mt-2">
+                    <label class="form-label mt-3">Remark</small></span></label>
+                    <textarea class="form-control" id="rescheduleRemark" rows="3" maxlength="1000" placeholder="note for the new follow-up" required></textarea>
+                    <div class="small mt-2">
                     <i class="bi bi-info-circle me-1"></i>
                     <span id="rescheduleCount">1 lead</span> will be rescheduled.
                 </div>
@@ -882,6 +884,8 @@
             fpResched.set('minDate', IST_NOW);
             fpResched.setDate(t, true);
         }
+        const rr = document.getElementById('rescheduleRemark');
+       if (rr) { rr.value = ''; rr.required = true; } 
         bsModal?.show();
     }
 
@@ -947,10 +951,19 @@
         }
     });
 
-    // ─── Reschedule confirm ───────────────────────────────
+     // ─── Reschedule confirm ───────────────────────────────
     document.getElementById('rescheduleConfirm')?.addEventListener('click', async function () {
         const newDate = dateInput?.value;
         if (!newDate) { crmToast('Please pick a date.', 'error'); return; }
+
+        const remarkEl = document.getElementById('rescheduleRemark');
+        const remark = (remarkEl?.value || '').trim();
+        if (!remark) {
+            crmToast('Remark is required.', 'error');
+            remarkEl?.focus();
+            return;
+        }
+
         const ids = pendingReschedule.slice();
         if (!ids.length) return;
 
@@ -960,9 +973,9 @@
 
         try {
             if (ids.length === 1) {
-                await postForm('/FollowUps/Reschedule', { id: ids[0], newDate });
+                await postForm('/FollowUps/Reschedule', { id: ids[0], newDate, remark });
             } else {
-                await postForm('/FollowUps/BulkAction', { ids, action: 'reschedule', newDate });
+                await postForm('/FollowUps/BulkAction', { ids, action: 'reschedule', newDate, remark });
             }
             bsModal?.hide();
             flashToast(`Rescheduled!`, 'success', 5000);

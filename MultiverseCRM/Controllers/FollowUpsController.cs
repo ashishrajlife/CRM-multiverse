@@ -325,10 +325,13 @@ string? status = null,
     // ─── Reschedule  (id = FollowUp id) ────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reschedule(int id, DateTime? newDate, CancellationToken ct)
+    public async Task<IActionResult> Reschedule(int id, DateTime? newDate, string? remark, CancellationToken ct)
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(remark))
+                return Json(new { ok = false, error = "Remark is required." });
+
             var fu = await _context.FollowUps
                 .Include(f => f.Lead)
                 .FirstOrDefaultAsync(f => f.Id == id, ct);
@@ -338,13 +341,13 @@ string? status = null,
             var today = TodayIst();
             var target = newDate ?? NowIst();
             if (target.Date < today) target = NowIst();
- 
-           var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy, hh:mm tt}";
-           var oldRemark = fu.Lead?.LatestRemark?.Trim() ?? "";
 
-           var newRemark = string.IsNullOrWhiteSpace(oldRemark)
-                ? rescheduleTag
-                : $"{oldRemark}, {rescheduleTag}";
+            // var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy, hh:mm tt}";
+            var cleanRemark = remark.Trim();
+            if (cleanRemark.Length > 1000) cleanRemark = cleanRemark[..1000];
+
+            var newRemark = $"{cleanRemark}";
+            fu.Remark = cleanRemark;
 
             fu.DueDate = target;
             fu.Status = FollowUpStatus.Pending;
@@ -372,7 +375,6 @@ string? status = null,
             return Json(new { ok = false, error = ex.Message });
         }
     }
-
     // ─── Bulk  (ids = FollowUp ids) ────────────────────────
     public record BulkRequest(List<int> Ids, string Action, DateTime? NewDate);
 
@@ -382,6 +384,7 @@ string? status = null,
         [FromForm] List<int> ids,
         [FromForm(Name = "action")] string act,
         [FromForm] DateTime? newDate,
+        [FromForm] string? remark,
         CancellationToken ct)
     {
         var req = new BulkRequest(ids ?? new List<int>(), act, newDate);
@@ -424,20 +427,21 @@ string? status = null,
             }
             else if (req.Action == "reschedule")
             {
-                var target = (req.NewDate ?? today).Date;
-                if (target < today) target = today;
+                if (string.IsNullOrWhiteSpace(remark))
+                    return Json(new { ok = false, error = "Remark is required." });
+
+                var target = req.NewDate ?? NowIst();
+                if (target.Date < today) target = NowIst();
 
                 affectedCount = followUps.Count;
-                var rescheduleTag = $"Rescheduled to {today:dd MMM yyyy, hh:mm tt}";
+                // var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy, hh:mm tt}";
+                var cleanRemark = remark.Trim();
+                if (cleanRemark.Length > 1000) cleanRemark = cleanRemark[..1000];
 
                 foreach (var f in followUps)
                 {
-                    // Purana remark preserve karo, naya append karo
-                    var oldRemark = f.Lead?.LatestRemark?.Trim() ?? "";
-                    var newRemark = string.IsNullOrWhiteSpace(oldRemark)
-                        ? rescheduleTag
-                        : $"{oldRemark}, {rescheduleTag}";
-
+                    var newRemark = $"{cleanRemark}";
+                    f.Remark = cleanRemark;
                     f.DueDate = target;
                     f.Status = FollowUpStatus.Pending;
                     f.CompletedAt = null;
