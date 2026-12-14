@@ -1,4 +1,5 @@
 @model MultiverseCRM.ViewModels.LeadListViewModel
+@using System.Globalization
 @{
     ViewData["Title"] = "Leads";
     var app = AppOpt.Value;
@@ -857,7 +858,7 @@
                             @(lead.LatestRemark ?? "-")
                         </td>
 
-                        <td data-label="FollowUp Date">@(lead.RemarkDate?.ToString("dd MMM yy") ?? "-")</td>
+                        <td data-label="FollowUp Date">@(lead.RemarkDate?.ToString("dd MMM yy, hh:mm tt", CultureInfo.InvariantCulture) ?? "-")</td>
 
                         <td data-label="Tags">
                             @if (!string.IsNullOrWhiteSpace(lead.Tags))
@@ -1467,12 +1468,13 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
                     return;
                 }
                 if (el.type === 'date') v = String(v).slice(0, 10);
-                if (el.type === 'datetime-local') v = String(v).slice(0, 16);
+               if (el.classList.contains('js-dt12')) v = String(v).slice(0, 16);
 
                 if (el.tagName === 'SELECT' && v && ![...el.options].some(o => o.value === String(v)))
                     el.add(new Option(v, v));
 
                 el.value = v;
+                if (el._flatpickr) { v ? el._flatpickr.setDate(v, false) : el._flatpickr.clear(); }
             });
         });
 
@@ -1717,6 +1719,12 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
             }
         });
 
+        document.querySelectorAll('.js-dt12').forEach(el => initDt12(el));
+
+        document.getElementById('addLeadModal')?.addEventListener('hidden.bs.modal', () => {
+            document.querySelector('#addLeadModal .js-dt12')?._flatpickr?.clear();
+        });
+
         // ═══════════════════════════════════════════════════════
         // Clear modals on close
         // ═══════════════════════════════════════════════════════
@@ -1803,7 +1811,7 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
         const d = new Date(v);
         if (isNaN(d.getTime())) return esc(v);
         const opts = { day: '2-digit', month: 'short', year: 'numeric' };
-        if (withTime) { opts.hour = '2-digit'; opts.minute = '2-digit'; }
+        if (withTime) { opts.hour = '2-digit'; opts.minute = '2-digit'; opts.hour12 = true; }
         return d.toLocaleDateString('en-IN', opts);
     }
 

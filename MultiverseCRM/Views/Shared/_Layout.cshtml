@@ -184,6 +184,7 @@
             .app-footer-inner { font-size: 0.72rem; }
         }
     </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
 </head>
 <body>
     <div class="app-shell">
@@ -964,6 +965,28 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+    <script>
+    window.initDt12 = function (el, opts) {
+        if (!el) return null;
+        if (el._flatpickr) return el._flatpickr;
+        return flatpickr(el, Object.assign({
+            enableTime: true,
+            time_24hr: false,
+            dateFormat: "Y-m-d\\TH:i",
+            altInput: true,
+            altInputClass: "form-control",
+            altFormat: "d M Y, h:i K",
+            allowInput: false,
+            minuteIncrement: 1,
+            disableMobile: true,
+            static: true
+        }, opts || {}));
+    };
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 
     @if (User.Identity?.IsAuthenticated == true)

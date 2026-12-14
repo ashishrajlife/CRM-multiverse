@@ -16,8 +16,6 @@ public class FollowUp : ITenantEntity
 
     public int LeadId { get; set; }
     public Lead Lead { get; set; } = null!;
-
-    [Column(TypeName = "date")]
     public DateTime DueDate { get; set; }
 
     [MaxLength(1000)]

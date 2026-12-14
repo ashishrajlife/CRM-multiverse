@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +45,20 @@ public class FollowUpsController : Controller
     }
 
     private static DateTime TodayIst() => IstTime.ToIst(DateTime.UtcNow).Date;
-
+    private static DateTime NowIst() => IstTime.ToIst(DateTime.UtcNow);
+    private static string DueText(DateTime due, DateTime now, bool closed)
+    {
+        if (closed) return "—";
+        var span = due - now;
+        var abs = span.Duration();
+        var t = abs.TotalDays >= 1 ? $"{(int)abs.TotalDays}d {abs.Hours}h"
+            : abs.TotalHours >= 1 ? $"{(int)abs.TotalHours}h {abs.Minutes}m"
+            : $"{Math.Max(1, (int)abs.TotalMinutes)}m";
+        return span < TimeSpan.Zero ? $"{t} overdue" : $"in {t}";
+    }
+    
+    private static string Fmt(DateTime d) =>
+    d.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture);
     private const int OverdueAfterDays = 2;
 
     // true  => marking a follow-up done also sets the lead's Status to "Closed Lead" (old behaviour)
@@ -69,6 +83,8 @@ public class FollowUpsController : Controller
         public int ActualDiff { get; init; }
         public int DisplayDiff { get; init; }
         public bool IsClosed { get; init; }
+        public bool IsOverdue { get; init; }
+        public string DueText { get; init; } = "";
     }
 
     public async Task<IActionResult> Index(
@@ -91,6 +107,7 @@ string? status = null,
         page = Math.Max(1, page);
 
         var today = TodayIst();
+        var now = NowIst();
 
         var raw = await _context.FollowUps
             .AsNoTracking()
@@ -116,9 +133,9 @@ string? status = null,
         foreach (var l in raw)
         {
             bool isClosed = l.FuStatus == FollowUpStatus.Done;
-            var rd = l.DueDate.Date;
-            var actualDiff = (rd - today).Days;
-            var displayDiff = actualDiff <= -OverdueAfterDays ? actualDiff : Math.Max(actualDiff, 0);
+            var actualDiff = (l.DueDate.Date - today).Days;
+            var displayDiff = actualDiff;
+            bool isOverdue = !isClosed && l.DueDate < now;
 
             enriched.Add(new LeadRow
             {
@@ -136,14 +153,16 @@ string? status = null,
                 RemarkDate = l.DueDate,
                 ActualDiff = actualDiff,
                 DisplayDiff = displayDiff,
-                IsClosed = isClosed
+                IsClosed = isClosed,
+                IsOverdue = isOverdue,
+                DueText = DueText(l.DueDate, now, isClosed)
             });
         }
 
             var closedRows   = enriched.Where(l => l.IsClosed).ToList();
-            var overdueRows  = enriched.Where(l => !l.IsClosed && l.ActualDiff < 0).ToList();
-            var todayRows    = enriched.Where(l => !l.IsClosed && l.ActualDiff == 0).ToList();
-            var upcomingRows = enriched.Where(l => !l.IsClosed && l.ActualDiff > 0).ToList();
+            var overdueRows  = enriched.Where(l => !l.IsClosed && l.IsOverdue).ToList();
+            var todayRows    = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff == 0).ToList();
+            var upcomingRows = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff > 0).ToList();
 
       // Load Assigned Staff directly from Users table
         var staffOptions = await _context.Users
@@ -210,9 +229,9 @@ string? status = null,
         var vmRows = pageRows.Select(l =>
         {
             DateTime rd = l.RemarkDate ?? today;
-            string bucket = l.IsClosed ? "closed"
-                : l.DisplayDiff < 0 ? "overdue"
-                : l.DisplayDiff == 0 ? "today"
+           string bucket = l.IsClosed ? "closed"
+                : l.IsOverdue ? "overdue"
+                : l.ActualDiff == 0 ? "today"
                 : "upcoming";
 
             return new FollowUpRow
@@ -281,7 +300,7 @@ string? status = null,
 
                 var lead = fu.Lead;
                 lead.RemarkDate = null;
-                lead.LatestRemark = $"Follow-up completed on {today:dd MMM yyyy}";
+                lead.LatestRemark = $"Follow-up completed on {today:dd MMM yyyy, hh:mm tt}";
                 lead.UpdatedAt = DateTime.UtcNow;
                 if (CloseLeadStatusOnDone) lead.Status = "Closed Lead";
 
@@ -290,7 +309,7 @@ string? status = null,
                 await _activity.LogAsync(
                     entity: "Lead", action: "FollowUpCompleted",
                     title: lead.FullName,
-                    detail: $"Follow-up closed on {today:dd MMM yyyy}",
+                    detail: $"Follow-up closed on {today:dd MMM yyyy, hh:mm tt}",
                     url: Url.Action("Index", "FollowUps"),
                     entityId: lead.Id);
             }
@@ -317,10 +336,10 @@ string? status = null,
                 return Json(new { ok = false, error = "Follow-up not found" });
 
             var today = TodayIst();
-            var target = (newDate ?? today).Date;
-            if (target < today) target = today;
-
-           var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy}";
+            var target = newDate ?? NowIst();
+            if (target.Date < today) target = NowIst();
+ 
+           var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy, hh:mm tt}";
            var oldRemark = fu.Lead?.LatestRemark?.Trim() ?? "";
 
            var newRemark = string.IsNullOrWhiteSpace(oldRemark)
@@ -342,7 +361,7 @@ string? status = null,
             await _activity.LogAsync(
                 entity: "Lead", action: "FollowUpRescheduled",
                 title: lead.FullName,
-                detail: $"New date: {target:dd MMM yyyy}",
+                detail: $"New date: {target:dd MMM yyyy, hh:mm tt}",
                 url: Url.Action("Index", "FollowUps"),
                 entityId: lead.Id);
 
@@ -398,7 +417,7 @@ string? status = null,
 
                     var l = f.Lead;
                     l.RemarkDate = null;
-                    l.LatestRemark = $"Bulk follow-up completed on {today:dd MMM yyyy}";
+                    l.LatestRemark = $"Bulk follow-up completed on {today:dd MMM yyyy, hh:mm tt}";
                     l.UpdatedAt = DateTime.UtcNow;
                     if (CloseLeadStatusOnDone) l.Status = "Closed Lead";
                 }
@@ -409,7 +428,7 @@ string? status = null,
                 if (target < today) target = today;
 
                 affectedCount = followUps.Count;
-                var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy}";
+                var rescheduleTag = $"Rescheduled to {today:dd MMM yyyy, hh:mm tt}";
 
                 foreach (var f in followUps)
                 {
@@ -683,8 +702,10 @@ string? status = null,
                 continue;
             }
 
-            var dueDate = (row.DueDate ?? today.AddDays(2)).Date;
-            var duplicateKey = $"{lead.Id}|{dueDate:yyyyMMdd}|{row.Remark}|{row.AssignedTo}";
+            var dueDate = row.DueDate ?? NowIst().AddDays(2);
+            if (dueDate.TimeOfDay == TimeSpan.Zero)
+                dueDate = dueDate.Date + NowIst().TimeOfDay;
+            var duplicateKey = $"{lead.Id}|{dueDate:yyyyMMddHHmm}|{row.Remark}|{row.AssignedTo}";
             if (!seen.Add(duplicateKey))
             {
                 skipped++;
@@ -709,7 +730,7 @@ string? status = null,
             _context.FollowUps.Add(followUp);
 
             if (followUp.Status == FollowUpStatus.Pending &&
-                (!lead.RemarkDate.HasValue || dueDate <= lead.RemarkDate.Value.Date))
+                (!lead.RemarkDate.HasValue || dueDate <= lead.RemarkDate.Value))
             {
                 lead.RemarkDate = dueDate;
                 lead.LatestRemark = row.Remark ?? lead.LatestRemark;
@@ -741,6 +762,58 @@ string? status = null,
             errorCount = errors,
             rows = rowResults
         });
+    }
+
+    // ─── Edit follow-up (id = FollowUp id) ─────────────────
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, string? status, string? staff,
+        DateTime? dueAt, string? remark, CancellationToken ct)
+    {
+        try
+        {
+            var fu = await _context.FollowUps
+                .Include(f => f.Lead)
+                .FirstOrDefaultAsync(f => f.Id == id, ct);
+            if (fu == null)
+                return Json(new { ok = false, error = "Follow-up not found" });
+            if (fu.Status == FollowUpStatus.Done)
+                return Json(new { ok = false, error = "Closed follow-up cannot be edited." });
+            if (!dueAt.HasValue)
+                return Json(new { ok = false, error = "Follow-up date & time is required." });
+
+            var cleanStaff = string.IsNullOrWhiteSpace(staff) ? null : staff.Trim();
+            if (cleanStaff?.Length > 50) cleanStaff = cleanStaff[..50];
+            var cleanRemark = string.IsNullOrWhiteSpace(remark) ? null : remark.Trim();
+            if (cleanRemark?.Length > 1000) cleanRemark = cleanRemark[..1000];
+
+            fu.DueDate = dueAt.Value;
+            fu.Remark = cleanRemark;
+            fu.AssignedTo = cleanStaff;
+            fu.UpdatedAt = DateTime.UtcNow;
+
+            var lead = fu.Lead;
+            if (!string.IsNullOrWhiteSpace(status)) lead.Status = status.Trim();
+            lead.RemarkDate = dueAt.Value;
+            lead.LatestRemark = cleanRemark;
+            lead.RemarkAssignedTo = cleanStaff;
+            lead.UpdatedAt = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync(ct);
+
+            await _activity.LogAsync(
+                entity: "Lead", action: "FollowUpUpdated",
+                title: lead.FullName,
+                detail: $"Due: {dueAt.Value:dd MMM yyyy, hh:mm tt} · Status: {lead.Status}",
+                url: Url.Action("Index", "FollowUps"),
+                entityId: lead.Id);
+
+            return Json(new { ok = true });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { ok = false, error = ex.Message });
+        }
     }
 
 

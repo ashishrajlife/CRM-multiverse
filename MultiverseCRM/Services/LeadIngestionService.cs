@@ -70,7 +70,7 @@ public class LeadIngestionService : ILeadIngestionService
             : dto.FullName.Trim();
 
         var now = DateTime.UtcNow;
-        var todayIst = IstTime.ToIst(now).Date;
+        var todayIst = IstTime.ToIst(now);
         var cleanRemark = string.IsNullOrWhiteSpace(dto.Remark) ? null : dto.Remark.Trim();
 
         // Lookup existing lead within same tenant by clean phone

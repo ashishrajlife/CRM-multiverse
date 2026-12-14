@@ -42,10 +42,16 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
 
     private static readonly string[] DateFormats =
     {
+        // date + time (12-hour with AM/PM)
+        "d-MMM-yyyy h:mm tt", "d MMM yyyy h:mm tt", "d/M/yyyy h:mm tt",
+        "d-M-yyyy h:mm tt",   "yyyy-MM-dd h:mm tt", "yyyy/MM/dd h:mm tt",
+        // date + time (24-hour)
+        "d-MMM-yyyy H:mm", "d MMM yyyy H:mm", "d/M/yyyy H:mm",
+        "d-M-yyyy H:mm",   "yyyy-MM-dd H:mm", "yyyy-MM-ddTHH:mm", "yyyy/MM/dd H:mm",
+        // sirf date
         "dd-MMM-yyyy", "d-MMM-yyyy", "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy",
         "dd-MM-yyyy", "d-M-yyyy", "dd MMM yyyy", "d MMM yyyy", "yyyy/MM/dd"
     };
-
     // ───────────────────────── EXPORT ─────────────────────────
     public byte[] Export(IEnumerable<FollowUp> followUps)
     {
@@ -59,16 +65,15 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
         header.Style.Font.Bold = true;
         header.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
 
-        var today = IstTime.ToIst(DateTime.UtcNow).Date;
+       var now = IstTime.ToIst(DateTime.UtcNow);
         var r = 2;
 
         foreach (var f in followUps ?? Enumerable.Empty<FollowUp>())
         {
-            var diff = (f.DueDate.Date - today).Days;
             var due = f.Status == FollowUpStatus.Done ? ""
-                    : diff < 0 ? $"{Math.Abs(diff)}d overdue"
-                    : diff == 0 ? "Today"
-                    : $"in {diff}d";
+            : f.DueDate < now ? "Overdue"
+            : f.DueDate.Date == now.Date ? "Today"
+            : $"in {(f.DueDate.Date - now.Date).Days}d";
 
             // SetValue(string) always stores text (never a formula), so remarks like "=1+1" stay inert.
             ws.Cell(r, 1).SetValue(f.Lead?.Phone ?? "");                   // Phone
@@ -79,8 +84,8 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
             ws.Cell(r, 6).SetValue(f.Lead?.Status ?? "");                  // Lead Status
             ws.Cell(r, 7).SetValue(f.Lead?.Priority ?? "");                // Priority
             ws.Cell(r, 8).SetValue(f.AssignedTo ?? f.Lead?.Staff ?? "");   // AssignedTo
-            ws.Cell(r, 9).SetValue(f.DueDate.Date);                        // DueDate
-            ws.Cell(r, 9).Style.DateFormat.Format = "dd-MMM-yyyy";
+            ws.Cell(r, 9).SetValue(f.DueDate);                             // DueDate (date + time)
+            ws.Cell(r, 9).Style.DateFormat.Format = "dd-mmm-yyyy hh:mm AM/PM";
             ws.Cell(r, 10).SetValue(due);                                  // Due
             ws.Cell(r, 11).SetValue(f.Remark ?? "");                       // Remark
             ws.Cell(r, 12).SetValue(f.Status ?? "");                       // Status
@@ -211,7 +216,7 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
                     if (TryReadDate(cell, out var date))
                         row.DueDate = date;
                     else
-                        row.Errors.Add("DueDate must be a valid date (yyyy-MM-dd).");
+                      row.Errors.Add("DueDate must be a valid date and time (e.g. 20-Dec-2026 03:30 PM).");
                 }
             }
 
@@ -254,11 +259,11 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
             switch (cell.DataType)
             {
                 case XLDataType.DateTime:
-                    date = cell.GetDateTime().Date;
+                    date = cell.GetDateTime();
                     return IsSaneDate(date);
 
                 case XLDataType.Number:
-                    date = DateTime.FromOADate(cell.GetDouble()).Date;
+                    date = DateTime.FromOADate(cell.GetDouble());
                     return IsSaneDate(date);
             }
         }
@@ -274,7 +279,6 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
         if (DateTime.TryParseExact(text, DateFormats, CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out date))
         {
-            date = date.Date;
             return IsSaneDate(date);
         }
 

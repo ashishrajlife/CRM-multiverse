@@ -298,8 +298,8 @@ public class LeadsController : Controller
         else if (await _context.Leads.AnyAsync(l => l.Phone == lead.Phone))
             ModelState.AddModelError(nameof(lead.Phone), "A lead with this phone already exists.");
 
-        if (!lead.RemarkDate.HasValue)
-        lead.RemarkDate = TodayIst();
+       if (!lead.RemarkDate.HasValue)
+            lead.RemarkDate = NowIst();
 
 
         if (ModelState.IsValid)
@@ -902,7 +902,7 @@ public class LeadsController : Controller
             {
                 var importedLead = row.Lead;
                 if (!importedLead.RemarkDate.HasValue)
-                    importedLead.RemarkDate = TodayIst().AddDays(2);
+                   importedLead.RemarkDate = NowIst().AddDays(2);
 
                 _context.Leads.Add(importedLead);
                 _context.FollowUps.Add(new FollowUp
@@ -1004,4 +1004,8 @@ public class LeadsController : Controller
 
     private static DateTime TodayIst() =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, GetIstTz()).Date;
+
+    private static DateTime NowIst() =>
+    TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, GetIstTz());   
+
 }

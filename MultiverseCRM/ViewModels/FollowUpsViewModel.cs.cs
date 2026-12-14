@@ -48,4 +48,5 @@ public class FollowUpRow
     public int DaysFromToday { get; set; }
     public string Bucket { get; set; } = "";
     public bool IsClosed { get; set; }
+    public string DueText { get; set; } = "";
 }
