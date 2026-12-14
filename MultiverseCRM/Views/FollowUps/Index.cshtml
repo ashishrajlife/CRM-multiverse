@@ -1,4 +1,5 @@
 @model MultiverseCRM.ViewModels.FollowUpsViewModel
+@using System.Globalization
 @{
     ViewData["Title"] = "Follow-ups";
     var baseUrl = Url.Action("Index", "FollowUps")!;
@@ -7,8 +8,10 @@
         $"{baseUrl}?tab={Model.ActiveTab}" +
         (string.IsNullOrEmpty(Model.Search) ? "" : $"&search={Uri.EscapeDataString(Model.Search)}") +
         (string.IsNullOrEmpty(Model.StaffFilter) ? "" : $"&staff={Uri.EscapeDataString(Model.StaffFilter!)}") +
+        (string.IsNullOrEmpty(Model.StatusFilter) ? "" : $"&status={Uri.EscapeDataString(Model.StatusFilter!)}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
     var statusColor = (await Lookups.GetAsync("Status")).ToDictionary(o => o.Value, o => o.Color ?? "#64748b");
+   var istNowIso = MultiverseCRM.Services.IstTime.ToIst(DateTime.UtcNow).ToString("yyyy-MM-ddTHH:mm");
 }
 
 @Html.AntiForgeryToken()
@@ -112,27 +115,17 @@
         transition: background .15s ease, transform .15s ease;
     }
     .fu-action-icon img { width: 18px; height: 18px; object-fit: contain; display: block; }
+    .fu-action-icon i { font-size: 16px; line-height: 1; color: #2563eb; }
     .fu-action-icon:hover { background: rgba(47,91,234,.10); transform: translateY(-1px); }
+    @@media (min-width: 768px) and (max-width: 1399.98px) {
+    .kpi-card .card-body { padding: .6rem !important; gap: .5rem !important; }
+    .kpi-card .fs-2 { font-size: 1.4rem !important; }
+}
 </style>
-
-<div class="d-flex gap-2 flex-wrap mb-3">
-    <button type="button" class="btn btn-outline-secondary btn-sm px-3"
-        data-bs-toggle="modal" data-bs-target="#importFollowUpsModal">
-    <i class="bi bi-upload me-1"></i> Import
-</button>
-
-<a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3"
-   href="@Url.Action("Export", "FollowUps", new {
-       tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter
-   })">
-    <i class="bi bi-download me-1"></i> Export
-</a>
-
-</div>
 
 <!-- ═══ STAT CARDS ═══ -->
 <div class="row g-2 g-lg-3 mb-4">
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "all", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "all" ? "kpi-active" : "")" style="--c:#4f46e5">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -145,7 +138,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "today" ? "kpi-active" : "")" style="--c:#f59e0b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -158,7 +151,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "overdue" ? "kpi-active" : "")" style="--c:#ef4444">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -171,7 +164,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "upcoming" ? "kpi-active" : "")" style="--c:#14b8a6">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -184,7 +177,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "closed" ? "kpi-active" : "")" style="--c:#64748b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -198,6 +191,19 @@
         </a>
     </div>
 </div>
+@* <div class="d-flex justify-content-end gap-2 flex-wrap mb-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm px-3"
+            data-bs-toggle="modal" data-bs-target="#importFollowUpsModal">
+        <i class="bi bi-upload me-1"></i> Import
+    </button>
+
+    <a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3"
+       href="@Url.Action("Export", "FollowUps", new {
+           tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter, status = Model.StatusFilter,
+       })">
+        <i class="bi bi-download me-1"></i> Export
+    </a>
+</div> *@
 
 <!-- ═══ FILTER BAR ═══ -->
 <div class="card border-0 shadow-sm mb-3">
@@ -205,14 +211,24 @@
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
             <input type="hidden" name="tab" value="@Model.ActiveTab" />
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <div class="col-12 col-lg-5">
+            <div class="col-12 col-lg-4">
                 <label class="form-label small mb-1">Search</label>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
                     <input type="text" name="search" value="@Model.Search" class="form-control border-start-0" placeholder="Name, phone, email, status…" />
                 </div>
             </div>
-            <div class="col-6 col-md-3 col-lg-3">
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All status</option>
+                    @foreach (var st in statusColor.Keys)
+                    {
+                        <option value="@st" selected="@(string.Equals(Model.StatusFilter, st, StringComparison.OrdinalIgnoreCase))">@st</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small mb-1">Staff</label>
                 <select name="staff" class="form-select form-select-sm">
                     <option value="">All staff</option>
@@ -277,10 +293,8 @@
             <div class="fu-mobile-cards">
                 @foreach (var row in Model.Rows)
                 {
-                    var mobileDays = row.DaysFromToday;
-                    var mobileBadgeClass = mobileDays < 0 ? "fu-badge-danger" : mobileDays == 0 ? "fu-badge-warning" : "fu-badge-info";
-                    var mobileBadgeText = mobileDays < 0 ? $"{Math.Abs(mobileDays)}d overdue" : mobileDays == 0 ? "Today" : $"in {mobileDays}d";
-
+                   var mobileBadgeClass = row.Bucket == "overdue" ? "fu-badge-danger" : row.Bucket == "today" ? "fu-badge-warning" : "fu-badge-info";
+                   var mobileBadgeText = row.DueText;
                     <div class="fu-mobile-card" data-id="@row.FollowUpId">
                         <div class="fu-mobile-card-head">
                             <div class="d-flex align-items-center gap-2 min-w-0">
@@ -297,12 +311,12 @@
                             <div class="fu-mobile-info">
                                 <span>Follow-up date</span>
                                 <strong>@row.RemarkDate.ToString("dd MMM yyyy")</strong>
-                                <small>@row.RemarkDate.DayOfWeek</small>
+                              <small>@row.RemarkDate.ToString("hh:mm tt", CultureInfo.InvariantCulture) · @row.RemarkDate.DayOfWeek</small>
                             </div>
-                            <div class="fu-mobile-info">
+                            @* <div class="fu-mobile-info">
                                 <span>Due</span>
                                 <strong><span class="fu-badge @mobileBadgeClass">@mobileBadgeText</span></strong>
-                            </div>
+                            </div> *@
                             <div class="fu-mobile-info">
                                 <span>Staff</span>
                                 <strong>@(string.IsNullOrEmpty(row.Staff) ? "—" : row.Staff)</strong>
@@ -347,7 +361,28 @@
                         <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
                             <img src="~/logos/reschedule.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Reschedule
                         </button>
-
+                       <!------Mobile edit button------->
+                        @if (!row.IsClosed)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu"
+                                    data-id="@row.FollowUpId" data-name="@row.FullName" data-status="@row.Status"
+                                    data-staff="@row.Staff" data-due="@row.RemarkDate.ToString("yyyy-MM-ddTHH:mm")"
+                                    data-remark="@row.LatestRemark">
+                                <i class="bi bi-pencil-square me-1"></i> Edit
+                            </button>
+                        }
+                        @if (!row.IsClosed)
+                        {
+                            <button type="button" class="fu-action-icon btn-edit-fu" title="Edit follow-up"
+                                    data-id="@row.FollowUpId"
+                                    data-name="@row.FullName"
+                                    data-status="@row.Status"
+                                    data-staff="@row.Staff"
+                                    data-due="@row.RemarkDate.ToString("yyyy-MM-ddTHH:mm")"
+                                    data-remark="@row.LatestRemark">
+                                <i class="bi bi-pencil-square"></i>
+                            </button>
+                        }
                         <!-- Delete: sirf closed pe, sabko -->
                         @if (row.IsClosed)
                         {
@@ -372,18 +407,17 @@
                                 <th class="text-center">Status</th>
                                 <th>Staff</th>
                                 <th>Follow-up date</th>
-                                <th class="text-center">Due</th>
+                                @* <th class="text-center">Due</th> *@
                                 <th>Remark</th>
-                                <th class="text-center" style="min-width: 120px;">Actions</th>
+                                <th class="text-center" style="min-width: 150px;">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             @{ var rowNumber = ((Model.Page - 1) * Model.PageSize) + 1; }
                             @foreach (var row in Model.Rows)
                             {
-                                var days = row.DaysFromToday;
-                                var badgeClass = days < 0 ? "fu-badge-danger" : days == 0 ? "fu-badge-warning" : "fu-badge-info";
-                                var badgeText = days < 0 ? $"{Math.Abs(days)}d overdue" : days == 0 ? "Today" : $"in {days}d";
+                                var badgeClass = row.Bucket == "overdue" ? "fu-badge-danger" : row.Bucket == "today" ? "fu-badge-warning" : "fu-badge-info";
+                                var badgeText = row.DueText;
 
                                 <tr data-id="@row.FollowUpId">
                                     <td class="checkbox-column">
@@ -391,7 +425,7 @@
                                     </td>
                                     <td class="sno-column">@(rowNumber++).</td>
                                     <td class="name-column">
-                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <div class="d-flex flex-column align-items-start gap-1 min-w-0">
                                             @* <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span> *@
                                                 <div class="fw-semibold text-truncate">@row.FullName</div>
                                                 <div class="small text-truncate">@row.City@(row.Project != null ? " · " + row.Project : "")</div>
@@ -433,12 +467,12 @@
                                     <td class="small">
                                         <div class="cell-datetime">
                                             <span class="dt-date">@row.RemarkDate.ToString("dd MMM yyyy")</span>
-                                            <span class="dt-time">@row.RemarkDate.DayOfWeek</span>
+                                         <span class="dt-time">@row.RemarkDate.ToString("hh:mm tt", CultureInfo.InvariantCulture)· @row.RemarkDate.DayOfWeek</span>
                                         </div>
                                     </td>
-                                    <td class="text-center">
+                                    @* <td class="text-center">
                                         <span class="fu-badge @badgeClass">@badgeText</span>
-                                    </td>
+                                    </td> *@
                                     <td class="small" style="max-width:20rem;">
                                         <div class="text-truncate" title="@row.LatestRemark">@(row.LatestRemark ?? "—")</div>
                                     </td>
@@ -457,10 +491,23 @@
                                             </button>
                                         }
 
-                                        <!-- Reschedule: sabko, dono states me -->
+                                                                                <!-- Reschedule: sabko, dono states me -->
                                         <button type="button" class="fu-action-icon action-btn" data-action="reschedule" data-id="@row.FollowUpId" title="Reschedule">
                                             <img src="~/logos/reschedule.png" alt="Reschedule" />
                                         </button>
+
+                                        @if (!row.IsClosed)
+                                        {
+                                            <button type="button" class="fu-action-icon btn-edit-fu" title="Edit follow-up"
+                                                    data-id="@row.FollowUpId"
+                                                    data-name="@row.FullName"
+                                                    data-status="@row.Status"
+                                                    data-staff="@row.Staff"
+                                                    data-due="@row.RemarkDate.ToString("yyyy-MM-ddTHH:mm")"
+                                                    data-remark="@row.LatestRemark">
+                                                <i class="bi bi-pencil-square"></i>
+                                            </button>
+                                        }
 
                                         <!-- Delete: SIRF CLOSED pe, sabko -->
                                         @if (row.IsClosed)
@@ -547,8 +594,10 @@
             </div>
             <div class="modal-body">
                 <label class="form-label">New follow-up date</label>
-                <input type="date" class="form-control" id="rescheduleDate" />
-                <div class="small mt-2">
+                <input type="text" autocomplete="off" class="form-control" id="rescheduleDate" />
+                    <label class="form-label mt-3">Remark</small></span></label>
+                    <textarea class="form-control" id="rescheduleRemark" rows="3" maxlength="1000" placeholder="note for the new follow-up" required></textarea>
+                    <div class="small mt-2">
                     <i class="bi bi-info-circle me-1"></i>
                     <span id="rescheduleCount">1 lead</span> will be rescheduled.
                 </div>
@@ -556,6 +605,57 @@
             <div class="modal-footer border-0">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-primary" id="rescheduleConfirm"><i class="bi bi-check2 me-1"></i>Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!---- Edit Followup---->
+<div class="modal fade" id="editFuModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-0">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0">Edit follow-up</h5>
+                    <div class="small text-muted" id="editFuName"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Status</label>
+                        <select class="form-select" id="editFuStatus">
+                            <option value="">—</option>
+                            @foreach (var o in await Lookups.GetAsync("Status"))
+                            {
+                                <option value="@o.Value">@o.Value</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Staff</label>
+                        <select class="form-select" id="editFuStaff">
+                            <option value="">—</option>
+                            @foreach (var s in Model.StaffOptions)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Follow-up date &amp; time</label>
+                        <input type="text" autocomplete="off" class="form-control" id="editFuDue" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Remark</label>
+                        <textarea class="form-control" id="editFuRemark" rows="3" maxlength="1000"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="editFuSave"><i class="bi bi-check2 me-1"></i>Save</button>
             </div>
         </div>
     </div>
@@ -643,6 +743,7 @@
 @section Scripts {
 <script>
 (function () {
+    const IST_NOW = '@istNowIso';
     'use strict';
 
     // ─── CSRF ──────────────────────────────────────────────
@@ -771,16 +872,20 @@
         ? new bootstrap.Modal(modalEl)
         : null;
     let pendingReschedule = [];
+    const fpResched = initDt12(dateInput, { minDate: IST_NOW });
+    const fpEdit = initDt12(document.getElementById('editFuDue'));
 
     function openRescheduleModal(ids) {
         pendingReschedule = ids.slice();
         if (countLabel) countLabel.textContent = `${ids.length} lead${ids.length > 1 ? 's' : ''}`;
-        if (dateInput) {
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            dateInput.value = tomorrow.toISOString().slice(0, 10);
-            dateInput.min = new Date().toISOString().slice(0, 10);
+            if (fpResched) {
+            const t = new Date(IST_NOW);
+            t.setDate(t.getDate() + 1);
+            fpResched.set('minDate', IST_NOW);
+            fpResched.setDate(t, true);
         }
+        const rr = document.getElementById('rescheduleRemark');
+       if (rr) { rr.value = ''; rr.required = true; } 
         bsModal?.show();
     }
 
@@ -846,10 +951,19 @@
         }
     });
 
-    // ─── Reschedule confirm ───────────────────────────────
+     // ─── Reschedule confirm ───────────────────────────────
     document.getElementById('rescheduleConfirm')?.addEventListener('click', async function () {
         const newDate = dateInput?.value;
         if (!newDate) { crmToast('Please pick a date.', 'error'); return; }
+
+        const remarkEl = document.getElementById('rescheduleRemark');
+        const remark = (remarkEl?.value || '').trim();
+        if (!remark) {
+            crmToast('Remark is required.', 'error');
+            remarkEl?.focus();
+            return;
+        }
+
         const ids = pendingReschedule.slice();
         if (!ids.length) return;
 
@@ -859,9 +973,9 @@
 
         try {
             if (ids.length === 1) {
-                await postForm('/FollowUps/Reschedule', { id: ids[0], newDate });
+                await postForm('/FollowUps/Reschedule', { id: ids[0], newDate, remark });
             } else {
-                await postForm('/FollowUps/BulkAction', { ids, action: 'reschedule', newDate });
+                await postForm('/FollowUps/BulkAction', { ids, action: 'reschedule', newDate, remark });
             }
             bsModal?.hide();
             flashToast(`Rescheduled!`, 'success', 5000);
@@ -869,6 +983,58 @@
         } catch (err) {
             console.error('[FollowUps] Reschedule failed:', err);
             crmToast('Reschedule failed: ' + err.message, 'error');
+            this.disabled = false;
+            this.innerHTML = orig;
+        }
+    });
+
+    // ─── Edit follow-up modal ─────────────────────────────
+    const editFuEl = document.getElementById('editFuModal');
+    const editFuModal = editFuEl && typeof bootstrap !== 'undefined' ? new bootstrap.Modal(editFuEl) : null;
+    let editFuId = 0;
+
+    function setSel(sel, val) {
+        if (!sel) return;
+        val = val || '';
+        if (val && ![...sel.options].some(o => o.value === val)) sel.add(new Option(val, val));
+        sel.value = val;
+    }
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('.btn-edit-fu');
+        if (!btn) return;
+        e.preventDefault();
+        editFuId = parseInt(btn.dataset.id, 10);
+        if (!editFuId) return;
+        document.getElementById('editFuName').textContent = btn.dataset.name || '';
+        setSel(document.getElementById('editFuStatus'), btn.dataset.status);
+        setSel(document.getElementById('editFuStaff'), btn.dataset.staff);
+       fpEdit?.setDate(btn.dataset.due || null, true);
+        document.getElementById('editFuRemark').value = btn.dataset.remark || '';
+        editFuModal?.show();
+    });
+
+    document.getElementById('editFuSave')?.addEventListener('click', async function () {
+        const dueAt = document.getElementById('editFuDue').value;
+        if (!dueAt) { crmToast('Please pick follow-up date & time.', 'error'); return; }
+
+        const orig = this.innerHTML;
+        this.disabled = true;
+        this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+        try {
+            await postForm('/FollowUps/Edit', {
+                id: editFuId,
+                status: document.getElementById('editFuStatus').value,
+                staff: document.getElementById('editFuStaff').value,
+                dueAt,
+                remark: document.getElementById('editFuRemark').value
+            });
+            editFuModal?.hide();
+            flashToast('Follow-up updated!', 'success', 5000);
+            window.location.reload();
+        } catch (err) {
+            console.error('[FollowUps] Edit failed:', err);
+            crmToast('Update failed: ' + err.message, 'error');
             this.disabled = false;
             this.innerHTML = orig;
         }
@@ -1163,6 +1329,35 @@ document.addEventListener('DOMContentLoaded', function () {
             spinner.classList.add('d-none');
         }
     });
+});
+</script>
+<script>
+document.getElementById('exportBtn')?.addEventListener('click', async function (e) {
+    e.preventDefault();
+    showPageLoader('Exporting…');
+    try {
+        const res = await fetch(this.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) throw new Error('Export failed (' + res.status + ')');
+
+        const blob = await res.blob();
+        const cd = res.headers.get('Content-Disposition') || '';
+        const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+        const name = m ? decodeURIComponent(m[1]) : 'followups.xlsx';
+
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+    } catch (err) {
+        console.error('[FollowUps] Export failed:', err);
+        crmToast(err.message || 'Export failed', 'error');
+    } finally {
+        hidePageLoader();
+    }
 });
 </script>
 }

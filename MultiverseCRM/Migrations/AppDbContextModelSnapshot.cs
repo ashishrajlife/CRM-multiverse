@@ -617,7 +617,7 @@ namespace MultiverseCRM.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTime>("DueDate")
-                        .HasColumnType("date");
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("LeadId")
                         .HasColumnType("int");

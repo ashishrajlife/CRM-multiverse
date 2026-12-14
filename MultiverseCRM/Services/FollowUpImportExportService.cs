@@ -7,109 +7,168 @@ namespace MultiverseCRM.Services;
 
 public sealed class FollowUpImportExportService : IFollowUpImportExportService
 {
+    // Hard cap so a huge/malicious file cannot exhaust memory.
+    private const int MaxDataRows = 5000;
+
+    // Export header order. Import reads the same headers back.
     private static readonly string[] Columns =
     {
-        "Phone", "DueDate", "Remark", "AssignedTo", "Status"
+        "Phone", "Lead Name", "Email", "City", "Project", "Lead Status", "Priority",
+        "AssignedTo", "DueDate", "Due", "Remark", "Status"
     };
 
-    public byte[] Export(IReadOnlyList<FollowUp> followUps)
+    // Normalised header (letters/digits, lower-case) -> canonical import column.
+    // "Lead Status", "Due", "Lead Name" etc. are export-only and intentionally NOT mapped,
+    // so "Lead Status" can never be confused with the follow-up "Status".
+    private static readonly Dictionary<string, string> HeaderAliases = new(StringComparer.Ordinal)
     {
-        using var workbook = new XLWorkbook();
-        var sheet = workbook.Worksheets.Add("FollowUps");
+        ["phone"] = "Phone",
+        ["phonenumber"] = "Phone",
+        ["mobile"] = "Phone",
+        ["mobilenumber"] = "Phone",
+
+        ["duedate"] = "DueDate",
+        ["followupdate"] = "DueDate",
+
+        ["remark"] = "Remark",
+        ["remarks"] = "Remark",
+
+        ["assignedto"] = "AssignedTo",
+        ["staff"] = "AssignedTo",
+
+        ["status"] = "Status",
+        ["followupstatus"] = "Status"
+    };
+
+    private static readonly string[] DateFormats =
+    {
+        // date + time (12-hour with AM/PM)
+        "d-MMM-yyyy h:mm tt", "d MMM yyyy h:mm tt", "d/M/yyyy h:mm tt",
+        "d-M-yyyy h:mm tt",   "yyyy-MM-dd h:mm tt", "yyyy/MM/dd h:mm tt",
+        // date + time (24-hour)
+        "d-MMM-yyyy H:mm", "d MMM yyyy H:mm", "d/M/yyyy H:mm",
+        "d-M-yyyy H:mm",   "yyyy-MM-dd H:mm", "yyyy-MM-ddTHH:mm", "yyyy/MM/dd H:mm",
+        // sirf date
+        "dd-MMM-yyyy", "d-MMM-yyyy", "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy",
+        "dd-MM-yyyy", "d-M-yyyy", "dd MMM yyyy", "d MMM yyyy", "yyyy/MM/dd"
+    };
+    // ───────────────────────── EXPORT ─────────────────────────
+    public byte[] Export(IEnumerable<FollowUp> followUps)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("FollowUps");
 
         for (var c = 0; c < Columns.Length; c++)
+            ws.Cell(1, c + 1).SetValue(Columns[c]);
+
+        var header = ws.Range(1, 1, 1, Columns.Length);
+        header.Style.Font.Bold = true;
+        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+
+       var now = IstTime.ToIst(DateTime.UtcNow);
+        var r = 2;
+
+        foreach (var f in followUps ?? Enumerable.Empty<FollowUp>())
         {
-            var cell = sheet.Cell(1, c + 1);
-            cell.Value = Columns[c];
-            cell.Style.Font.Bold = true;
-            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF2FF");
-            cell.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
+            var due = f.Status == FollowUpStatus.Done ? ""
+            : f.DueDate < now ? "Overdue"
+            : f.DueDate.Date == now.Date ? "Today"
+            : $"in {(f.DueDate.Date - now.Date).Days}d";
+
+            // SetValue(string) always stores text (never a formula), so remarks like "=1+1" stay inert.
+            ws.Cell(r, 1).SetValue(f.Lead?.Phone ?? "");                   // Phone
+            ws.Cell(r, 2).SetValue(f.Lead?.FullName ?? "");                // Lead Name
+            ws.Cell(r, 3).SetValue(f.Lead?.Email ?? "");                   // Email
+            ws.Cell(r, 4).SetValue(f.Lead?.City ?? "");                    // City
+            ws.Cell(r, 5).SetValue(f.Lead?.Project ?? "");                 // Project
+            ws.Cell(r, 6).SetValue(f.Lead?.Status ?? "");                  // Lead Status
+            ws.Cell(r, 7).SetValue(f.Lead?.Priority ?? "");                // Priority
+            ws.Cell(r, 8).SetValue(f.AssignedTo ?? f.Lead?.Staff ?? "");   // AssignedTo
+            ws.Cell(r, 9).SetValue(f.DueDate);                             // DueDate (date + time)
+            ws.Cell(r, 9).Style.DateFormat.Format = "dd-mmm-yyyy hh:mm AM/PM";
+            ws.Cell(r, 10).SetValue(due);                                  // Due
+            ws.Cell(r, 11).SetValue(f.Remark ?? "");                       // Remark
+            ws.Cell(r, 12).SetValue(f.Status ?? "");                       // Status
+            r++;
         }
 
-        var row = 2;
-        foreach (var followUp in followUps)
-        {
-            sheet.Cell(row, 1).Value = followUp.Lead?.Phone ?? "";
-            sheet.Cell(row, 2).Value = followUp.DueDate.Date;
-            sheet.Cell(row, 2).Style.DateFormat.Format = "yyyy-mm-dd";
-            sheet.Cell(row, 3).Value = followUp.Remark ?? "";
-            sheet.Cell(row, 4).Value = followUp.AssignedTo ?? "";
-            sheet.Cell(row, 5).Value = followUp.Status ?? FollowUpStatus.Pending;
-            row++;
-        }
+        // Size columns from the first rows only (full-sheet autosize is slow on big exports).
+        ws.Columns().AdjustToContents(1, Math.Min(r, 200));
+        ws.SheetView.FreezeRows(1);
 
-        sheet.Columns().AdjustToContents();
-        sheet.SheetView.FreezeRows(1);
-
-        using var stream = new MemoryStream();
-        workbook.SaveAs(stream);
-        return stream.ToArray();
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
     }
 
+    // ───────────────────────── IMPORT ─────────────────────────
     public async Task<FollowUpParseResult> ParseAsync(
         Stream stream, string fileName, CancellationToken ct = default)
     {
         var result = new FollowUpParseResult();
         var isCsv = fileName.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
 
-        using var workbook = new XLWorkbook();
-        IXLWorksheet sheet;
-
         try
         {
             if (isCsv)
             {
                 using var reader = new StreamReader(stream, Encoding.UTF8, true, 1024, leaveOpen: true);
-                var lines = new List<string>();
-                string? line;
-                while ((line = await reader.ReadLineAsync(ct)) != null)
-                    lines.Add(line);
+                var text = await reader.ReadToEndAsync(ct);
+                var table = ParseCsv(text);
 
-                if (lines.Count == 0)
+                if (table.Count == 0)
                 {
                     result.FileErrors.Add("The file is empty.");
                     return result;
                 }
 
-                sheet = workbook.Worksheets.Add("FollowUps");
-                for (var r = 0; r < lines.Count; r++)
+                using var csvBook = new XLWorkbook();
+                var csvSheet = csvBook.Worksheets.Add("FollowUps");
+                for (var r = 0; r < table.Count; r++)
                 {
-                    var cells = ParseCsvLine(lines[r]);
+                    var cells = table[r];
                     for (var c = 0; c < cells.Count; c++)
-                        sheet.Cell(r + 1, c + 1).Value = cells[c];
+                    {
+                        // SetValue(string) keeps everything as text (no number/date guessing).
+                        if (!string.IsNullOrEmpty(cells[c]))
+                            csvSheet.Cell(r + 1, c + 1).SetValue(cells[c]);
+                    }
                 }
+
+                return ParseWorksheet(csvSheet);
             }
-            else
-            {
-                // ClosedXML loads XLSX directly. Copying avoids disposing the caller's stream.
-                using var copy = new MemoryStream();
-                await stream.CopyToAsync(copy, ct);
-                copy.Position = 0;
-                using var xlsx = new XLWorkbook(copy);
-                sheet = xlsx.Worksheet(1);
-                return ParseWorksheet(sheet);
-            }
+
+            // ClosedXML needs a seekable stream; copy so the caller's stream is untouched.
+            using var copy = new MemoryStream();
+            await stream.CopyToAsync(copy, ct);
+            copy.Position = 0;
+            using var xlsx = new XLWorkbook(copy);
+            return ParseWorksheet(xlsx.Worksheet(1));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             result.FileErrors.Add($"Unable to read the file: {ex.Message}");
             return result;
         }
-
-        return ParseWorksheet(sheet);
     }
 
     private static FollowUpParseResult ParseWorksheet(IXLWorksheet sheet)
     {
         var result = new FollowUpParseResult();
         var lastColumn = sheet.Row(1).LastCellUsed()?.Address.ColumnNumber ?? 0;
-        var headers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var headers = new Dictionary<string, int>(StringComparer.Ordinal);
 
         for (var c = 1; c <= lastColumn; c++)
         {
-            var header = sheet.Cell(1, c).GetString().Trim();
-            if (!string.IsNullOrWhiteSpace(header))
-                headers[header] = c;
+            var raw = sheet.Cell(1, c).GetString().Trim();
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+
+            if (HeaderAliases.TryGetValue(NormalizeHeader(raw), out var canonical))
+                headers.TryAdd(canonical, c);   // first matching column wins
         }
 
         if (!headers.ContainsKey("Phone"))
@@ -125,13 +184,22 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
             return result;
         }
 
+        if (lastRow - 1 > MaxDataRows)
+        {
+            result.FileErrors.Add($"Too many rows. Maximum {MaxDataRows} rows per file.");
+            return result;
+        }
+
         for (var r = 2; r <= lastRow; r++)
         {
+            if (sheet.Row(r).IsEmpty()) continue;   // skip fully blank rows
+
             var row = new FollowUpImportRow { RowNumber = r };
+
             string Read(string name) =>
                 headers.TryGetValue(name, out var col) ? sheet.Cell(r, col).GetString().Trim() : "";
 
-            row.Phone = CleanPhone(Read("Phone"));
+            row.Phone = CleanPhone(ReadPhone(sheet, r, headers));
             row.Remark = NullIfEmpty(Read("Remark"));
             row.AssignedTo = NullIfEmpty(Read("AssignedTo"));
 
@@ -145,27 +213,92 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
                 var cell = sheet.Cell(r, dateCol);
                 if (!cell.IsEmpty())
                 {
-                    if (cell.TryGetValue<DateTime>(out var date))
-                        row.DueDate = date.Date;
-                    else if (DateTime.TryParse(cell.GetString(), CultureInfo.InvariantCulture,
-                                 DateTimeStyles.AssumeLocal, out date))
-                        row.DueDate = date.Date;
+                    if (TryReadDate(cell, out var date))
+                        row.DueDate = date;
                     else
-                        row.Errors.Add("DueDate must be a valid date (yyyy-MM-dd).");
+                      row.Errors.Add("DueDate must be a valid date and time (e.g. 20-Dec-2026 03:30 PM).");
                 }
             }
 
             var status = Read("Status");
-            row.Status = string.IsNullOrWhiteSpace(status) ? FollowUpStatus.Pending : status;
-            if (!row.Status.Equals(FollowUpStatus.Pending, StringComparison.OrdinalIgnoreCase) &&
-                !row.Status.Equals(FollowUpStatus.Done, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(status))
+                row.Status = FollowUpStatus.Pending;
+            else if (status.Equals(FollowUpStatus.Pending, StringComparison.OrdinalIgnoreCase))
+                row.Status = FollowUpStatus.Pending;
+            else if (status.Equals(FollowUpStatus.Done, StringComparison.OrdinalIgnoreCase))
+                row.Status = FollowUpStatus.Done;
+            else
+            {
+                row.Status = status;
                 row.Errors.Add("Status must be Pending or Done.");
+            }
 
-            if (!string.IsNullOrWhiteSpace(row.Phone) || !string.IsNullOrWhiteSpace(row.Remark))
-                result.Rows.Add(row);
+            result.Rows.Add(row);
         }
 
         return result;
+    }
+
+    // Excel often stores phones as numbers (can look like 9.19877E+11 when formatted),
+    // so read numeric cells as a plain integer string.
+    private static string ReadPhone(IXLWorksheet sheet, int row, Dictionary<string, int> headers)
+    {
+        if (!headers.TryGetValue("Phone", out var col)) return "";
+        var cell = sheet.Cell(row, col);
+        return cell.DataType == XLDataType.Number
+            ? cell.GetDouble().ToString("0", CultureInfo.InvariantCulture)
+            : cell.GetString().Trim();
+    }
+
+    private static bool TryReadDate(IXLCell cell, out DateTime date)
+    {
+        date = default;
+
+        try
+        {
+            switch (cell.DataType)
+            {
+                case XLDataType.DateTime:
+                    date = cell.GetDateTime();
+                    return IsSaneDate(date);
+
+                case XLDataType.Number:
+                    date = DateTime.FromOADate(cell.GetDouble());
+                    return IsSaneDate(date);
+            }
+        }
+        catch
+        {
+            return false;
+        }
+
+        var text = cell.GetString().Trim();
+        if (text.Length == 0) return false;
+
+        // Exact day-first formats first, so 05/06/2026 is 5 June (not May 6).
+        if (DateTime.TryParseExact(text, DateFormats, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out date))
+        {
+            return IsSaneDate(date);
+        }
+
+        if (DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+        {
+            date = date.Date;
+            return IsSaneDate(date);
+        }
+
+        return false;
+    }
+
+    private static bool IsSaneDate(DateTime d) => d.Year >= 2000 && d.Year <= 2100;
+
+    private static string NormalizeHeader(string header)
+    {
+        var sb = new StringBuilder(header.Length);
+        foreach (var ch in header)
+            if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+        return sb.ToString();
     }
 
     private static string CleanPhone(string value)
@@ -177,33 +310,62 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
     private static string? NullIfEmpty(string value) =>
         string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static List<string> ParseCsvLine(string line)
+    // Full CSV parser: handles quoted commas, escaped quotes ("") and line breaks inside quotes.
+    private static List<List<string>> ParseCsv(string text)
     {
-        var values = new List<string>();
+        var rows = new List<List<string>>();
+        var row = new List<string>();
         var value = new StringBuilder();
         var quoted = false;
 
-        for (var i = 0; i < line.Length; i++)
+        for (var i = 0; i < text.Length; i++)
         {
-            var ch = line[i];
-            if (ch == '"')
+            var ch = text[i];
+
+            if (quoted)
             {
-                if (quoted && i + 1 < line.Length && line[i + 1] == '"')
+                if (ch == '"')
                 {
-                    value.Append('"');
-                    i++;
+                    if (i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        value.Append('"');
+                        i++;
+                    }
+                    else quoted = false;
                 }
-                else quoted = !quoted;
+                else value.Append(ch);
+                continue;
             }
-            else if (ch == ',' && !quoted)
+
+            switch (ch)
             {
-                values.Add(value.ToString());
-                value.Clear();
+                case '"':
+                    quoted = true;
+                    break;
+                case ',':
+                    row.Add(value.ToString());
+                    value.Clear();
+                    break;
+                case '\r':
+                    break;
+                case '\n':
+                    row.Add(value.ToString());
+                    value.Clear();
+                    rows.Add(row);
+                    row = new List<string>();
+                    break;
+                default:
+                    value.Append(ch);
+                    break;
             }
-            else value.Append(ch);
         }
 
-        values.Add(value.ToString());
-        return values;
+        if (value.Length > 0 || row.Count > 0)
+        {
+            row.Add(value.ToString());
+            rows.Add(row);
+        }
+
+        return rows;
     }
 }

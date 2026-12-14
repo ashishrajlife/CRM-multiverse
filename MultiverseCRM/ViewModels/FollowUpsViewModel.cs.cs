@@ -25,8 +25,9 @@ public class FollowUpsViewModel
 
     public List<FollowUpRow> Rows { get; set; } = new();
 
-    public List<string> StaffOptions { get; set; } = new();
+      public List<string> StaffOptions { get; set; } = new();
     public string? StaffFilter { get; set; }
+    public string? StatusFilter { get; set; }
     public int ClosedCount { get; set; }
 }
 
@@ -47,4 +48,5 @@ public class FollowUpRow
     public int DaysFromToday { get; set; }
     public string Bucket { get; set; } = "";
     public bool IsClosed { get; set; }
+    public string DueText { get; set; } = "";
 }

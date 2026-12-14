@@ -184,6 +184,7 @@
             .app-footer-inner { font-size: 0.72rem; }
         }
     </style>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
 </head>
 <body>
     <div class="app-shell">
@@ -964,6 +965,128 @@
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+    <script>
+    window.IST_NOW_ISO = '@IstTime.ToIst(DateTime.UtcNow).ToString("yyyy-MM-ddTHH:mm")';
+</script>
+<script>
+window.initDt12 = function (el, opts) {
+    if (!el) return null;
+    if (el._flatpickr) return el._flatpickr;
+
+    var PANEL_W = 132;
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+    function mkItem(label, value) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'fp-titem';
+        b.setAttribute('data-v', value);
+        b.textContent = label;
+        return b;
+    }
+
+    function baseNow() {
+        var s = window.IST_NOW_ISO;
+        var d = s ? new Date(s) : new Date();
+        return isNaN(d.getTime()) ? new Date() : d;
+    }
+
+    function sync(inst) {
+        var panel = inst._fpPanel;
+        if (!panel) return;
+        var d = inst.selectedDates[0], want = { h: null, m: null, p: null };
+        if (d) {
+            var h = d.getHours();
+            want.h = String(h % 12 || 12);
+            want.m = String(d.getMinutes());
+            want.p = h >= 12 ? 'PM' : 'AM';
+        }
+        panel.querySelectorAll('.fp-tcol').forEach(function (col) {
+            var k = col.getAttribute('data-k'), list = col.querySelector('.fp-tlist'), active = null;
+            list.querySelectorAll('.fp-titem').forEach(function (it) {
+                var on = want[k] !== null && it.getAttribute('data-v') === want[k];
+                it.classList.toggle('active', on);
+                if (on) active = it;
+            });
+            if (active) list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2;
+        });
+    }
+
+    function place(inst) {
+        var cal = inst.calendarContainer;
+        cal.classList.remove('fp-left', 'fp-below');
+        var host = inst.input.closest('.modal-body') || document.documentElement;
+        var hr = host.getBoundingClientRect();
+        var vw = document.documentElement.clientWidth || window.innerWidth;
+        var rightLimit = Math.min(hr.right || vw, vw) - 8;
+        var leftLimit = Math.max(hr.left || 0, 0) + 8;
+        var c = cal.getBoundingClientRect();
+        if (!c.width) return;
+        if (c.right + 3 + PANEL_W > rightLimit) {
+            cal.classList.add(c.left - 3 - PANEL_W >= leftLimit ? 'fp-left' : 'fp-below');
+        }
+    }
+
+    function build(inst) {
+        var cal = inst.calendarContainer;
+        cal.classList.add('fp-custom');
+
+        var panel = document.createElement('div');
+        panel.className = 'fp-timepanel';
+        panel.innerHTML =
+            '<div class="fp-tcol" data-k="h"><div class="fp-thead">HH</div><div class="fp-tlist"></div></div>' +
+            '<div class="fp-tcol" data-k="m"><div class="fp-thead">MM</div><div class="fp-tlist"></div></div>' +
+            '<div class="fp-tcol" data-k="p"><div class="fp-thead">&nbsp;</div><div class="fp-tlist"></div></div>';
+        var lists = panel.querySelectorAll('.fp-tlist'), i;
+        for (i = 1; i <= 12; i++) lists[0].appendChild(mkItem(pad(i), String(i)));
+        for (i = 0; i < 60; i++) lists[1].appendChild(mkItem(pad(i), String(i)));
+        lists[2].appendChild(mkItem('AM', 'AM'));
+        lists[2].appendChild(mkItem('PM', 'PM'));
+
+        panel.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('.fp-titem') : null;
+            if (!b) return;
+            e.preventDefault();
+            var k = b.closest('.fp-tcol').getAttribute('data-k'), v = b.getAttribute('data-v');
+            var base = inst.selectedDates[0] || baseNow();
+            var h24 = base.getHours(), min = base.getMinutes();
+            var pm = h24 >= 12, h12 = h24 % 12 || 12;
+            if (k === 'h') h12 = parseInt(v, 10);
+            else if (k === 'm') min = parseInt(v, 10);
+            else pm = (v === 'PM');
+            var d = new Date(base.getFullYear(), base.getMonth(), base.getDate(), (h12 % 12) + (pm ? 12 : 0), min, 0, 0);
+            var mn = inst.config.minDate;
+            if (mn && d < mn) d = new Date(mn.getTime());
+            inst.setDate(d, true);
+            sync(inst);
+        });
+
+        cal.appendChild(panel);
+        inst._fpPanel = panel;
+    }
+
+    return flatpickr(el, Object.assign({
+        enableTime: true,
+        time_24hr: false,
+        dateFormat: "Y-m-d\\TH:i",       // server ko 24h value
+        altInput: true,
+        altInputClass: "form-control",
+        altFormat: "d M Y, h:i K",       // user ko: 20 Dec 2026, 3:30 PM
+        allowInput: false,
+        minuteIncrement: 1,
+        disableMobile: true,
+        static: true,
+        onReady: function (s, str, inst) { build(inst); },
+        onOpen: function (s, str, inst) { place(inst); sync(inst); },
+        onChange: function (s, str, inst) { sync(inst); },
+        onValueUpdate: function (s, str, inst) { sync(inst); }
+    }, opts || {}));
+};
+</script>
     @await RenderSectionAsync("Scripts", required: false)
 
     @if (User.Identity?.IsAuthenticated == true)
@@ -972,4 +1095,18 @@
     }
 
 </body>
+<div id="pageLoader" class="page-loader" role="alert" aria-live="polite" aria-busy="true">
+    <div class="spinner-border text-primary" role="status"></div>
+    <div class="page-loader-text" id="pageLoaderText">Please wait…</div>
+</div>
+
+<script>
+    window.showPageLoader = function (text) {
+        document.getElementById('pageLoaderText').textContent = text || 'Please wait…';
+        document.getElementById('pageLoader').classList.add('show');
+    };
+    window.hidePageLoader = function () {
+        document.getElementById('pageLoader').classList.remove('show');
+    };
+</script>
 </html>
