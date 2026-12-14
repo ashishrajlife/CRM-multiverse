@@ -74,7 +74,8 @@ public class FollowUpsController : Controller
     public async Task<IActionResult> Index(
         string tab = "all",
         string? search = null,
-        string? staff = null,
+       string? staff = null,
+string? status = null,
         string sortBy = "RemarkDate",
         string sortOrder = "asc",
         int page = 1,
@@ -177,6 +178,11 @@ public class FollowUpsController : Controller
             sourceRows = sourceRows.Where(l =>
                 string.Equals(l.Staff, staff, StringComparison.OrdinalIgnoreCase));
         }
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            sourceRows = sourceRows.Where(l =>
+                string.Equals(l.Status, status, StringComparison.OrdinalIgnoreCase));
+        }
 
         bool asc = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase);
         sourceRows = sortBy switch
@@ -236,6 +242,7 @@ public class FollowUpsController : Controller
             SortBy = sortBy,
             SortOrder = sortOrder,
             StaffFilter = staff,
+            StatusFilter = status,
             StaffOptions = staffOptions,
             OverdueCount = overdueRows.Count,
             TodayCount = todayRows.Count,
@@ -572,11 +579,11 @@ public class FollowUpsController : Controller
 
     // Export -- import ---------------
     
-[HttpGet]
-public async Task<IActionResult> Export(
-    string? tab = "all", string? search = null, string? staff = null,
-    CancellationToken ct = default)
-{
+    [HttpGet]
+    public async Task<IActionResult> Export(
+        string? tab = "all", string? search = null, string? staff = null, string? status = null,
+        CancellationToken ct = default)
+    {
     var query = _context.FollowUps
         .AsNoTracking()
         .Include(f => f.Lead)

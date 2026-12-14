@@ -4,7 +4,7 @@ namespace MultiverseCRM.Services;
 
 public interface IFollowUpImportExportService
 {
-    byte[] Export(IReadOnlyList<FollowUp> followUps);
+    byte[] Export(IEnumerable<FollowUp> followUps);
     Task<FollowUpParseResult> ParseAsync(Stream stream, string fileName, CancellationToken ct = default);
 }
 

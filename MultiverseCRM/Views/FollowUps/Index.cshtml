@@ -7,6 +7,7 @@
         $"{baseUrl}?tab={Model.ActiveTab}" +
         (string.IsNullOrEmpty(Model.Search) ? "" : $"&search={Uri.EscapeDataString(Model.Search)}") +
         (string.IsNullOrEmpty(Model.StaffFilter) ? "" : $"&staff={Uri.EscapeDataString(Model.StaffFilter!)}") +
+        (string.IsNullOrEmpty(Model.StatusFilter) ? "" : $"&status={Uri.EscapeDataString(Model.StatusFilter!)}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
     var statusColor = (await Lookups.GetAsync("Status")).ToDictionary(o => o.Value, o => o.Color ?? "#64748b");
 }
@@ -113,26 +114,15 @@
     }
     .fu-action-icon img { width: 18px; height: 18px; object-fit: contain; display: block; }
     .fu-action-icon:hover { background: rgba(47,91,234,.10); transform: translateY(-1px); }
+    @@media (min-width: 768px) and (max-width: 1399.98px) {
+    .kpi-card .card-body { padding: .6rem !important; gap: .5rem !important; }
+    .kpi-card .fs-2 { font-size: 1.4rem !important; }
+}
 </style>
-
-<div class="d-flex gap-2 flex-wrap mb-3">
-    <button type="button" class="btn btn-outline-secondary btn-sm px-3"
-        data-bs-toggle="modal" data-bs-target="#importFollowUpsModal">
-    <i class="bi bi-upload me-1"></i> Import
-</button>
-
-<a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3"
-   href="@Url.Action("Export", "FollowUps", new {
-       tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter
-   })">
-    <i class="bi bi-download me-1"></i> Export
-</a>
-
-</div>
 
 <!-- ═══ STAT CARDS ═══ -->
 <div class="row g-2 g-lg-3 mb-4">
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "all", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "all" ? "kpi-active" : "")" style="--c:#4f46e5">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -145,7 +135,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "today" ? "kpi-active" : "")" style="--c:#f59e0b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -158,7 +148,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "overdue" ? "kpi-active" : "")" style="--c:#ef4444">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -171,7 +161,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "upcoming" ? "kpi-active" : "")" style="--c:#14b8a6">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -184,7 +174,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-xl-3">
+    <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "closed" ? "kpi-active" : "")" style="--c:#64748b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -198,6 +188,19 @@
         </a>
     </div>
 </div>
+@* <div class="d-flex justify-content-end gap-2 flex-wrap mb-2">
+    <button type="button" class="btn btn-outline-secondary btn-sm px-3"
+            data-bs-toggle="modal" data-bs-target="#importFollowUpsModal">
+        <i class="bi bi-upload me-1"></i> Import
+    </button>
+
+    <a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3"
+       href="@Url.Action("Export", "FollowUps", new {
+           tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter, status = Model.StatusFilter,
+       })">
+        <i class="bi bi-download me-1"></i> Export
+    </a>
+</div> *@
 
 <!-- ═══ FILTER BAR ═══ -->
 <div class="card border-0 shadow-sm mb-3">
@@ -205,14 +208,24 @@
         <form method="get" asp-action="Index" class="row g-2 align-items-end">
             <input type="hidden" name="tab" value="@Model.ActiveTab" />
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <div class="col-12 col-lg-5">
+            <div class="col-12 col-lg-4">
                 <label class="form-label small mb-1">Search</label>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
                     <input type="text" name="search" value="@Model.Search" class="form-control border-start-0" placeholder="Name, phone, email, status…" />
                 </div>
             </div>
-            <div class="col-6 col-md-3 col-lg-3">
+            <div class="col-6 col-md-3 col-lg-2">
+                <label class="form-label small mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">All status</option>
+                    @foreach (var st in statusColor.Keys)
+                    {
+                        <option value="@st" selected="@(string.Equals(Model.StatusFilter, st, StringComparison.OrdinalIgnoreCase))">@st</option>
+                    }
+                </select>
+            </div>
+            <div class="col-6 col-md-3 col-lg-2">
                 <label class="form-label small mb-1">Staff</label>
                 <select name="staff" class="form-select form-select-sm">
                     <option value="">All staff</option>
@@ -1163,6 +1176,35 @@ document.addEventListener('DOMContentLoaded', function () {
             spinner.classList.add('d-none');
         }
     });
+});
+</script>
+<script>
+document.getElementById('exportBtn')?.addEventListener('click', async function (e) {
+    e.preventDefault();
+    showPageLoader('Exporting…');
+    try {
+        const res = await fetch(this.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (!res.ok) throw new Error('Export failed (' + res.status + ')');
+
+        const blob = await res.blob();
+        const cd = res.headers.get('Content-Disposition') || '';
+        const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+        const name = m ? decodeURIComponent(m[1]) : 'followups.xlsx';
+
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+    } catch (err) {
+        console.error('[FollowUps] Export failed:', err);
+        crmToast(err.message || 'Export failed', 'error');
+    } finally {
+        hidePageLoader();
+    }
 });
 </script>
 }
