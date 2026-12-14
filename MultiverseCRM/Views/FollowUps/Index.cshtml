@@ -391,7 +391,7 @@
                                     </td>
                                     <td class="sno-column">@(rowNumber++).</td>
                                     <td class="name-column">
-                                        <div class="d-flex align-items-center gap-2 min-w-0">
+                                        <div class="d-flex flex-column align-items-start gap-1 min-w-0">
                                             @* <span class="lead-avatar flex-shrink-0">@Format.Initials(row.FullName)</span> *@
                                                 <div class="fw-semibold text-truncate">@row.FullName</div>
                                                 <div class="small text-truncate">@row.City@(row.Project != null ? " · " + row.Project : "")</div>
