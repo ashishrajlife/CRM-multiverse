@@ -415,6 +415,8 @@ modelBuilder.Entity<Quotation>(b =>
 
         modelBuilder.Entity<LookupOption>()
             .HasQueryFilter(o => !_tenant.HasTenant || o.TenantId == _tenant.TenantId);
+        
+        modelBuilder.Entity<Role>().HasQueryFilter(e => e.TenantId == _tenant.TenantId);
 
         // Plan
         modelBuilder.Entity<Plan>(b =>

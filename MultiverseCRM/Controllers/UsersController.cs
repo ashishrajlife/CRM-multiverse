@@ -25,7 +25,8 @@ public class UsersController : Controller
         _limits = limits;
     }
     private bool IsAdmin() =>
-        User.FindFirst(ClaimTypes.Role)?.Value == "Admin";
+    User.FindFirst("IsSuperAdmin")?.Value == "true"
+    || User.FindAll("permission").Any(c => c.Value == "users.manage");
 
     // ─── Index ──────────────────────────────────────────
     public async Task<IActionResult> Index()
@@ -71,6 +72,14 @@ public class UsersController : Controller
 
         if (tenant == null) return NotFound();
 
+        // Plan validation
+        if (tenant.Plan == null)
+        {
+            TempData["Toast"] = "Tenant plan not configured. Contact administrator.";
+            TempData["ToastTone"] = "danger";
+            return RedirectToAction(nameof(Index));
+        }
+
         var currentCount = await _context.Users.CountAsync();
         var limit = await _limits.CheckUsersAsync();
         if (limit.Reached)
@@ -79,16 +88,31 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        // Defensive: Admin role ka level 1 aur scope All ensure karein
+        var roles = await _context.Roles
+            .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
+            .OrderBy(r => r.Id)
+            .ToListAsync();
+
+        var adminRole = roles.FirstOrDefault(r =>
+            string.Equals(r.Name, "Admin", StringComparison.OrdinalIgnoreCase));
+        if (adminRole != null && (adminRole.Level != 1 || adminRole.DataScope != "All"))
+        {
+            adminRole.Level = 1;
+            adminRole.DataScope = "All";
+            await _context.SaveChangesAsync();
+        }
+
         var vm = new AddUserViewModel
         {
-            AvailableRoles = await _context.Roles
-                .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
-                .OrderBy(r => r.Id)
+            AvailableRoles = roles
                 .Select(r => new RoleOption
                 {
-                    Id = r.Id, Name = r.Name, Description = r.Description
+                    Id = r.Id,
+                    Name = r.Name,
+                    Description = r.Description
                 })
-                .ToListAsync()
+                .ToList()
         };
 
         return View(vm);
@@ -102,6 +126,7 @@ public class UsersController : Controller
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
 
+        // Plan limit check
         var limit = await _limits.CheckUsersAsync();
         if (limit.Reached)
         {
@@ -109,15 +134,20 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // Reload only roles configured for this tenant
-        vm.AvailableRoles = await _context.Roles
+        // Reload roles (tenant-specific)
+        var roles = await _context.Roles
             .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
+            .ToListAsync();
+
+        vm.AvailableRoles = roles
             .Select(r => new RoleOption
             {
-                Id = r.Id, Name = r.Name, Description = r.Description
+                Id = r.Id,
+                Name = r.Name,
+                Description = r.Description
             })
-            .ToListAsync();
+            .ToList();
 
         // Duplicate username/email within tenant
         if (await _context.Users.AnyAsync(u => u.Username == vm.Username))
@@ -126,32 +156,44 @@ public class UsersController : Controller
         if (await _context.Users.AnyAsync(u => u.Email == vm.Email))
             ModelState.AddModelError(nameof(vm.Email), "Email already registered.");
 
-        // Role must belong to this tenant
-        var role = await _context.Roles
-            .FirstOrDefaultAsync(r => r.Id == vm.RoleId &&
-                                      r.TenantId == _tenant.TenantId &&
-                                      r.Name != "SuperAdmin");
+        // Role validation
+        var role = roles.FirstOrDefault(r => r.Id == vm.RoleId);
         if (role == null)
             ModelState.AddModelError(nameof(vm.RoleId), "Invalid role.");
 
-        // Plan limit
+        // Plan validation
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .Include(t => t.Plan)
             .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
 
+        if (tenant?.Plan == null)
+        {
+            ModelState.AddModelError("", "Tenant plan not configured. Contact administrator.");
+            return View(vm);
+        }
+
         var currentCount = await _context.Users.CountAsync();
-        if (tenant?.Plan != null && currentCount >= tenant.Plan.MaxUsers)
+        if (tenant.Plan != null && currentCount >= tenant.Plan.MaxUsers)
             ModelState.AddModelError("", $"Plan limit reached ({tenant.Plan.MaxUsers} users).");
 
         if (!ModelState.IsValid)
             return View(vm);
+
+        // Defensive: Admin role ka level 1 aur scope All ensure karein
+        if (role != null && string.Equals(role.Name, "Admin", StringComparison.OrdinalIgnoreCase)
+            && (role.Level != 1 || role.DataScope != "All"))
+        {
+            role.Level = 1;
+            role.DataScope = "All";
+            await _context.SaveChangesAsync();
+        }
 
         var user = new User
         {
             TenantId = _tenant.TenantId,
             Username = vm.Username.Trim(),
             Email = vm.Email.Trim(),
-            PasswordHash = vm.Password,   // plain text (temporary)
+            PasswordHash = vm.Password,
             FullName = vm.FullName.Trim(),
             RoleId = vm.RoleId,
             IsActive = true,

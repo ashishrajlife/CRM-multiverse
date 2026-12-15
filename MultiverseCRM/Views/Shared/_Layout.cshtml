@@ -2,69 +2,22 @@
 @using MultiverseCRM.Data
 @inject IAccessService AccessSvc
 @inject IPlanLimitService PlanLimits
-@inject IPlanFeatureService PlanFeatures
 @{
     var cc = ViewContext.RouteData.Values["controller"]?.ToString();
     var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
-    var permissions = User.FindAll("permission").Select(c => c.Value).ToHashSet();
-    var userRole = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "";
 
-    var userLevel = int.TryParse(User.FindFirst("HierarchyLevel")?.Value, out var lvl)
-        ? lvl
-        : RoleTemplates.GetLevel(userRole);
-
-    bool Can(string perm) => isSuperAdmin || permissions.Contains(perm);
-
-    bool CanByHierarchy(string? perm, int maxLevel)
-    {
-        if (isSuperAdmin) return true;
-        if (userLevel > maxLevel) return false;          // hierarchy gate
-        return perm == null || Can(perm);                // permission gate
-    }
-
-    var nav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm, int MaxLevel)[] {
-        ("Dashboard",  "bi-grid-1x2",     "Dashboard",  null,             3),
-        ("Leads",      "bi-funnel",       "Leads",      "leads.view",     3),
-        ("FollowUps",  "bi-alarm",        "Follow-ups", "leads.view",     3),
-        ("Deals",      "bi-briefcase",    "Deals",      "deals.view",     3),
-        ("Projects",   "bi-folder2-open", "Projects",   "projects.view",  3),
-        ("Properties", "bi-house",        "Properties", "projects.view",  3)
-    };
-
-    @* var financialNav = new (string? Ctrl, string Icon, string Label, string? RequiredPerm, int MaxLevel)[] {
-        ("Quotations", "bi-file-earmark-text", "Quotations", "financial.view", 3),
-        ("Invoices",   "bi-receipt",           "Invoices",   "financial.view", 3),
-        ("Payments",   "bi-cash-coin",         "Payments",   "financial.view", 2)
-    };
-
-    var financialControllers = new[] { "FinancialDashboard", "Quotations", "Invoices", "Payments" };
-    var isFinancialPage = financialControllers.Contains(cc);
-    var canSeeFinancial = financialNav.Any(f => CanByHierarchy(f.RequiredPerm, f.MaxLevel));
-
-    var features = await PlanFeatures.GetFeaturesAsync();
-    bool HasFeature(string key) => features.TryGetValue(key, out var enabled) && enabled;
-
-    var showFinancial = canSeeFinancial && HasFeature("Financial");
-    var visibleFinancialNav = financialNav
-    .Where(f => CanByHierarchy(f.RequiredPerm, f.MaxLevel))
-    .ToList(); *@
-
-        // _Layout.cshtml mein @inject IAccessService AccessSvc; add karna mat bhoolna
     var access = await AccessSvc.GetAsync();
-    
-    // Financial group ke liye check
-    var financialModules = ModuleRegistry.All
-        .Where(m => m.Group == "Financial" && access.Can(m))
-        .ToList();
 
+    var coreModules = access.Visible("Core").ToList();
+    var financialModules = access.Visible("Financial").ToList();
+    var addonModules = access.Visible("Addon").ToList();
+
+    var showFinancial = financialModules.Any();
     var financialControllers = financialModules.Select(m => m.Controller).ToArray();
-    var isFinancialPage = cc != null && financialControllers.Contains(cc, StringComparer.OrdinalIgnoreCase);
-    
-    // Plan Feature check
-    var features = await PlanFeatures.GetFeaturesAsync();
-    bool HasFeature(string key) => features.TryGetValue(key, out var enabled) && enabled;
-    var showFinancial = HasFeature("Financial") && financialModules.Any();
+    var isFinancialPage = cc != null &&
+        financialControllers.Contains(cc, StringComparer.OrdinalIgnoreCase);
 
+    var canSeeSettings = !isSuperAdmin && access.HasPermission("settings.manage");
 }
 
 <!DOCTYPE html>
@@ -202,134 +155,75 @@
 
     <!-- 2. Scrollable Nav Area -->
     <ul class="nav flex-column sidebar-nav">
-       
-@if (isSuperAdmin)
-{
-    <li class="nav-item">
-        <a asp-controller="SuperAdmin" asp-action="Index"
-           class="nav-link @(cc == "SuperAdmin" ? "active" : "")">
-            <i class="bi bi-shield-lock"></i>
-            <span>Super Admin</span>
-        </a>
-    </li>
-}
-        else
-        {
-            @* Existing CRM Modules *@
-            @foreach (var n in nav)
-            {
-                if (n.RequiredPerm != null && !Can(n.RequiredPerm))
-                {
-                    continue;
-                }
 
-                if (n.Ctrl != null)
-                {
-                    <li class="nav-item">
-                        <a asp-controller="@n.Ctrl"
-                        asp-action="Index"
-                        class="nav-link @(cc == n.Ctrl ? "active" : "")">
-                            <i class="bi @n.Icon"></i>
-                            <span>@n.Label</span>
-                        </a>
-                    </li>
-                }
-                else
-                {
-                    <li class="nav-item">
-                        <span class="nav-link nav-soon">
-                            <i class="bi @n.Icon"></i>
-                            <span>@n.Label</span>
-                            <em>Soon</em>
-                        </span>
-                    </li>
-                }
-            }
-
-        @* ═══ FINANCIAL ACCORDION GROUP ═══ *@
-        @if (showFinancial && !isSuperAdmin)
-        {
-            <li class="nav-item nav-group @(isFinancialPage ? "is-current" : "")" id="financialGroup">
-                <button type="button" class="nav-group-toggle" aria-expanded="false" aria-haspopup="true">
-                    <i class="bi bi-wallet2"></i>
-                    <span>Financial</span>
-                    <i class="bi bi-chevron-down nav-group-caret"></i>
-                </button>
-                <ul class="nav-group-sub" id="financialSubmenu">
-                 @foreach (var m in financialModules)
-                {
-                    <li class="nav-item">
-                        <a asp-controller="@m.Controller" asp-action="@m.Action"
-                        class="nav-link nav-link-sub @(string.Equals(cc, m.Controller, StringComparison.OrdinalIgnoreCase) ? "active" : "")">
-                            <i class="bi @m.Icon"></i><span>@m.Label</span>
-                        </a>
-                    </li>
-                }
-                </ul>
-            </li>
-        }
-        
-            @* Plan-Based Dummy Modules - Render Only Once *@
-
-            @if (HasFeature("Integrations") && CanByHierarchy("settings.manage", 2))
-            {
-                <li class="nav-item">
-                    <a asp-controller="Integrations"
-                    asp-action="Index"
-                    class="nav-link @(cc == "Integrations" ? "active" : "")">
-                        <i class="bi bi-plug"></i>
-                        <span>Integrations</span>
-                    </a>
-                </li>
-            }
-            @if (HasFeature("Marketing") && CanByHierarchy("leads.view", 2))
-            {
-                var isMarketing = ViewContext.RouteData.Values["controller"]?.ToString() == "Marketing";
-                <li class="nav-item">
-                    <a class="nav-link @(isMarketing ? "active" : "")"
-                    asp-controller="Marketing"
-                    asp-action="Index">
-                        <i class="bi bi-megaphone"></i>
-                        <span>Marketing</span>
-                    </a>
-                </li>
-            }
-
-            @if (HasFeature("Ads") && CanByHierarchy("ads.view", 2))
-            {
-                var isAds = string.Equals(cc, "Ads", StringComparison.OrdinalIgnoreCase);
-                <li class="nav-item">
-                    <a asp-controller="Ads"
-                    asp-action="Index"
-                    class="nav-link @(isAds ? "active" : "")">
-                        <i class="bi bi-graph-up-arrow"></i>
-                        <span>Ads & Performance</span>
-                    </a>
-                </li>
-            }
-               @if (HasFeature("Attendance") && CanByHierarchy(null, 2))
-                {
-                    var isAttendance = ViewContext.RouteData.Values["controller"]?.ToString() == "Attendance";
-                    <li class="nav-item">
-                        <a class="nav-link @(isAttendance ? "active" : "")"
-                        asp-controller="Attendance"
-                        asp-action="Index">
-                            <i class="bi bi-calendar-check"></i>
-                            <span>HR/Attendance</span>
-                        </a>
-                    </li>
-                }
-        }
-        @if (!isSuperAdmin && Can("settings.manage"))
+        @if (isSuperAdmin)
         {
             <li class="nav-item">
-               <a asp-controller="Users" asp-action="Index" class="nav-link @(cc == "Settings" ? "active" : "")">
+                <a asp-controller="SuperAdmin" asp-action="Index"
+                class="nav-link @(cc == "SuperAdmin" ? "active" : "")">
+                    <i class="bi bi-shield-lock"></i>
+                    <span>Super Admin</span>
+                </a>
+            </li>
+        }
+        else
+        {
+            @* Core modules *@
+            @foreach (var m in coreModules)
+            {
+                <li class="nav-item">
+                    <a asp-controller="@m.Controller" asp-action="@m.Action"
+                    class="nav-link @(string.Equals(cc, m.Controller, StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                        <i class="bi @m.Icon"></i><span>@m.Label</span>
+                    </a>
+                </li>
+            }
+
+            @* Financial accordion group *@
+            @if (showFinancial)
+            {
+                <li class="nav-item nav-group @(isFinancialPage ? "is-current" : "")" id="financialGroup">
+                    <button type="button" class="nav-group-toggle" aria-expanded="false">
+                        <i class="bi bi-wallet2"></i><span>Financial</span>
+                        <i class="bi bi-chevron-down nav-group-caret"></i>
+                    </button>
+                    <ul class="nav-group-sub" id="financialSubmenu">
+                        @foreach (var m in financialModules)
+                        {
+                            <li class="nav-item">
+                                <a asp-controller="@m.Controller" asp-action="@m.Action"
+                                class="nav-link nav-link-sub @(string.Equals(cc, m.Controller, StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                                    <i class="bi @m.Icon"></i><span>@m.Label</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                </li>
+            }
+
+            @* Addon modules (plan + permission + level — sab access.Can() se) *@
+            @foreach (var m in addonModules)
+            {
+                <li class="nav-item">
+                    <a asp-controller="@m.Controller" asp-action="@m.Action"
+                    class="nav-link @(string.Equals(cc, m.Controller, StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                        <i class="bi @m.Icon"></i><span>@m.Label</span>
+                    </a>
+                </li>
+            }
+        }
+
+        @if (canSeeSettings)
+        {
+            <li class="nav-item">
+                <a asp-controller="Users" asp-action="Index"
+                class="nav-link @(cc == "Users" ? "active" : "")">
                     <i class="bi bi-gear"></i><span>Settings</span>
                 </a>
             </li>
         }
-    </ul>
 
+        </ul>
     <!-- 3. Fixed Footer (Logout) -->
     <div class="sidebar-footer">
         <a asp-controller="Account" asp-action="Logout" class="btn btn-danger w-100" style="display:flex; align-items:center; justify-content:center; gap:.4rem;">

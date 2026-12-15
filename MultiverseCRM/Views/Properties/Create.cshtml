@@ -146,15 +146,15 @@
                 <div class="row g-3">
                     <div class="col-4">
                         <label class="form-label">Base Price (₹)</label>
-                        <input asp-for="Property.BasePrice" class="form-control" type="number" step="1000" />
+                        <input asp-for="Property.BasePrice" class="form-control" type="number" step="1" min="0" />
                     </div>
                     <div class="col-4">
                         <label class="form-label">Total Price (₹)</label>
-                        <input asp-for="Property.TotalPrice" class="form-control" type="number" step="1000" />
+                        <input asp-for="Property.TotalPrice" class="form-control" type="number" step="1" min="0" />
                     </div>
                     <div class="col-4">
                         <label class="form-label">Price/sqft (₹)</label>
-                        <input asp-for="Property.PricePerSqft" class="form-control" type="number" step="10" />
+                        <input asp-for="Property.PricePerSqft" class="form-control" type="number" step="1" min="0" />
                     </div>
                 </div>
             </div>

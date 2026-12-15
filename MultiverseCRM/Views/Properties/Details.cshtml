@@ -42,14 +42,11 @@
     }
     .pd-header-main { min-width: 0; }
     .pd-back-link {
-        font-size: .82rem;
-        font-weight: 600;
-        color: var(--ink-soft);
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: .35rem;
-        margin-bottom: .5rem;
+        display: inline-flex; align-items: center; gap: .45rem;
+        padding: .45rem .85rem; border-radius: .65rem; font-size: .8rem; font-weight: 600;
+        text-decoration: none; color: var(--mv-text);
+        background: var(--mv-surface); border: 1px solid #d6d6d6;
+        box-shadow: var(--shadow-sm); transition: border-color .18s, background-color .18s, color .18s;
     }
     .pd-back-link:hover { color: var(--ink); }
     .pd-title {
@@ -427,6 +424,80 @@
         .pd-stat-card .val { font-size: 1.1rem; }
         .pd-thumb { width: 4.5rem; height: 3.25rem; }
     }
+    /* ═══ Inline header row ═══════════════════════════════ */
+.pd-head-inline {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem .6rem;
+    min-width: 0;
+}
+.pd-head-inline .pd-back-link {
+    margin-bottom: 0;
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    white-space: nowrap;
+}
+.pd-head-inline .pd-back-link:hover { color: var(--ink); }
+.pd-head-sep {
+    color: var(--ink-soft);
+    opacity: .55;
+    font-weight: 600;
+    user-select: none;
+}
+.pd-head-tag {
+    font-size: .75rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--aqua-deep);
+    white-space: nowrap;
+}
+.pd-head-inline .pd-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -.015em;
+    color: var(--ink);
+    line-height: 1.2;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.pd-head-link {
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--aqua-deep);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+.pd-head-link:hover { text-decoration: underline; }
+.pd-head-loc {
+    font-size: .85rem;
+    color: var(--ink-soft);
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.pd-head-inline .pd-status {
+    margin-left: .25rem;
+}
+
+@@media (max-width: 575.98px) {
+    .pd-head-inline .pd-title { font-size: 1rem; white-space: normal; }
+    .pd-head-inline { gap: .35rem .5rem; }
+}
 </style>
 
 <div class="pd-page">
@@ -434,18 +505,23 @@
     <!-- ═══ Header ═══════════════════════════════════════ -->
     <div class="pd-header">
         <div class="pd-header-main">
-            <a asp-action="Index" class="pd-back-link">
-                <i class="bi bi-arrow-left"></i>Back to Properties
-            </a>
-            <h1 class="pd-title">@p.UnitNumber @(string.IsNullOrEmpty(p.Title) ? "" : "— " + p.Title)</h1>
-            <div class="pd-meta-row">
+            <div class="pd-head-inline">
+                <a asp-action="Index" class="pd-back-link">
+                    <i class="bi bi-arrow-left"></i>Back
+                </a>
+                <span class="pd-head-sep">/</span>
+                <span class="pd-head-tag">Property Overview</span>
+                <span class="pd-head-sep">·</span>
+                <h1 class="pd-title">@p.UnitNumber @(string.IsNullOrEmpty(p.Title) ? "" : "— " + p.Title)</h1>
                 @if (Model.Project != null)
                 {
-                    <a asp-controller="Projects" asp-action="Details" asp-route-id="@Model.Project.Id">
+                    <span class="pd-head-sep">·</span>
+                    <a asp-controller="Projects" asp-action="Details" asp-route-id="@Model.Project.Id" class="pd-head-link">
                         <i class="bi bi-building me-1"></i>@Model.Project.Name
                     </a>
                 }
-                <span>
+                <span class="pd-head-sep">·</span>
+                <span class="pd-head-loc">
                     <i class="bi bi-geo-alt me-1"></i>@(p.Location ?? "")@(p.City != null ? (string.IsNullOrEmpty(p.Location) ? "" : ", ") + p.City : "")
                 </span>
                 <span class="pd-status @statusClass">@p.Status</span>
