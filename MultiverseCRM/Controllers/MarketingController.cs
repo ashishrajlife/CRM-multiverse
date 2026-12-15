@@ -890,7 +890,114 @@ public class MarketingController : Controller
         return RedirectToAction(nameof(Broadcast), new { templateId = tpl.Id });
     }
 
-   [HttpPost]
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateTemplateWithMedia(
+        int id,
+        string name,
+        string channel,
+        string? subject,
+        string body,
+        IFormFile? attachment,
+        bool removeExistingMedia = false,
+        CancellationToken ct = default)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        if (id <= 0 || string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(body))
+        {
+            TempData["Error"] = "Template name and message body are required.";
+            return RedirectToAction(nameof(Broadcast));
+        }
+
+        var tpl = await _context.MarketingTemplates
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == id && t.TenantId == tenantId && t.IsActive, ct);
+
+        if (tpl == null)
+        {
+            TempData["Error"] = "Template not found.";
+            return RedirectToAction(nameof(Broadcast));
+        }
+
+        tpl.Name = name.Trim();
+        tpl.Channel = string.IsNullOrWhiteSpace(channel) ? "WhatsApp" : channel.Trim();
+        tpl.Subject = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim();
+        tpl.Body = body; // Preserve exact user spacing/formatting
+
+        var existingMediaList = await _context.MarketingTemplateMedias
+            .IgnoreQueryFilters()
+            .Where(m => m.TenantId == tenantId && m.MarketingTemplateId == tpl.Id)
+            .ToListAsync(ct);
+
+        if (removeExistingMedia && existingMediaList.Count > 0)
+        {
+            _context.MarketingTemplateMedias.RemoveRange(existingMediaList);
+        }
+
+        if (attachment != null && attachment.Length > 0)
+        {
+            const long maxBytes = 10 * 1024 * 1024; // 10 MB
+            if (attachment.Length > maxBytes)
+            {
+                await _context.SaveChangesAsync(ct);
+                TempData["Error"] = "Template updated, but attachment exceeds 10 MB limit.";
+                return RedirectToAction(nameof(Broadcast), new { templateId = tpl.Id });
+            }
+
+            var ext = Path.GetExtension(attachment.FileName).ToLowerInvariant();
+            var imgExts = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+            var docExts = new[] { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt" };
+
+            string mediaKind;
+            if (imgExts.Contains(ext))
+                mediaKind = "Image";
+            else if (docExts.Contains(ext))
+                mediaKind = "Document";
+            else
+            {
+                await _context.SaveChangesAsync(ct);
+                TempData["Error"] = "Template updated, but unsupported file type was skipped.";
+                return RedirectToAction(nameof(Broadcast), new { templateId = tpl.Id });
+            }
+
+            if (existingMediaList.Count > 0)
+                _context.MarketingTemplateMedias.RemoveRange(existingMediaList);
+
+            var folderRel = $"/uploads/marketing/{tenantId}";
+            var folderAbs = Path.Combine(
+                _env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"),
+                "uploads", "marketing", tenantId.ToString());
+            Directory.CreateDirectory(folderAbs);
+
+            var safeFileName = $"{Guid.NewGuid():N}{ext}";
+            var fullPath = Path.Combine(folderAbs, safeFileName);
+
+            await using (var fs = new FileStream(fullPath, FileMode.Create))
+            {
+                await attachment.CopyToAsync(fs, ct);
+            }
+
+            _context.MarketingTemplateMedias.Add(new MarketingTemplateMedia
+            {
+                TenantId = tenantId,
+                MarketingTemplateId = tpl.Id,
+                MediaKind = mediaKind,
+                FileName = Path.GetFileName(attachment.FileName),
+                RelativeUrl = $"{folderRel}/{safeFileName}",
+                FileSizeBytes = attachment.Length,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+        }
+
+        await _context.SaveChangesAsync(ct);
+        TempData["Success"] = $"Template '{tpl.Name}' updated.";
+        return RedirectToAction(nameof(Broadcast), new { templateId = tpl.Id });
+    }
+
+    [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> StartBulkBroadcast(
         int templateId,

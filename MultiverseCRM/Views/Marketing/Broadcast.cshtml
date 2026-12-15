@@ -265,21 +265,29 @@
         </a>
     </div>
 
-    <!-- Section 1: Template Builder + Live Preview -->
+    <!-- Section 1: Template Builder / Editor + Live Preview -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-lg-6">
-            <div class="bc-card h-100">
+            <div class="bc-card h-100" id="templateEditorCard">
                 <div class="bc-card-header">
-                    <span><i class="bi bi-file-earmark-plus-fill text-primary me-1"></i> Create Message Template</span>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Exact Text Preserved</span>
+                    <span id="tplFormTitle"><i class="bi bi-file-earmark-plus-fill text-primary me-1"></i> Create Message Template</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 d-none" id="btnCancelTplEdit">
+                            <i class="bi bi-x-lg me-1"></i> Cancel Edit
+                        </button>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="tplModeBadge">New</span>
+                    </div>
                 </div>
                 <div class="p-3">
                     <form method="post"
                           asp-controller="Marketing"
                           asp-action="CreateTemplateWithMedia"
+                          data-create-url="@Url.Action("CreateTemplateWithMedia", "Marketing")"
+                          data-update-url="@Url.Action("UpdateTemplateWithMedia", "Marketing")"
                           enctype="multipart/form-data"
                           id="studioTemplateForm">
                         @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" id="tplIdInput" value="0" />
 
                         <div class="mb-2">
                             <label class="form-label small fw-semibold mb-1">Template Name <span class="text-danger">*</span></label>
@@ -308,6 +316,21 @@
                             <input type="file" name="attachment" id="tplAttachmentInput" class="form-control form-control-sm"
                                    accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" />
                             <div class="form-text">Supports images (JPG/PNG/WEBP) &amp; documents (PDF/DOC/XLS up to 10 MB).</div>
+
+                            <!-- Existing attachment indicator when editing -->
+                            <div id="existingMediaBanner" class="mt-2 p-2 rounded-3 bg-light border d-none">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+                                    <div class="d-flex align-items-center gap-2 text-truncate">
+                                        <i class="bi bi-paperclip text-primary"></i>
+                                        <span>Saved file: <strong id="existingMediaFileName"></strong></span>
+                                        <a id="existingMediaLink" href="#" target="_blank" rel="noopener" class="text-decoration-none">Open</a>
+                                    </div>
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="checkbox" name="removeExistingMedia" value="true" id="removeExistingMediaCb" />
+                                        <label class="form-check-label small text-danger fw-semibold" for="removeExistingMediaCb">Remove</label>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -323,7 +346,7 @@
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary btn-sm w-100 py-2 fw-semibold">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 py-2 fw-semibold" id="btnSubmitTemplateForm">
                             <i class="bi bi-check2-circle me-1"></i> Save Template
                         </button>
                     </form>
@@ -413,7 +436,7 @@
         </div>
     </div>
 
-    <!-- Section 2: Saved Templates Library -->
+    <!-- Section 2: Saved Templates Library (Edit & Delete Buttons) -->
     <div class="bc-card mb-4">
         <div class="bc-card-header">
             <span><i class="bi bi-collection-fill text-primary me-1"></i> Saved Templates (@templatesWithMedia.Count)</span>
@@ -426,7 +449,7 @@
                         <th class="text-start">Template</th>
                         <th>Channel</th>
                         <th>Attachment</th>
-                        <th style="width: 120px;">Actions</th>
+                        <th style="width: 150px;" class="text-center">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -462,9 +485,9 @@
                                 <td class="text-center small">
                                     @if (!string.IsNullOrWhiteSpace(t.MediaUrl))
                                     {
-                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                        <a href="@t.MediaUrl" target="_blank" rel="noopener" class="badge bg-info-subtle text-info-emphasis border border-info-subtle text-decoration-none">
                                             <i class="bi bi-paperclip me-1"></i>@t.MediaKind (@t.MediaFileName)
-                                        </span>
+                                        </a>
                                     }
                                     else
                                     {
@@ -472,9 +495,25 @@
                                     }
                                 </td>
                                 <td class="text-center">
-                                    <button type="button" class="btn btn-sm btn-outline-primary btn-preview-saved" data-tpl="@payload" title="Load into Live Preview">
-                                        <i class="bi bi-eye"></i> Preview
-                                    </button>
+                                    <div class="d-inline-flex gap-1">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary btn-edit-saved"
+                                                data-tpl="@payload"
+                                                title="Edit template in builder">
+                                            <i class="bi bi-pencil-square me-1"></i> Edit
+                                        </button>
+                                        <form method="post"
+                                              asp-controller="Marketing"
+                                              asp-action="DeleteTemplate"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Delete this template?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete template">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -484,7 +523,6 @@
         </div>
     </div>
 
-    <!-- Section 3: Bulk Broadcast Queue (10,000+ Leads Ready) + Job Progress -->
     <!-- Section 3: Full-Width Bulk Broadcast Launcher + Broadcast Queue Monitor Below -->
     <div class="bc-card mb-4">
         <div class="bc-card-header">
@@ -682,49 +720,108 @@
             }
         </div>
     </div>
-
-        </div>
-    </div>
 </div>
 
 @section Scripts {
     <script>
-
-        const selectAllCb = document.getElementById('selectAllBroadcastLeads');
-            const hiddenIdsInp = document.getElementById('selectedBroadcastLeadIds');
-            const selectedBadge = document.getElementById('selectedLeadsBadge');
-            const totalMatchedCount = @Model.MatchedLeadsCount;
-
-            function syncSelectedBroadcastLeads() {
-                const checked = Array.from(document.querySelectorAll('.bcast-lead-cb:checked')).map(c => c.value);
-                if (hiddenIdsInp) hiddenIdsInp.value = checked.join(',');
-                if (selectedBadge) {
-                    selectedBadge.textContent = checked.length > 0
-                        ? `${checked.length} selected for bulk broadcast`
-                        : `0 selected (all ${totalMatchedCount.toLocaleString()} matched if none checked)`;
-                }
+        // ═══════════════════════════════════════════════════════
+        // Toast notifications (matches Marketing / Leads site.css)
+        // ═══════════════════════════════════════════════════════
+        const crmToast = (msg, type = 'success', ms = 4000) => {
+            let stack = document.getElementById('crmToastStack');
+            if (!stack) {
+                stack = document.createElement('div');
+                stack.id = 'crmToastStack';
+                stack.className = 'crm-toast-stack';
+                stack.setAttribute('aria-live', 'polite');
+                document.body.appendChild(stack);
             }
+            const isErr = type === 'error';
+            const el = document.createElement('div');
+            el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+            el.setAttribute('role', isErr ? 'alert' : 'status');
+            el.style.setProperty('--t-ms', ms + 'ms');
+            el.innerHTML =
+                '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+                (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+                '<div class="crm-toast__body"></div>' +
+                '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+                '<span class="crm-toast__bar"></span>';
+            el.querySelector('.crm-toast__body').textContent = msg;
 
-            selectAllCb?.addEventListener('change', function () {
-                document.querySelectorAll('.bcast-lead-cb').forEach(cb => cb.checked = selectAllCb.checked);
-                syncSelectedBroadcastLeads();
-            });
+            const close = () => {
+                if (el.classList.contains('is-leaving')) return;
+                el.classList.add('is-leaving');
+                el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+            };
+            el.querySelector('.crm-toast__close').addEventListener('click', close);
+            el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+            stack.appendChild(el);
+        };
 
-            document.addEventListener('change', function (e) {
-                if (e.target.classList?.contains('bcast-lead-cb')) {
-                    const all = Array.from(document.querySelectorAll('.bcast-lead-cb'));
-                    if (selectAllCb) {
-                        selectAllCb.checked = all.length > 0 && all.every(cb => cb.checked);
-                    }
-                    syncSelectedBroadcastLeads();
+        @if (TempData["Success"] is string okMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+        }
+        @if (TempData["Error"] is string errMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+        }
+
+        // ═══════════════════════════════════════════════════════
+        // Broadcast lead checkboxes sync
+        // ═══════════════════════════════════════════════════════
+        const selectAllCb = document.getElementById('selectAllBroadcastLeads');
+        const hiddenIdsInp = document.getElementById('selectedBroadcastLeadIds');
+        const selectedBadge = document.getElementById('selectedLeadsBadge');
+        const totalMatchedCount = @Model.MatchedLeadsCount;
+
+        function syncSelectedBroadcastLeads() {
+            const checked = Array.from(document.querySelectorAll('.bcast-lead-cb:checked')).map(c => c.value);
+            if (hiddenIdsInp) hiddenIdsInp.value = checked.join(',');
+            if (selectedBadge) {
+                selectedBadge.textContent = checked.length > 0
+                    ? `${checked.length} selected for bulk broadcast`
+                    : `0 selected (all ${totalMatchedCount.toLocaleString()} matched if none checked)`;
+            }
+        }
+
+        selectAllCb?.addEventListener('change', function () {
+            document.querySelectorAll('.bcast-lead-cb').forEach(cb => cb.checked = selectAllCb.checked);
+            syncSelectedBroadcastLeads();
+        });
+
+        document.addEventListener('change', function (e) {
+            if (e.target.classList?.contains('bcast-lead-cb')) {
+                const all = Array.from(document.querySelectorAll('.bcast-lead-cb'));
+                if (selectAllCb) {
+                    selectAllCb.checked = all.length > 0 && all.every(cb => cb.checked);
                 }
-            });
+                syncSelectedBroadcastLeads();
+            }
+        });
 
+        // ═══════════════════════════════════════════════════════
+        // Template Create / Edit + Live Device Preview
+        // ═══════════════════════════════════════════════════════
         (function () {
+            const form = document.getElementById('studioTemplateForm');
+            const idInp = document.getElementById('tplIdInput');
+            const nameInp = document.getElementById('tplNameInput');
             const channelSel = document.getElementById('tplChannelSelect');
             const subjectInp = document.getElementById('tplSubjectInput');
             const bodyInp = document.getElementById('tplBodyInput');
             const fileInp = document.getElementById('tplAttachmentInput');
+
+            const formTitle = document.getElementById('tplFormTitle');
+            const modeBadge = document.getElementById('tplModeBadge');
+            const submitBtn = document.getElementById('btnSubmitTemplateForm');
+            const cancelEditBtn = document.getElementById('btnCancelTplEdit');
+
+            const existingBanner = document.getElementById('existingMediaBanner');
+            const existingFileNameEl = document.getElementById('existingMediaFileName');
+            const existingLinkEl = document.getElementById('existingMediaLink');
+            const removeExistingCb = document.getElementById('removeExistingMediaCb');
 
             const modeLabel = document.getElementById('previewModeLabel');
             const waBox = document.getElementById('previewWhatsApp');
@@ -749,9 +846,12 @@
             const emailDocName = document.getElementById('emailDocName');
 
             let uploadedObjectUrl = null;
-            let currentMediaKind = 'None';
-            let currentMediaName = '';
-            let currentMediaUrl = '';
+            let savedMediaKind = 'None';
+            let savedMediaName = '';
+            let savedMediaUrl = '';
+            let activeMediaKind = 'None';
+            let activeMediaName = '';
+            let activeMediaUrl = '';
 
             function sampleRender(raw) {
                 if (!raw) return '';
@@ -769,9 +869,9 @@
             }
 
             function syncAttachments() {
-                const imgSrc = currentMediaUrl || uploadedObjectUrl || '';
-                const hasImg = currentMediaKind === 'Image' && !!imgSrc;
-                const hasDoc = currentMediaKind === 'Document' && !!currentMediaName;
+                const imgSrc = activeMediaUrl || uploadedObjectUrl || '';
+                const hasImg = activeMediaKind === 'Image' && !!imgSrc;
+                const hasDoc = activeMediaKind === 'Document' && !!activeMediaName;
 
                 waImg.classList.toggle('d-none', !hasImg);
                 if (hasImg) waImg.src = imgSrc;
@@ -781,16 +881,16 @@
 
                 waDoc.classList.toggle('d-none', !hasDoc);
                 if (hasDoc) {
-                    waDocName.textContent = currentMediaName;
+                    waDocName.textContent = activeMediaName;
                     waDocMeta.textContent = 'Document Attachment';
                 }
 
                 emailDocChip.classList.toggle('d-none', !hasDoc);
-                if (hasDoc) emailDocName.textContent = currentMediaName;
+                if (hasDoc) emailDocName.textContent = activeMediaName;
 
                 const anyFile = hasImg || hasDoc;
                 smsAttachNote.classList.toggle('d-none', !anyFile);
-                if (anyFile) smsAttachName.textContent = currentMediaName || 'Attachment';
+                if (anyFile) smsAttachName.textContent = activeMediaName || 'Attachment';
             }
 
             function refreshPreview() {
@@ -815,47 +915,124 @@
                 syncAttachments();
             }
 
+            function clearUploadedFile() {
+                if (uploadedObjectUrl) {
+                    URL.revokeObjectURL(uploadedObjectUrl);
+                    uploadedObjectUrl = null;
+                }
+                if (fileInp) fileInp.value = '';
+            }
+
+            function applySavedMediaToActive() {
+                if (removeExistingCb?.checked || !savedMediaUrl) {
+                    activeMediaKind = 'None';
+                    activeMediaName = '';
+                    activeMediaUrl = '';
+                } else {
+                    activeMediaKind = savedMediaKind || 'None';
+                    activeMediaName = savedMediaName || '';
+                    activeMediaUrl = savedMediaUrl || '';
+                }
+            }
+
+            function switchToCreateMode() {
+                if (!form) return;
+                form.action = form.dataset.createUrl || form.action;
+                idInp.value = '0';
+                nameInp.value = '';
+                channelSel.value = 'WhatsApp';
+                subjectInp.value = '';
+                bodyInp.value = '';
+                clearUploadedFile();
+
+                savedMediaKind = 'None';
+                savedMediaName = '';
+                savedMediaUrl = '';
+                activeMediaKind = 'None';
+                activeMediaName = '';
+                activeMediaUrl = '';
+
+                existingBanner?.classList.add('d-none');
+                if (removeExistingCb) removeExistingCb.checked = false;
+
+                formTitle.innerHTML = '<i class="bi bi-file-earmark-plus-fill text-primary me-1"></i> Create Message Template';
+                modeBadge.textContent = 'New';
+                modeBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle';
+                submitBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Template';
+                cancelEditBtn?.classList.add('d-none');
+
+                refreshPreview();
+            }
+
             fileInp?.addEventListener('change', function () {
                 const f = fileInp.files && fileInp.files[0];
-                currentMediaUrl = '';
                 if (uploadedObjectUrl) {
                     URL.revokeObjectURL(uploadedObjectUrl);
                     uploadedObjectUrl = null;
                 }
                 if (!f) {
-                    currentMediaKind = 'None';
-                    currentMediaName = '';
+                    applySavedMediaToActive();
                     refreshPreview();
                     return;
                 }
-                currentMediaName = f.name;
+
+                if (removeExistingCb) removeExistingCb.checked = false;
+                activeMediaUrl = '';
+                activeMediaName = f.name;
                 const lower = f.name.toLowerCase();
                 if (/\.(jpg|jpeg|png|webp|gif)$/.test(lower)) {
-                    currentMediaKind = 'Image';
+                    activeMediaKind = 'Image';
                     uploadedObjectUrl = URL.createObjectURL(f);
                 } else {
-                    currentMediaKind = 'Document';
+                    activeMediaKind = 'Document';
                 }
                 refreshPreview();
             });
 
-            document.querySelectorAll('.btn-preview-saved').forEach(btn => {
+            removeExistingCb?.addEventListener('change', function () {
+                if (fileInp && fileInp.files && fileInp.files.length > 0) return;
+                applySavedMediaToActive();
+                refreshPreview();
+            });
+
+            cancelEditBtn?.addEventListener('click', switchToCreateMode);
+
+            document.querySelectorAll('.btn-edit-saved').forEach(btn => {
                 btn.addEventListener('click', function () {
                     const tpl = JSON.parse(btn.dataset.tpl);
-                    document.getElementById('tplNameInput').value = tpl.name || '';
+                    clearUploadedFile();
+
+                    form.action = form.dataset.updateUrl || form.action;
+                    idInp.value = tpl.id || 0;
+                    nameInp.value = tpl.name || '';
                     channelSel.value = tpl.channel || 'WhatsApp';
                     subjectInp.value = tpl.subject || '';
                     bodyInp.value = tpl.body || '';
 
-                    if (uploadedObjectUrl) {
-                        URL.revokeObjectURL(uploadedObjectUrl);
-                        uploadedObjectUrl = null;
+                    savedMediaKind = tpl.mediaKind || 'None';
+                    savedMediaName = tpl.mediaFileName || '';
+                    savedMediaUrl = tpl.mediaUrl || '';
+                    if (removeExistingCb) removeExistingCb.checked = false;
+
+                    if (savedMediaUrl && savedMediaKind !== 'None') {
+                        existingBanner?.classList.remove('d-none');
+                        if (existingFileNameEl) existingFileNameEl.textContent = `${savedMediaName || 'Attachment'} (${savedMediaKind})`;
+                        if (existingLinkEl) existingLinkEl.href = savedMediaUrl;
+                    } else {
+                        existingBanner?.classList.add('d-none');
                     }
-                    currentMediaKind = tpl.mediaKind || 'None';
-                    currentMediaName = tpl.mediaFileName || '';
-                    currentMediaUrl = tpl.mediaUrl || '';
+
+                    applySavedMediaToActive();
+
+                    formTitle.innerHTML = `<i class="bi bi-pencil-square text-warning me-1"></i> Edit Message Template #${tpl.id}`;
+                    modeBadge.textContent = 'Editing';
+                    modeBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                    submitBtn.innerHTML = '<i class="bi bi-save2 me-1"></i> Update Template';
+                    cancelEditBtn?.classList.remove('d-none');
+
                     refreshPreview();
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    crmToast(`Loaded "${tpl.name}" into editor.`);
+                    document.getElementById('templateEditorCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 });
             });
 
