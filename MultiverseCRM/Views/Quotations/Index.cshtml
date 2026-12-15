@@ -65,7 +65,7 @@
     .q-stat-sub { font-size: .72rem; color: #94a3b8; margin-top: .2rem; }
 
     /* Filter */
-    .q-filter { background: #fff; border: 0.8px solid black; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
+    .q-filter { background: #fff; border: 1px solid #c1bfbf; border-radius: 12px; padding: .65rem .85rem; margin-bottom: 1rem;
                 display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; }
     .q-filter-group { display: flex; flex-direction: column; gap: .2rem; }
     .q-filter-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .05em; color: black; font-weight: 600; margin: 0; }
@@ -78,7 +78,7 @@
         .q-filter-actions { flex: 1 1 100%; }
     }
 
-    .q-table { background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid #8693a3; }
+    .q-table { background: #fff; border-radius: 12px; overflow: hidden; border:  1px solid #c1bfbf; }
     .q-table thead th { background: #f8fafc; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: black;
                         font-weight: 600; border-bottom: 1px solid black; padding: .7rem .75rem; white-space: nowrap; }
     .q-table tbody td { padding: .65rem .75rem; font-size: .85rem; vertical-align: middle; }
@@ -146,8 +146,8 @@
     <div>
         <h4 class="mb-0 fw-bold"></i>Quotations</h4>
     </div>
-    <div class="d-flex gap-2 flex-wrap">
-        <a asp-action="Report" class="btn btn-outline-secondary btn-sm">
+     <div class="d-flex gap-2 flex-wrap">
+     @* <a asp-action="Report" class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-bar-chart me-1"></i> Reports
         </a>
         <a asp-action="Export" class="btn btn-outline-success btn-sm">
@@ -160,6 +160,14 @@
                 <i class="bi bi-plus-lg me-1"></i> New Quotation
             </button>
         }
+        <button type="button" class="btn btn-primary btn-sm px-3"
+                data-bs-toggle="modal" data-bs-target="#createQuotationModal">
+            <i class="bi bi-plus-lg me-1"></i> New Quotation
+        </button>  *@
+            <button type="button" class="btn btn-primary btn-sm px-3"
+                    data-bs-toggle="modal" data-bs-target="#createQuotationModal">
+                <i class="bi bi-plus-lg me-1"></i> New Quotation
+            </button>
     </div>
 </div>
 
@@ -327,49 +335,45 @@
                 @* <td><span class="q-badge @statusClass">@q.Status</span></td> *@
                 <td><span class="q-approval @apprClass">@q.ApprovalStatus</span></td>
                 <td>
-                <div class="q-actions">
-                    <button type="button" class="q-btn btn-view-quotation"
+               <div class="q-actions">
+                <button type="button" class="q-btn btn-view-quotation"
+                        data-quotation='@QuotationJson(q)'
+                        data-bs-toggle="modal" data-bs-target="#viewQuotationModal"
+                        title="View">
+                    <img src="~/logos/eye.png" alt="View" style="width:20px;height:20px;" />
+                </button>
+                <a asp-action="Pdf" asp-route-id="@q.Id" target="_blank" class="q-btn" title="PDF">
+                    <img src="~/logos/document.png" alt="doc" style="width:20px;height:20px;" />
+                </a>
+                <a asp-action="Pdf" asp-route-id="@q.Id" asp-route-download="true" class="q-btn" title="Download PDF">
+                    <img src="~/logos/download.png" alt="download" style="width:20px;height:20px;" />
+                </a>
+
+                @* WhatsApp share — har row par. Approved ho to share, warna draft/PDF bhi bhej sakte hain *@
+                <button type="button" class="q-btn q-wa btn-wa-share"
+                        data-quotation='@QuotationJson(q)'
+                        title="Share on WhatsApp"
+                        @(q.ApprovalStatus == "Rejected" ? "disabled" : "")>
+                    <img src="~/logos/whatsapp.png" alt="whatsapp" style="width:20px;height:20px;" />
+                </button>
+
+                @if (canManage && q.ApprovalStatus != "Approved" && q.ApprovalStatus != "Rejected")
+                {
+                    <button type="button" class="q-btn btn-edit-quotation"
                             data-quotation='@QuotationJson(q)'
-                            data-bs-toggle="modal" data-bs-target="#viewQuotationModal"
-                            title="View">
-                        <img src="~/logos/eye.png" alt="View" style="width:20px;height:20px;" />
+                            data-bs-toggle="modal" data-bs-target="#editQuotationModal"
+                            title="Edit">
+                        <img src="~/logos/pencil.png" alt="EDIT" style="width:20px;height:20px;" />
                     </button>
-                    <a asp-action="Pdf" asp-route-id="@q.Id" target="_blank" class="q-btn" title="PDF">
-                        <img src="~/logos/document.png" alt="doc" style="width:20px;height:20px;" />
-                    </a>
-                    <a asp-action="Pdf" asp-route-id="@q.Id" asp-route-download="true" class="q-btn" title="Download PDF">
-                       <img src="~/logos/download.png" alt="download" style="width:20px;height:20px;" />
-                    </a>
-                    @if (q.ApprovalStatus == "Approved")
-                    {
-                        <button type="button" class="q-btn q-wa btn-wa-share"
-                                data-quotation='@QuotationJson(q)' title="Share on WhatsApp">
-                            <img src="~/logos/whatsapp.png" alt="WhatsApp" style="width:20px;height:20px;" />
-                        </button>
-                    }
-                    else if (q.ApprovalStatus == "Rejected")
-                    {
-                        <span class="q-btn" title="Rejected" style="color:#dc2626;cursor:default;">
-                            <i class="bi bi-x-circle-fill"></i>
-                        </span>
-                    }
-                    @if (canManage && q.ApprovalStatus != "Approved" && q.ApprovalStatus != "Rejected")
-                    {
-                        <button type="button" class="q-btn btn-edit-quotation"
-                                data-quotation='@QuotationJson(q)'
-                                data-bs-toggle="modal" data-bs-target="#editQuotationModal"
-                                title="Edit">
-                             <img src="~/logos/pencil.png" alt="EDIT" style="width:20px;height:20px;" />
-                        </button>
-                        <button type="button" class="q-btn danger btn-delete-quotation"
-                                data-id="@q.Id"
-                                data-title="@q.QuotationNumber"
-                                data-bs-toggle="modal" data-bs-target="#deleteQuotationModal"
-                                title="Delete">
-                            <img src="~/logos/delete.png" alt="delete" style="width:20px;height:20px;" />
-                        </button>
-                    }
-                </div>
+                    <button type="button" class="q-btn danger btn-delete-quotation"
+                            data-id="@q.Id"
+                            data-title="@q.QuotationNumber"
+                            data-bs-toggle="modal" data-bs-target="#deleteQuotationModal"
+                            title="Delete">
+                        <img src="~/logos/delete.png" alt="delete" style="width:20px;height:20px;" />
+                    </button>
+                }
+            </div>
             </td>
             </tr>
             sno++;
@@ -979,7 +983,7 @@
         const waBtn = e.target.closest('.btn-wa-share');
         if (!waBtn) return;
         let q; try { q = JSON.parse(waBtn.dataset.quotation); } catch { return; }
-        if (q.ApprovalStatus !== 'Approved') return;
+        if (q.ApprovalStatus === 'Rejected') return;   // sirf rejected par block
         openShareModal(q);
     });
 
@@ -988,32 +992,76 @@
         const btn = document.getElementById('asShareBtn');
         const phone = waPhone(document.getElementById('asPhone').value);
         if (!phone) { qToast('Enter a valid WhatsApp number.', 'error'); return; }
+
         const tplRaw = document.getElementById('asMessage').value;
         localStorage.setItem(TPL_KEY, tplRaw);
         const text = fillTpl(tplRaw, asQ);
 
-        const file = asBlob ? new File([asBlob], (asQ.QuotationNumber || 'Quotation') + '.pdf', { type: 'application/pdf' }) : null;
+        const file = asBlob
+            ? new File([asBlob], (asQ.QuotationNumber || 'Quotation') + '.pdf', { type: 'application/pdf' })
+            : null;
+
+        // ─── Device detect ───
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent);
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+        // ─── Strategy 1: Native share (mobile — file bhi share hota hai) ───
         const canShareFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
-        const waWin = canShareFile ? null : window.open('', '_blank');
 
         btn.disabled = true;
         try {
             if (canShareFile) {
-                await navigator.share({ files: [file], text, title: asQ.QuotationNumber });
-            } else {
-                if (asBlob) {
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(asBlob);
-                    a.download = (asQ.QuotationNumber || 'Quotation') + '.pdf';
-                    document.body.appendChild(a); a.click(); a.remove();
-                }
-                const url = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(text);
-                if (waWin) waWin.location.href = url; else window.open(url, '_blank');
+                // Mobile: file + text ek saath share (WhatsApp app khulega)
+                await navigator.share({
+                    files: [file],
+                    text: text,
+                    title: asQ.QuotationNumber || 'Quotation'
+                });
+                bootstrap.Modal.getInstance(asModalEl)?.hide();
+                return;
             }
+
+            // ─── Strategy 2: File download + WhatsApp URL open ───
+            if (asBlob) {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(asBlob);
+                a.download = (asQ.QuotationNumber || 'Quotation') + '.pdf';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+            }
+
+            // ─── Build WhatsApp URL (device-aware) ───
+            const encodedText = encodeURIComponent(text);
+            let waUrl;
+
+            if (isIOS) {
+                // iOS: whatsapp:// scheme app kholta hai (agar installed), warna fallback
+                waUrl = 'https://wa.me/' + phone + '?text=' + encodedText;
+            } else if (isMobile) {
+                // Android: wa.me app kholta hai
+                waUrl = 'https://wa.me/' + phone + '?text=' + encodedText;
+            } else {
+                // Desktop: WhatsApp Web (web.whatsapp.com) — direct chat
+                waUrl = 'https://web.whatsapp.com/send?phone=' + phone + '&text=' + encodedText;
+            }
+
+            // ─── Open in new tab (no blank tab issue) ───
+            const a = document.createElement('a');
+            a.href = waUrl;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+
             bootstrap.Modal.getInstance(asModalEl)?.hide();
         } catch (err) {
-            waWin?.close();
-            if (err && err.name !== 'AbortError') qToast('Share failed. Please try again.', 'error');
+            if (err && err.name !== 'AbortError') {
+                qToast('Share failed. Please try again.', 'error');
+            }
         } finally {
             btn.disabled = false;
         }

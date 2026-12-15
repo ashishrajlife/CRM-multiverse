@@ -21,4 +21,12 @@ public class Tenant
 
     [MaxLength(200)]
     public string? ContactEmail { get; set; }
+
+    // ═══ Company Profile (invoice default) ═══
+    [MaxLength(300)] public string? LogoPath { get; set; }
+    [MaxLength(500)] public string? Address { get; set; }
+    [MaxLength(20)] public string? GSTIN { get; set; }
+    [MaxLength(20)] public string? PAN { get; set; }
+    [MaxLength(30)] public string? Phone { get; set; }
+    [MaxLength(200)] public string? BillingEmail { get; set; }
 }

@@ -177,35 +177,36 @@ modelBuilder.Entity<Quotation>(b =>
         b.HasIndex(i => new { i.QuotationId, i.SortOrder });
     });
 
-    modelBuilder.Entity<Invoice>(b =>
-    {
-        b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
-        b.HasIndex(i => i.DealId);
-        b.HasIndex(i => i.QuotationId);
-        b.HasIndex(i => i.Status);
-        b.HasIndex(i => i.ApprovalStatus);
-        b.HasIndex(i => i.DueDate);
+  modelBuilder.Entity<Invoice>(b =>
+{
+    b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
+    b.HasIndex(i => i.DealId);
+    b.HasIndex(i => i.QuotationId);
+    b.HasIndex(i => i.Status);
+    b.HasIndex(i => i.ApprovalStatus);
+    b.HasIndex(i => i.DueDate);
 
-        b.HasOne(i => i.Deal)
+    // Deal optional (nullable)
+    b.HasOne(i => i.Deal)
         .WithMany()
         .HasForeignKey(i => i.DealId)
-        .OnDelete(DeleteBehavior.Restrict);
+        .OnDelete(DeleteBehavior.SetNull);
 
-        b.HasOne(i => i.Quotation)
+    b.HasOne(i => i.Quotation)
         .WithMany()
         .HasForeignKey(i => i.QuotationId)
         .OnDelete(DeleteBehavior.SetNull);
 
-        b.HasMany(i => i.Items)
+    b.HasMany(i => i.Items)
         .WithOne(x => x.Invoice)
         .HasForeignKey(x => x.InvoiceId)
         .OnDelete(DeleteBehavior.Cascade);
 
-        b.HasMany(i => i.Payments)
+    b.HasMany(i => i.Payments)
         .WithOne(p => p.Invoice)
         .HasForeignKey(p => p.InvoiceId)
         .OnDelete(DeleteBehavior.Cascade);
-    });
+});
 
     modelBuilder.Entity<InvoiceItem>(b =>
     {

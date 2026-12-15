@@ -50,8 +50,10 @@
 <style>
     .badge-soft-info { background: #dbeafe; color: #1e40af; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
 </style>
+
+
 <!-- KPI strip -->
-<div class="deal-kpi">
+<div class="deal-kpi-row">
     <div class="kpi-card">
         <div class="card-body">
             <div class="kpi-icon" style="--c:#5CD1FF"><i class="bi bi-briefcase"></i></div>
@@ -77,7 +79,6 @@
         </div>
     </div>
 </div>
-
 <form method="get" asp-action="Index" class="deals-filters" id="dealFilterForm">
     <input type="hidden" name="sortBy" value="@Model.SortBy" />
     <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
@@ -585,6 +586,96 @@
     [data-theme="dark"] .deal-notes-tip__head { background: rgba(92,209,255,.14); color: #e2e8f0; border-bottom-color: rgba(255,255,255,.12); }
     .badge-soft-danger { background: #fee2e2; color: #991b1b; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
     .badge-soft-warning { background: #fef3c7; color: #92400e; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+/* ═══ KPI row — 4 cards in single row ═══ */
+.deal-kpi-row {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .75rem;
+    margin-bottom: 1rem;
+}
+.deal-kpi-row > [class*="col-"] {
+    display: flex;
+    min-width: 0;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    flex: none !important;
+}
+.deal-kpi-row .kpi-card {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid rgba(15,23,42,.08);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(15,23,42,.06);
+    overflow: hidden;
+}
+.deal-kpi-row .kpi-card .card-body {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .9rem 1rem;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.deal-kpi-row .kpi-card .kpi-icon {
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: .75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--c, #5CD1FF) 14%, transparent);
+    color: var(--c, #5CD1FF);
+    font-size: 1.15rem;
+}
+.deal-kpi-row .kpi-card .card-body > div:last-child {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.deal-kpi-row .kpi-card .card-body > div:last-child > div:first-child {
+    font-size: .72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--ink-soft, #64748b);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.deal-kpi-row .kpi-card .card-body > div:last-child > .fs-2 {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--ink, #0f172a);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+[data-theme="dark"] .deal-kpi-row .kpi-card {
+    background: #0E1A28;
+    border-color: rgba(255,255,255,.08);
+}
+[data-theme="dark"] .deal-kpi-row .kpi-card .card-body > div:last-child > div:first-child {
+    color: #94a3b8;
+}
+[data-theme="dark"] .deal-kpi-row .kpi-card .card-body > div:last-child > .fs-2 {
+    color: #e2e8f0;
+}
+
+@@media (max-width: 767.98px) {
+    .deal-kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@@media (max-width: 420px) {
+    .deal-kpi-row {
+        grid-template-columns: 1fr;
+    }
+}
 </style>
 
 @section Scripts {

@@ -8,8 +8,9 @@ public class Invoice : ITenantEntity
     public int Id { get; set; }
     public int TenantId { get; set; }
 
-    public int DealId { get; set; }
-    public Deal Deal { get; set; } = null!;
+    // Deal optional — manual invoice bhi ban sake
+    public int? DealId { get; set; }
+    public Deal? Deal { get; set; }
 
     public int? QuotationId { get; set; }
     public Quotation? Quotation { get; set; }
@@ -18,6 +19,32 @@ public class Invoice : ITenantEntity
     public DateTime InvoiceDate { get; set; } = DateTime.UtcNow;
     public DateTime? DueDate { get; set; }
 
+    // ═══ Company (From) — snapshot at invoice time ═══
+    [MaxLength(200)] public string? CompanyName { get; set; }
+    [MaxLength(300)] public string? CompanyLogoPath { get; set; }
+    [MaxLength(500)] public string? CompanyAddress { get; set; }
+    [MaxLength(20)] public string? CompanyGSTIN { get; set; }
+    [MaxLength(20)] public string? CompanyPAN { get; set; }
+    [MaxLength(200)] public string? CompanyEmail { get; set; }
+    [MaxLength(30)] public string? CompanyPhone { get; set; }
+
+    // ═══ Customer (Bill To) — snapshot ═══
+    [MaxLength(200)] public string? CustomerName { get; set; }
+    [MaxLength(30)] public string? CustomerPhone { get; set; }
+    [MaxLength(200)] public string? CustomerEmail { get; set; }
+    [MaxLength(500)] public string? CustomerBillingAddress { get; set; }
+    [MaxLength(20)] public string? CustomerGSTIN { get; set; }
+
+    // ═══ Property / Project — snapshot ═══
+    [MaxLength(200)] public string? ProjectName { get; set; }
+    [MaxLength(50)] public string? UnitNumber { get; set; }
+    [MaxLength(50)] public string? PropertyType { get; set; }
+    [MaxLength(20)] public string? BHK { get; set; }
+    [Column(TypeName = "decimal(18,2)")] public decimal? AreaSqft { get; set; }
+    [MaxLength(200)] public string? Location { get; set; }
+    [MaxLength(50)] public string? DealReference { get; set; }
+
+    // ═══ Amounts ═══
     [Column(TypeName = "decimal(18,2)")] public decimal SubTotal { get; set; }
     [Column(TypeName = "decimal(5,2)")] public decimal TaxPercent { get; set; } = 5m;
     [Column(TypeName = "decimal(18,2)")] public decimal TaxAmount { get; set; }
@@ -27,10 +54,12 @@ public class Invoice : ITenantEntity
     [Column(TypeName = "decimal(18,2)")] public decimal BalanceDue { get; set; }
 
     [MaxLength(20)] public string Status { get; set; } = "Draft";
-    // Draft, Sent, PartiallyPaid, Paid, Overdue, Cancelled
 
     [MaxLength(1000)] public string? Notes { get; set; }
     [MaxLength(2000)] public string? TermsAndConditions { get; set; }
+
+    // ═══ Custom fields visibility (JSON array of field keys) ═══
+    [MaxLength(1000)] public string? IncludedFieldsJson { get; set; }
 
     // ═══ Approval workflow ═══
     [MaxLength(20)] public string ApprovalStatus { get; set; } = "Pending";
