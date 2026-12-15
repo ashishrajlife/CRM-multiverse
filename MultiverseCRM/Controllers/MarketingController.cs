@@ -12,10 +12,12 @@ namespace MultiverseCRM.Controllers;
 public class MarketingController : Controller
 {
     private readonly AppDbContext _context;
+    private readonly IWebHostEnvironment _env;
 
-    public MarketingController(AppDbContext context)
+    public MarketingController(AppDbContext context, IWebHostEnvironment env)
     {
         _context = context;
+        _env = env;
     }
 
     public class CampaignRowVm
@@ -64,6 +66,7 @@ public class MarketingController : Controller
         public int ActiveCampaignsCount { get; set; }
         public decimal TotalBudget { get; set; }
         public int TotalMarketingLeads { get; set; }
+        public int TotalWonLeads { get; set; }
         public decimal AvgCostPerLead { get; set; }
 
         // Campaigns (Server-Paged)
@@ -113,6 +116,18 @@ public class MarketingController : Controller
             "broadcast" => "broadcast",
             _ => "campaigns"
         };
+
+        if (string.Equals(tab, "broadcast", StringComparison.OrdinalIgnoreCase))
+        {
+            return RedirectToAction(nameof(Broadcast), new
+            {
+                templateId,
+                projectId,
+                leadStatus,
+                page,
+                pageSize
+            });
+        }
 
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
@@ -182,6 +197,7 @@ public class MarketingController : Controller
         var activeCount = allCampaignRows.Count(c => string.Equals(c.Status, "Active", StringComparison.OrdinalIgnoreCase));
         var totalBudget = allCampaignRows.Sum(c => c.Budget);
         var totalLeadsAll = allCampaignRows.Sum(c => c.TotalLeads);
+        var totalWonAll = allCampaignRows.Sum(c => c.WonLeads);
         var avgCpl = totalLeadsAll > 0 ? Math.Round(totalBudget / totalLeadsAll, 2) : 0m;
 
         // 1. Campaigns server-side paging
@@ -306,6 +322,7 @@ public class MarketingController : Controller
             ActiveCampaignsCount = activeCount,
             TotalBudget = totalBudget,
             TotalMarketingLeads = totalLeadsAll,
+            TotalWonLeads = totalWonAll,
             AvgCostPerLead = avgCpl,
 
             Campaigns = pagedCampaigns,
@@ -609,4 +626,565 @@ public class MarketingController : Controller
         TempData["Success"] = $"{matching.Count} template(s) removed.";
         return RedirectToAction(nameof(Index), new { tab = "broadcast" });
     }
+
+    public class BroadcastPageVm
+    {
+        public string TenantName { get; set; } = "";
+        public List<TemplateRowVm> Templates { get; set; } = new();
+        public List<Project> Projects { get; set; } = new();
+        public List<string> LeadStatuses { get; set; } = new();
+
+        public int? SelectedTemplateId { get; set; }
+        public int? SelectedProjectId { get; set; }
+        public string? SelectedLeadStatus { get; set; }
+
+        public int MatchedLeadsCount { get; set; }
+        public List<BroadcastPreviewItemVm> PreviewLeads { get; set; } = new();
+        public int Page { get; set; } = 1;
+        public int PageSize { get; set; } = 10;
+        public int TotalCount { get; set; }
+
+        public List<MarketingBroadcastJob> RecentJobs { get; set; } = new();
+    }
+
+    public class TemplateWithMediaVm : TemplateRowVm
+    {
+        public string? MediaKind { get; set; }
+        public string? MediaFileName { get; set; }
+        public string? MediaUrl { get; set; }
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Broadcast(
+        int? templateId = null,
+        int? projectId = null,
+        string? leadStatus = null,
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken ct = default)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var allowedSizes = new[] { 10, 25, 50, 100 };
+        pageSize = allowedSizes.Contains(pageSize) ? pageSize : 10;
+        page = Math.Max(1, page);
+
+        var tenant = await _context.Tenants
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == tenantId, ct);
+
+        var projects = await _context.Projects
+            .IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId)
+            .OrderBy(p => p.Name)
+            .ToListAsync(ct);
+
+        var rawTemplates = await _context.MarketingTemplates
+            .IgnoreQueryFilters()
+            .Where(t => t.TenantId == tenantId && t.IsActive)
+            .OrderByDescending(t => t.Id)
+            .ToListAsync(ct);
+
+        var tplIds = rawTemplates.Select(t => t.Id).ToList();
+        var mediaMap = await _context.MarketingTemplateMedias
+            .IgnoreQueryFilters()
+            .Where(m => m.TenantId == tenantId && tplIds.Contains(m.MarketingTemplateId))
+            .OrderByDescending(m => m.Id)
+            .ToListAsync(ct);
+
+        var latestMediaByTpl = mediaMap
+            .GroupBy(m => m.MarketingTemplateId)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var templates = rawTemplates.Select(t =>
+        {
+            latestMediaByTpl.TryGetValue(t.Id, out var med);
+            return new TemplateWithMediaVm
+            {
+                Id = t.Id,
+                Name = t.Name,
+                Channel = t.Channel,
+                Subject = t.Subject,
+                Body = t.Body,
+                MediaKind = med?.MediaKind,
+                MediaFileName = med?.FileName,
+                MediaUrl = med?.RelativeUrl
+            };
+        }).ToList();
+
+        var leadStatuses = await _context.Leads
+            .IgnoreQueryFilters()
+            .Where(l => l.TenantId == tenantId && l.Status != null && l.Status != "")
+            .Select(l => l.Status!)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToListAsync(ct);
+
+        var leadsQuery = BuildBroadcastLeadsQuery(tenantId, projectId, leadStatus, projects);
+        var totalMatched = await leadsQuery.CountAsync(ct);
+
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalMatched / (double)pageSize));
+        var safePage = Math.Min(page, totalPages);
+
+        var selectedTpl = templates.FirstOrDefault(t => t.Id == templateId);
+        var selectedProject = projectId.HasValue ? projects.FirstOrDefault(p => p.Id == projectId.Value) : null;
+        var defaultProjectName = selectedProject?.Name ?? "our project";
+        var bodyTemplate = selectedTpl?.Body ?? "";
+
+        var previewLeads = new List<BroadcastPreviewItemVm>();
+        if (templateId.HasValue)
+        {
+            var slice = await leadsQuery
+                .OrderByDescending(l => l.Id)
+                .Skip((safePage - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(ct);
+
+            previewLeads = slice.Select(l =>
+            {
+                var projLabel = !string.IsNullOrWhiteSpace(l.Project) ? l.Project : defaultProjectName;
+                var rendered = RenderTemplateBody(bodyTemplate, l.FullName, projLabel);
+
+                var digitsOnly = new string((l.Phone ?? "").Where(char.IsDigit).ToArray());
+                if (digitsOnly.Length == 10)
+                    digitsOnly = "91" + digitsOnly;
+
+                var waUrl = $"https://wa.me/{digitsOnly}?text={Uri.EscapeDataString(rendered)}";
+                var subjectText = Uri.EscapeDataString(!string.IsNullOrWhiteSpace(selectedTpl?.Subject)
+                    ? selectedTpl!.Subject!
+                    : (!string.IsNullOrWhiteSpace(selectedTpl?.Name) ? selectedTpl!.Name! : "Property Update"));
+
+                var mailtoUrl = !string.IsNullOrWhiteSpace(l.Email)
+                    ? $"mailto:{Uri.EscapeDataString(l.Email.Trim())}?subject={subjectText}&body={Uri.EscapeDataString(rendered)}"
+                    : "";
+
+                return new BroadcastPreviewItemVm
+                {
+                    LeadId = l.Id,
+                    FullName = l.FullName ?? "Lead",
+                    Phone = l.Phone ?? "",
+                    Email = l.Email,
+                    Status = l.Status ?? "-",
+                    RenderedMessage = rendered,
+                    WhatsAppUrl = waUrl,
+                    MailtoUrl = mailtoUrl
+                };
+            }).ToList();
+        }
+
+        var recentJobs = await _context.MarketingBroadcastJobs
+            .IgnoreQueryFilters()
+            .Where(j => j.TenantId == tenantId)
+            .OrderByDescending(j => j.Id)
+            .Take(8)
+            .ToListAsync(ct);
+
+        var vm = new BroadcastPageVm
+        {
+            TenantName = tenant?.Name ?? "Workspace",
+            Templates = templates.Cast<TemplateRowVm>().ToList(),
+            Projects = projects,
+            LeadStatuses = leadStatuses,
+            SelectedTemplateId = templateId,
+            SelectedProjectId = projectId,
+            SelectedLeadStatus = leadStatus,
+            MatchedLeadsCount = totalMatched,
+            PreviewLeads = previewLeads,
+            Page = safePage,
+            PageSize = pageSize,
+            TotalCount = totalMatched,
+            RecentJobs = recentJobs
+        };
+
+        ViewData["TemplatesWithMedia"] = templates;
+        return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> CreateTemplateWithMedia(
+        string name,
+        string channel,
+        string? subject,
+        string body,
+        IFormFile? attachment,
+        CancellationToken ct = default)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(body))
+        {
+            TempData["Error"] = "Template name and message body are required.";
+            return RedirectToAction(nameof(Broadcast));
+        }
+
+        var tpl = new MarketingTemplate
+        {
+            TenantId = tenantId,
+            Name = name.Trim(),
+            Channel = string.IsNullOrWhiteSpace(channel) ? "WhatsApp" : channel.Trim(),
+            Subject = string.IsNullOrWhiteSpace(subject) ? null : subject.Trim(),
+            Body = body, // Preserve exact user spacing/formatting
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.MarketingTemplates.Add(tpl);
+        await _context.SaveChangesAsync(ct);
+
+        if (attachment != null && attachment.Length > 0)
+        {
+            const long maxBytes = 10 * 1024 * 1024; // 10 MB
+            if (attachment.Length > maxBytes)
+            {
+                TempData["Error"] = "Template saved, but attachment exceeds 10 MB limit.";
+                return RedirectToAction(nameof(Broadcast));
+            }
+
+            var ext = Path.GetExtension(attachment.FileName).ToLowerInvariant();
+            var imgExts = new[] { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
+            var docExts = new[] { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt" };
+
+            string mediaKind;
+            if (imgExts.Contains(ext))
+                mediaKind = "Image";
+            else if (docExts.Contains(ext))
+                mediaKind = "Document";
+            else
+            {
+                TempData["Error"] = "Template saved, but unsupported file type was skipped.";
+                return RedirectToAction(nameof(Broadcast));
+            }
+
+            var folderRel = $"/uploads/marketing/{tenantId}";
+            var folderAbs = Path.Combine(_env.WebRootPath ?? Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"), "uploads", "marketing", tenantId.ToString());
+            Directory.CreateDirectory(folderAbs);
+
+            var safeFileName = $"{Guid.NewGuid():N}{ext}";
+            var fullPath = Path.Combine(folderAbs, safeFileName);
+
+            await using (var fs = new FileStream(fullPath, FileMode.Create))
+            {
+                await attachment.CopyToAsync(fs, ct);
+            }
+
+            _context.MarketingTemplateMedias.Add(new MarketingTemplateMedia
+            {
+                TenantId = tenantId,
+                MarketingTemplateId = tpl.Id,
+                MediaKind = mediaKind,
+                FileName = Path.GetFileName(attachment.FileName),
+                RelativeUrl = $"{folderRel}/{safeFileName}",
+                FileSizeBytes = attachment.Length,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+
+            await _context.SaveChangesAsync(ct);
+        }
+
+        TempData["Success"] = "Template saved and ready for preview & broadcast.";
+        return RedirectToAction(nameof(Broadcast), new { templateId = tpl.Id });
+    }
+
+   [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> StartBulkBroadcast(
+        int templateId,
+        int? projectId,
+        string? leadStatus,
+        string? selectedLeadIds = null,
+        int? maxLeads = null,
+        CancellationToken ct = default)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var tpl = await _context.MarketingTemplates
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == templateId && t.TenantId == tenantId && t.IsActive, ct);
+
+        if (tpl == null)
+        {
+            TempData["Error"] = "Please select a valid active template.";
+            return RedirectToAction(nameof(Broadcast));
+        }
+
+        var media = await _context.MarketingTemplateMedias
+            .IgnoreQueryFilters()
+            .Where(m => m.TenantId == tenantId && m.MarketingTemplateId == tpl.Id)
+            .OrderByDescending(m => m.Id)
+            .FirstOrDefaultAsync(ct);
+
+        var projects = await _context.Projects
+            .IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId)
+            .ToListAsync(ct);
+
+        var selectedProject = projectId.HasValue ? projects.FirstOrDefault(p => p.Id == projectId.Value) : null;
+        var defaultProjectName = selectedProject?.Name ?? "our project";
+
+        var parsedIds = (selectedLeadIds ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.TryParse(s, out var id) ? id : 0)
+            .Where(id => id > 0)
+            .Distinct()
+            .ToList();
+
+        var query = BuildBroadcastLeadsQuery(tenantId, projectId, leadStatus, projects);
+
+        if (parsedIds.Count > 0)
+        {
+            query = query.Where(l => parsedIds.Contains(l.Id));
+        }
+
+        query = query.OrderByDescending(l => l.Id);
+
+        if (maxLeads.HasValue && maxLeads.Value > 0)
+            query = query.Take(Math.Min(maxLeads.Value, 50000));
+
+        var leads = await query.Select(l => new
+        {
+            l.Id,
+            l.FullName,
+            l.Phone,
+            l.Email,
+            l.Project
+        }).ToListAsync(ct);
+
+        if (leads.Count == 0)
+        {
+            TempData["Error"] = "No leads matched the selected broadcast criteria.";
+            return RedirectToAction(nameof(Broadcast), new { templateId, projectId, leadStatus });
+        }
+
+        var job = new MarketingBroadcastJob
+        {
+            TenantId = tenantId,
+            TemplateId = tpl.Id,
+            TemplateName = tpl.Name,
+            Channel = tpl.Channel,
+            Subject = tpl.Subject,
+            MessageBody = tpl.Body,
+            MediaKind = media?.MediaKind,
+            MediaFileName = media?.FileName,
+            MediaUrl = media?.RelativeUrl,
+            ProjectId = projectId,
+            LeadStatusFilter = leadStatus,
+            Status = "Queued",
+            TotalCount = leads.Count,
+            CreatedBy = User.Identity?.Name ?? "User",
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+        _context.MarketingBroadcastJobs.Add(job);
+        await _context.SaveChangesAsync(ct);
+
+        var isEmail = string.Equals(tpl.Channel, "Email", StringComparison.OrdinalIgnoreCase);
+
+        const int insertChunkSize = 500;
+        for (int i = 0; i < leads.Count; i += insertChunkSize)
+        {
+            var chunk = leads.Skip(i).Take(insertChunkSize).Select(l =>
+            {
+                var projLabel = !string.IsNullOrWhiteSpace(l.Project) ? l.Project : defaultProjectName;
+                var rendered = RenderTemplateBody(tpl.Body, l.FullName, projLabel);
+                var address = isEmail ? (l.Email ?? "").Trim() : (l.Phone ?? "").Trim();
+
+                return new MarketingBroadcastLog
+                {
+                    JobId = job.Id,
+                    TenantId = tenantId,
+                    LeadId = l.Id,
+                    LeadName = l.FullName ?? "Lead",
+                    RecipientAddress = address,
+                    RenderedMessage = rendered,
+                    DeliveryStatus = "Pending"
+                };
+            }).ToList();
+
+            _context.MarketingBroadcastLogs.AddRange(chunk);
+            await _context.SaveChangesAsync(ct);
+        }
+
+        var modeLabel = parsedIds.Count > 0 ? $"{leads.Count:N0} selected leads" : $"{leads.Count:N0} matched leads";
+        TempData["Success"] = $"Broadcast job #{job.Id} queued for {modeLabel}. Background worker is processing in batches.";
+        return RedirectToAction(nameof(Broadcast), new { templateId, projectId, leadStatus });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ExportExcel(
+        int templateId,
+        int? projectId = null,
+        string? leadStatus = null,
+        CancellationToken ct = default)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var tpl = await _context.MarketingTemplates
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(t => t.Id == templateId && t.TenantId == tenantId && t.IsActive, ct);
+
+        if (tpl == null)
+            return BadRequest("Invalid template.");
+
+        var projects = await _context.Projects
+            .IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId)
+            .ToListAsync(ct);
+
+        var selectedProject = projectId.HasValue ? projects.FirstOrDefault(p => p.Id == projectId.Value) : null;
+        var defaultProjectName = selectedProject?.Name ?? "our project";
+
+        var leads = await BuildBroadcastLeadsQuery(tenantId, projectId, leadStatus, projects)
+            .OrderByDescending(l => l.Id)
+            .Select(l => new { l.Id, l.FullName, l.Phone, l.Email, l.Status, l.Project })
+            .ToListAsync(ct);
+
+        static string XmlEsc(string? s) => System.Security.SecurityElement.Escape(s ?? "") ?? "";
+
+        var rowsXml = new System.Text.StringBuilder();
+        var headers = new[] { "LeadId", "Name", "Phone", "Email", "Status", "Channel", "PersonalizedMessage" };
+        rowsXml.Append("<row>");
+        foreach (var h in headers)
+            rowsXml.Append($"<c t=\"inlineStr\"><is><t>{XmlEsc(h)}</t></is></c>");
+        rowsXml.Append("</row>");
+
+        foreach (var l in leads)
+        {
+            var projLabel = !string.IsNullOrWhiteSpace(l.Project) ? l.Project : defaultProjectName;
+            var msg = RenderTemplateBody(tpl.Body, l.FullName, projLabel);
+            var vals = new[] { l.Id.ToString(), l.FullName, l.Phone, l.Email, l.Status, tpl.Channel, msg };
+            rowsXml.Append("<row>");
+            foreach (var v in vals)
+                rowsXml.Append($"<c t=\"inlineStr\"><is><t xml:space=\"preserve\">{XmlEsc(v)}</t></is></c>");
+            rowsXml.Append("</row>");
+        }
+
+        var sheetXml = $"""
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>{rowsXml}</sheetData>
+</worksheet>
+""";
+
+        var workbookXml = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="BroadcastLeads" sheetId="1" r:id="rId1"/></sheets>
+</workbook>
+""";
+
+        var workbookRelsXml = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+</Relationships>
+""";
+
+        var rootRelsXml = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>
+""";
+
+        var contentTypesXml = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/package/ctypes">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+  <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>
+""";
+
+        using var ms = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void AddEntry(string path, string content)
+            {
+                var entry = zip.CreateEntry(path, System.IO.Compression.CompressionLevel.Fastest);
+                using var sw = new StreamWriter(entry.Open(), System.Text.Encoding.UTF8);
+                sw.Write(content);
+            }
+
+            AddEntry("[Content_Types].xml", contentTypesXml);
+            AddEntry("_rels/.rels", rootRelsXml);
+            AddEntry("xl/workbook.xml", workbookXml);
+            AddEntry("xl/_rels/workbook.xml.rels", workbookRelsXml);
+            AddEntry("xl/worksheets/sheet1.xml", sheetXml);
+        }
+
+        return File(
+            ms.ToArray(),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"broadcast_{tpl.Channel.ToLowerInvariant()}_{DateTime.UtcNow:yyyyMMddHHmm}.xlsx");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> BroadcastJobStatus(int jobId, CancellationToken ct = default)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var job = await _context.MarketingBroadcastJobs
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(j => j.Id == jobId && j.TenantId == tenantId, ct);
+
+        if (job == null)
+            return NotFound();
+
+        var pct = job.TotalCount > 0
+            ? Math.Round((double)job.ProcessedCount * 100.0 / job.TotalCount, 1)
+            : 0.0;
+
+        return Json(new
+        {
+            job.Id,
+            job.Status,
+            job.TotalCount,
+            job.ProcessedCount,
+            job.SentCount,
+            job.FailedCount,
+            job.SkippedCount,
+            percent = pct
+        });
+    }
+    private IQueryable<Lead> BuildBroadcastLeadsQuery(int tenantId, int? projectId, string? leadStatus, List<Project> projects)
+    {
+        var query = _context.Leads
+            .IgnoreQueryFilters()
+            .Where(l => l.TenantId == tenantId);
+
+        if (projectId.HasValue && projectId.Value > 0)
+        {
+            var projName = projects.FirstOrDefault(p => p.Id == projectId.Value)?.Name;
+            query = query.Where(l =>
+                l.ProjectId == projectId.Value ||
+                (projName != null && l.Project != null && l.Project.Contains(projName)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(leadStatus))
+        {
+            query = query.Where(l => l.Status == leadStatus);
+        }
+
+        return query;
+    }
+    private static string RenderTemplateBody(string templateBody, string? fullName, string projectName)
+    {
+        return (templateBody ?? "")
+            .Replace("{{Name}}", string.IsNullOrWhiteSpace(fullName) ? "there" : fullName.Trim(), StringComparison.OrdinalIgnoreCase)
+            .Replace("{{Project}}", string.IsNullOrWhiteSpace(projectName) ? "our project" : projectName.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    
 }

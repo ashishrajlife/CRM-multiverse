@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
 using MultiverseCRM.Middleware;
+using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
 using QuestPDF.Infrastructure;
@@ -64,6 +65,9 @@ builder.Services.AddScoped<IPlanFeatureService, PlanFeatureService>();
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<ILeadIngestionService, LeadIngestionService>();
 builder.Services.AddHostedService<AdsRollupBackgroundService>();
+builder.Services.Configure<BroadcastSettings>(builder.Configuration.GetSection("BroadcastSettings"));
+builder.Services.AddHostedService<MarketingBroadcastWorker>();
+builder.Services.AddScoped<IMarketingChannelDispatcher, DevSimulatedChannelDispatcher>();
 
 
 // builder.Services ke saath (AddControllersWithViews ke aas-paas)
