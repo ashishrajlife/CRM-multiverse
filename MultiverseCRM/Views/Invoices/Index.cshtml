@@ -47,21 +47,99 @@
     .inv-table tbody tr:hover {
         background: #f8fafc;
     }
-    .field-dropdown-menu {
-        width: 340px;
-        max-height: 360px;
-        overflow-y: auto;
-        padding: 10px 12px;
-        font-size: 12.5px;
-    }
-    .field-group-title {
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #1e40af;
-        margin: 6px 0 4px;
-    }
+.field-dropdown-menu {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+    max-height: 420px;
+    overflow-y: auto;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    z-index: 9999;
+    box-sizing: border-box;
+}
+.field-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #1e40af;
+    margin: 6px 0 4px;
+}
+/* Invoice Builder Modal */
+#invoiceBuilderModal .invoice-builder-dialog {
+    max-width: 95vw;
+    width: 95vw;
+    height: 88vh;
+    margin: auto;
+}
+
+#invoiceBuilderModal .invoice-builder-content {
+    height: 88vh;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff;
+    opacity: 1;
+}
+
+/* Fixed Header */
+#invoiceBuilderModal .modal-header {
+    flex-shrink: 0;
+    background: #fff;
+}
+
+/* Scrollable Body */
+#invoiceBuilderModal .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+    overflow-x: hidden;
+    background: #f8fafc;
+    opacity: 1;
+    scrollbar-width: thin;
+    scrollbar-color: #9ca3af #f1f1f1;
+}
+
+/* Fixed Footer */
+#invoiceBuilderModal .modal-footer {
+    flex-shrink: 0;
+    background: #fff;
+}
+
+/* Scrollbar for Chrome / Edge */
+#invoiceBuilderModal .modal-body::-webkit-scrollbar {
+    width: 8px;
+}
+
+#invoiceBuilderModal .modal-body::-webkit-scrollbar-thumb {
+    background: #9ca3af;
+    border-radius: 10px;
+}
+
+#invoiceBuilderModal .modal-body::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+#invoiceBuilderModal .modal-dialog {
+    max-width: 1200px;
+    width: calc(100% - 40px);
+    margin: 1.75rem auto;
+}
+
+#invoiceBuilderModal .modal-content {
+    height: 88vh;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#invoiceBuilderModal .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto !important;
+}
 </style>
 
 @Html.AntiForgeryToken()
@@ -257,17 +335,14 @@
                                 </td>
                                 <td>
                                     <div class="d-inline-flex flex-wrap gap-1">
-                                        <!-- View PDF -->
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-primary btn-view-pdf"
-                                                data-pdf-url="@pdfUrl"
-                                                data-download-url="@pdfDownloadUrl"
-                                                data-title="@inv.InvoiceNumber"
-                                                title="View PDF Invoice">
-                                            <i class="bi bi-file-earmark-pdf"></i>
-                                        </button>
+                                        <a href="@pdfUrl"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="btn btn-sm btn-outline-primary"
+                                            title="View PDF Invoice">
+                                                <i class="bi bi-file-earmark-pdf"></i>
+                                            </a>
 
-                                        <!-- Share via WhatsApp -->
                                         <button type="button"
                                                 class="btn btn-sm btn-outline-success btn-whatsapp-share"
                                                 data-phone="@inv.CustomerPhone"
@@ -280,7 +355,7 @@
                                             <i class="bi bi-whatsapp"></i>
                                         </button>
 
-                                        @if (canManage)
+                                       @if (canManage && inv.ApprovalStatus != "Approved")
                                         {
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-secondary btn-edit-invoice"
@@ -300,7 +375,7 @@
                                             </button>
                                         }
 
-                                        @if (canManage)
+                                      @if (canManage && inv.ApprovalStatus != "Approved")
                                         {
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-danger btn-delete-invoice"
@@ -361,8 +436,8 @@
 
 <!-- ═══════════════════════ CREATE / EDIT INVOICE MODAL ═══════════════════════ -->
 <div class="modal fade" id="invoiceBuilderModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content">
+   <div class="modal-dialog modal-dialog-centered modal-xl">
+    <div class="modal-content invoice-builder-content">
             <div class="modal-header">
                 <h6 class="modal-title mb-0 fw-bold" id="invoiceBuilderTitle">
                     <i class="bi bi-receipt-cutoff text-primary me-1"></i> Create PDF Invoice
@@ -370,19 +445,19 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
 
-            <div class="modal-body" style="font-size: 12.5px; max-height: 76vh; overflow-y: auto;">
+         <div class="modal-body" style="font-size: 12.5px;">
+
                 <input type="hidden" id="invEditId" value="0" />
                 <input type="hidden" id="invQuotationId" value="" />
 
-                <!-- Top Row: Deals Dropdown + Multi-Select Checkbox Dropdown -->
+                <!-- ═══ TOP: Deal + Custom Fields Dropdown ═══ -->
                 <div class="row g-2 mb-3 align-items-end bg-light border rounded p-2">
                     <div class="col-md-6">
                         <label class="form-label small fw-bold mb-1">
-                            Select Deal <span class="text-danger">*</span>
-                            <span class="text-muted fw-normal">(Auto-populates customer, project &amp; items — editable below)</span>
+                            Select Deal <span class="text-muted fw-normal">(optional — leave blank for manual invoice)</span>
                         </label>
                         <select id="invDealId" class="form-select form-select-sm">
-                            <option value="">-- Choose a Deal --</option>
+                            <option value="">— Manual Entry (No Deal) —</option>
                             @foreach (var d in Model.Deals)
                             {
                                 <option value="@d.Id">@d.Label</option>
@@ -393,18 +468,19 @@
                     <div class="col-md-6">
                         <label class="form-label small fw-bold mb-1">
                             Bill &amp; PDF Fields Selector
-                            <span class="text-muted fw-normal">(Uncheck anything to exclude from bill)</span>
+                            <span class="text-muted fw-normal">(Uncheck to exclude from bill)</span>
                         </label>
                         <div class="dropdown w-100">
-                            <button class="btn btn-outline-primary btn-sm dropdown-toggle w-100 d-flex justify-content-between align-items-center"
-                                    type="button"
-                                    id="billFieldsDropdownBtn"
-                                    data-bs-toggle="dropdown"
-                                    data-bs-auto-close="outside"
-                                    aria-expanded="false">
-                                <span><i class="bi bi-ui-checks me-1"></i> <span id="selectedFieldsCountText">All Bill Fields &amp; Items Included</span></span>
+                          <button class="btn btn-outline-primary btn-sm dropdown-toggle w-100 d-flex justify-content-between align-items-center"
+                            type="button"
+                            id="billFieldsDropdownBtn"
+                            data-bs-toggle="dropdown"
+                            data-bs-display="static"
+                            data-bs-auto-close="outside"
+                            aria-expanded="false">
+                                <span><i class="bi bi-ui-checks me-1"></i> <span id="selectedFieldsCountText">All Fields Included</span></span>
                             </button>
-                            <div class="dropdown-menu field-dropdown-menu shadow" aria-labelledby="billFieldsDropdownBtn">
+                            <div class="dropdown-menu field-dropdown-menu shadow" aria-labelledby="billFieldsDropdownBtn" style="width: 360px;">
                                 <div class="d-flex justify-content-between align-items-center border-bottom pb-1 mb-1">
                                     <span class="fw-bold">Customize Bill Contents</span>
                                     <div class="d-flex gap-2">
@@ -413,34 +489,38 @@
                                     </div>
                                 </div>
 
-                                <div class="field-group-title">Customer &amp; Deal Details</div>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerName" checked> <span class="form-check-label">Customer Name</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerPhone" checked> <span class="form-check-label">Customer Phone</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerEmail" checked> <span class="form-check-label">Customer Email</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="DealReference" checked> <span class="form-check-label">Deal Reference #</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Project" checked> <span class="form-check-label">Project Name</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Unit" checked> <span class="form-check-label">Unit / Property Number</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="BHK" checked> <span class="form-check-label">BHK / Configuration</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Area" checked> <span class="form-check-label">Area (Sq.Ft.)</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Location" checked> <span class="form-check-label">Location / City</span></label>
+                                <div class="field-group-title">Company Details</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CompanyDetails" checked> <span class="form-check-label">Show Company Details</span></label>
 
-                                <div class="field-group-title">Invoice Dates &amp; Columns</div>
+                                <div class="field-group-title">Customer &amp; Property</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="CustomerDetails" checked> <span class="form-check-label">Show Customer Details</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="PropertyDetails" checked> <span class="form-check-label">Show Property / Project Details</span></label>
+
+                                <div class="field-group-title">Invoice Dates</div>
                                 <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="InvoiceDate" checked> <span class="form-check-label">Invoice Date</span></label>
                                 <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="DueDate" checked> <span class="form-check-label">Due Date</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Status" checked> <span class="form-check-label">Payment Status Badge</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Description" checked> <span class="form-check-label">Item Description Column</span></label>
+
+                                <div class="field-group-title">Items Table</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="ItemsTable" checked> <span class="form-check-label">Show Items Table</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Description" checked> <span class="form-check-label">Description Column</span></label>
                                 <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Quantity" checked> <span class="form-check-label">Quantity Column</span></label>
                                 <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="UnitCol" checked> <span class="form-check-label">Unit Column</span></label>
                                 <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Rate" checked> <span class="form-check-label">Rate Column</span></label>
 
-                                <div class="field-group-title">Totals &amp; Footer Sections</div>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="SubTotal" checked> <span class="form-check-label">Subtotal Row</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Discount" checked> <span class="form-check-label">Discount Row</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Tax" checked> <span class="form-check-label">GST / Tax Row</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="AmountPaid" checked> <span class="form-check-label">Amount Paid Row</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="BalanceDue" checked> <span class="form-check-label">Balance Due Row</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Notes" checked> <span class="form-check-label">Notes Section</span></label>
-                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Terms" checked> <span class="form-check-label">Terms &amp; Conditions Section</span></label>
+                                <div class="field-group-title">Totals</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="SubTotal" checked> <span class="form-check-label">Subtotal</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Discount" checked> <span class="form-check-label">Discount</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Tax" checked> <span class="form-check-label">GST / Tax</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="AmountPaid" checked> <span class="form-check-label">Amount Paid</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="BalanceDue" checked> <span class="form-check-label">Balance Due</span></label>
+
+                                <div class="field-group-title">Extras</div>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="AmountInWords" checked> <span class="form-check-label">Amount in Words</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="PaymentStatus" checked> <span class="form-check-label">Payment Status</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Notes" checked> <span class="form-check-label">Notes</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Terms" checked> <span class="form-check-label">Terms &amp; Conditions</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="Signature" checked> <span class="form-check-label">Authorized Signature</span></label>
+                                <label class="form-check mb-1"><input class="form-check-input bill-field-chk" type="checkbox" value="ThankYou" checked> <span class="form-check-label">Thank You Line</span></label>
 
                                 <div class="field-group-title">Line Items (Uncheck to Exclude Item)</div>
                                 <div id="dropdownItemCheckboxes" class="small text-muted">
@@ -451,27 +531,117 @@
                     </div>
                 </div>
 
-                <!-- Auto-Populated + Manual Editable Customer & Deal Info -->
-                <div class="row g-2 mb-2">
-                    <div class="col-md-3" data-field-wrap="CustomerName">
-                        <label class="form-label small fw-semibold">Customer / Lead Name</label>
-                        <input type="text" id="invCustomerName" class="form-control form-control-sm" placeholder="Auto-filled from Deal" />
+                <!-- ═══ COMPANY DETAILS (FROM) ═══ -->
+                <div class="card border mb-2" data-field-wrap="CompanyDetails">
+                    <div class="card-header py-1 px-2 bg-light d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small"><i class="bi bi-building me-1"></i>Company Details (From)</span>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="setDefaultCompany" />
+                            <label class="form-check-label small" for="setDefaultCompany">Set as default</label>
+                        </div>
                     </div>
-                    <div class="col-md-3" data-field-wrap="CustomerPhone">
-                        <label class="form-label small fw-semibold">WhatsApp / Phone Number</label>
-                        <input type="text" id="invCustomerPhone" class="form-control form-control-sm" placeholder="e.g. 9876543210" />
-                    </div>
-                    <div class="col-md-3" data-field-wrap="CustomerEmail">
-                        <label class="form-label small fw-semibold">Customer Email</label>
-                        <input type="email" id="invCustomerEmail" class="form-control form-control-sm" placeholder="customer@email.com" />
-                    </div>
-                    <div class="col-md-3" data-field-wrap="Project">
-                        <label class="form-label small fw-semibold">Project / Property</label>
-                        <input type="text" id="invProject" class="form-control form-control-sm" placeholder="Project / Unit" />
+                    <div class="card-body py-2 px-2">
+                        <div class="row g-2">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1">Company Name</label>
+                                <input type="text" id="invCompanyName" class="form-control form-control-sm" placeholder="Ashish Raj & Co." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1">GSTIN</label>
+                                <input type="text" id="invCompanyGSTIN" class="form-control form-control-sm" placeholder="22AAAAA0000A1Z5" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold mb-1">PAN</label>
+                                <input type="text" id="invCompanyPAN" class="form-control form-control-sm" placeholder="AAAAA0000A" />
+                            </div>
+                            <div class="col-md-8">
+                                <label class="form-label small fw-semibold mb-1">Address</label>
+                                <input type="text" id="invCompanyAddress" class="form-control form-control-sm" placeholder="Full office address" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold mb-1">Email</label>
+                                <input type="email" id="invCompanyEmail" class="form-control form-control-sm" placeholder="billing@company.com" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold mb-1">Phone</label>
+                                <input type="text" id="invCompanyPhone" class="form-control form-control-sm" placeholder="9876543210" />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="row g-2 mb-3">
+                <!-- ═══ CUSTOMER DETAILS (BILL TO) ═══ -->
+                <div class="card border mb-2" data-field-wrap="CustomerDetails">
+                    <div class="card-header py-1 px-2 bg-light">
+                        <span class="fw-bold small"><i class="bi bi-person me-1"></i>Bill To (Customer)</span>
+                    </div>
+                    <div class="card-body py-2 px-2">
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Customer Name</label>
+                                <input type="text" id="invCustomerName" class="form-control form-control-sm" placeholder="Full name" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Mobile</label>
+                                <input type="text" id="invCustomerPhone" class="form-control form-control-sm" placeholder="9876543210" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Email</label>
+                                <input type="email" id="invCustomerEmail" class="form-control form-control-sm" placeholder="customer@email.com" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Customer GSTIN</label>
+                                <input type="text" id="invCustomerGSTIN" class="form-control form-control-sm" placeholder="Optional" />
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">Billing Address</label>
+                                <input type="text" id="invCustomerBillingAddress" class="form-control form-control-sm" placeholder="Full billing address" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══ PROPERTY DETAILS ═══ -->
+                <div class="card border mb-2" data-field-wrap="PropertyDetails">
+                    <div class="card-header py-1 px-2 bg-light">
+                        <span class="fw-bold small"><i class="bi bi-house me-1"></i>Property / Project Details</span>
+                    </div>
+                    <div class="card-body py-2 px-2">
+                        <div class="row g-2">
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Project Name</label>
+                                <input type="text" id="invProject" class="form-control form-control-sm" placeholder="Green Valley" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold mb-1">Unit Number</label>
+                                <input type="text" id="invUnitNumber" class="form-control form-control-sm" placeholder="A-101" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold mb-1">Property Type</label>
+                                <input type="text" id="invPropertyType" class="form-control form-control-sm" placeholder="Residential" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small fw-semibold mb-1">BHK</label>
+                                <input type="text" id="invBHK" class="form-control form-control-sm" placeholder="2 BHK" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Location / City</label>
+                                <input type="text" id="invLocation" class="form-control form-control-sm" placeholder="Bandra West, Mumbai" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Area (Sq.Ft.)</label>
+                                <input type="number" step="0.01" min="0" id="invAreaSqft" class="form-control form-control-sm" placeholder="1200" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Deal Reference</label>
+                                <input type="text" id="invDealReference" class="form-control form-control-sm" placeholder="DL-0001" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ═══ DATES + STATUS ═══ -->
+                <div class="row g-2 mb-2">
                     <div class="col-md-3" data-field-wrap="InvoiceDate">
                         <label class="form-label small fw-semibold">Invoice Date</label>
                         <input type="date" id="invDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" />
@@ -480,7 +650,7 @@
                         <label class="form-label small fw-semibold">Due Date</label>
                         <input type="date" id="invDueDate" class="form-control form-control-sm" value="@DateTime.UtcNow.AddDays(15).ToString("yyyy-MM-dd")" />
                     </div>
-                    <div class="col-md-3" data-field-wrap="Status">
+                    <div class="col-md-3">
                         <label class="form-label small fw-semibold">Invoice Status</label>
                         <select id="invStatus" class="form-select form-select-sm">
                             <option value="Draft">Draft</option>
@@ -488,44 +658,43 @@
                             <option value="PartiallyPaid">Partially Paid</option>
                             <option value="Paid">Paid</option>
                             <option value="Overdue">Overdue</option>
+                            <option value="Cancelled">Cancelled</option>
                         </select>
                     </div>
-                    <div class="col-md-3" data-field-wrap="Location">
-                        <label class="form-label small fw-semibold">Location / Unit Info</label>
-                        <input type="text" id="invLocation" class="form-control form-control-sm" placeholder="Unit / City" />
+                </div>
+
+                <!-- ═══ LINE ITEMS ═══ -->
+                <div data-field-wrap="ItemsTable">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold small">Bill Line Items <span class="text-muted fw-normal">(Unchecked rows are excluded)</span></span>
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddInvoiceItem">
+                            <i class="bi bi-plus-circle me-1"></i> Add Line Item
+                        </button>
+                    </div>
+                    <div class="table-responsive border rounded mb-2">
+                        <table class="table table-sm mb-0 align-middle" id="invItemsTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width:42px;" class="text-center">Bill</th>
+                                    <th data-col="Description">Description</th>
+                                    <th style="width:95px;" data-col="Quantity">Qty</th>
+                                    <th style="width:95px;" data-col="UnitCol">Unit</th>
+                                    <th style="width:130px;" data-col="Rate">Rate (₹)</th>
+                                    <th style="width:130px;" class="text-end">Amount (₹)</th>
+                                    <th style="width:44px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="invItemsBody"></tbody>
+                        </table>
                     </div>
                 </div>
 
-                <!-- Line Items Table -->
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-bold">Bill Line Items <span class="text-muted fw-normal">(Unchecked rows are excluded from the PDF bill)</span></span>
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="btnAddInvoiceItem">
-                        <i class="bi bi-plus-circle me-1"></i> Add Line Item
-                    </button>
-                </div>
-                <div class="table-responsive border rounded mb-3">
-                    <table class="table table-sm mb-0 align-middle" id="invItemsTable">
-                        <thead class="table-light">
-                            <tr>
-                                <th style="width:42px;" class="text-center">Bill</th>
-                                <th>Description</th>
-                                <th style="width:95px;">Qty</th>
-                                <th style="width:95px;">Unit</th>
-                                <th style="width:130px;">Rate (&#8377;)</th>
-                                <th style="width:130px;" class="text-end">Amount (&#8377;)</th>
-                                <th style="width:44px;"></th>
-                            </tr>
-                        </thead>
-                        <tbody id="invItemsBody"></tbody>
-                    </table>
-                </div>
-
-                <!-- Totals & Notes -->
+                <!-- ═══ TOTALS + NOTES ═══ -->
                 <div class="row g-3">
                     <div class="col-md-7">
                         <div class="mb-2" data-field-wrap="Notes">
                             <label class="form-label small fw-semibold">Notes on Bill</label>
-                            <textarea id="invNotes" rows="2" class="form-control form-control-sm" placeholder="Payment instructions, bank details, or custom notes..."></textarea>
+                            <textarea id="invNotes" rows="2" class="form-control form-control-sm" placeholder="Payment instructions, bank details..."></textarea>
                         </div>
                         <div data-field-wrap="Terms">
                             <label class="form-label small fw-semibold">Terms &amp; Conditions</label>
@@ -536,10 +705,10 @@
                         <div class="bg-light border rounded p-3">
                             <div class="d-flex justify-content-between mb-2" data-field-wrap="SubTotal">
                                 <span>Subtotal:</span>
-                                <strong id="calcSubTotal">&#8377;0.00</strong>
+                                <strong id="calcSubTotal">₹0.00</strong>
                             </div>
                             <div class="row g-2 align-items-center mb-2" data-field-wrap="Discount">
-                                <div class="col-6">Discount (&#8377;):</div>
+                                <div class="col-6">Discount (₹):</div>
                                 <div class="col-6">
                                     <input type="number" step="0.01" min="0" id="invDiscount" value="0" class="form-control form-control-sm text-end calc-trigger" />
                                 </div>
@@ -552,23 +721,25 @@
                             </div>
                             <div class="d-flex justify-content-between border-top pt-2 mb-2">
                                 <span class="fw-bold text-primary">Grand Total:</span>
-                                <span class="fw-bold text-primary fs-6" id="calcGrandTotal">&#8377;0.00</span>
+                                <span class="fw-bold text-primary fs-6" id="calcGrandTotal">₹0.00</span>
                             </div>
                             <div class="row g-2 align-items-center mb-2" data-field-wrap="AmountPaid">
-                                <div class="col-6">Amount Paid (&#8377;):</div>
+                                <div class="col-6">Amount Paid (₹):</div>
                                 <div class="col-6">
                                     <input type="number" step="0.01" min="0" id="invAmountPaid" value="0" class="form-control form-control-sm text-end calc-trigger" />
                                 </div>
                             </div>
                             <div class="d-flex justify-content-between border-top pt-2" data-field-wrap="BalanceDue">
                                 <span class="fw-bold text-danger">Balance Due:</span>
-                                <span class="fw-bold text-danger" id="calcBalanceDue">&#8377;0.00</span>
+                                <span class="fw-bold text-danger" id="calcBalanceDue">₹0.00</span>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
+            </div><!-- /modal-body -->
+
+            <!-- ═══ MODAL FOOTER ═══ -->
             <div class="modal-footer justify-content-between">
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                 <div class="d-flex gap-2">
@@ -580,405 +751,504 @@
                     </button>
                 </div>
             </div>
-        </div>
-    </div>
-</div>
 
-<!-- ═══════════════════════ PDF VIEWER MODAL ═══════════════════════ -->
-<div class="modal fade" id="pdfPreviewModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-xl modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h6 class="modal-title mb-0 fw-bold" id="pdfPreviewTitle">Invoice PDF</h6>
-                <div class="d-flex gap-2 align-items-center">
-                    <a href="#" id="pdfDownloadBtn" class="btn btn-sm btn-primary">
-                        <i class="bi bi-download me-1"></i> Download PDF
-                    </a>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-            </div>
-            <div class="modal-body p-0" style="height: 78vh;">
-                <iframe id="pdfPreviewFrame" src="" style="width:100%; height:100%; border:none;"></iframe>
-            </div>
-        </div>
-    </div>
-</div>
+        </div><!-- /modal-content -->
+    </div><!-- /modal-dialog -->
+</div><!-- /modal -->
 
 @section Scripts {
 <script>
 (function () {
     'use strict';
 
-    const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
-    const builderModalEl = document.getElementById('invoiceBuilderModal');
-    const builderModal = new bootstrap.Modal(builderModalEl);
-    const pdfModal = new bootstrap.Modal(document.getElementById('pdfPreviewModal'));
+    // ═══ DOM ready hone par modals initialize karein ═══
+    function initModals() {
+        const builderModalEl = document.getElementById('invoiceBuilderModal');
 
-    const itemsBody = document.getElementById('invItemsBody');
-    const dropdownItemCheckboxes = document.getElementById('dropdownItemCheckboxes');
-
-    function formatMoney(n) {
-        return '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
-    function getCheckedFields() {
-        return Array.from(document.querySelectorAll('.bill-field-chk:checked')).map(c => c.value);
-    }
-
-    function syncFieldVisibility() {
-        const checked = new Set(getCheckedFields());
-        document.querySelectorAll('[data-field-wrap]').forEach(el => {
-            const key = el.getAttribute('data-field-wrap');
-            el.style.opacity = checked.has(key) ? '1' : '0.45';
-        });
-
-        const totalFields = document.querySelectorAll('.bill-field-chk').length;
-        const itemChks = document.querySelectorAll('.item-include-chk');
-        const checkedItems = Array.from(itemChks).filter(c => c.checked).length;
-
-        document.getElementById('selectedFieldsCountText').textContent =
-            `${checked.size}/${totalFields} Fields · ${checkedItems}/${itemChks.length} Items on Bill`;
-
-        recalcTotals();
-    }
-
-    function syncItemDropdownList() {
-        const rows = Array.from(itemsBody.querySelectorAll('tr'));
-        if (!rows.length) {
-            dropdownItemCheckboxes.innerHTML = '<div class="text-muted">No line items added yet.</div>';
-            return;
+        if (!builderModalEl) {
+            console.error('[Invoice] #invoiceBuilderModal not found in DOM');
+            return null;
         }
-        dropdownItemCheckboxes.innerHTML = rows.map((tr, idx) => {
-            const chk = tr.querySelector('.item-include-chk');
-            const desc = tr.querySelector('.item-desc').value.trim() || `Line Item #${idx + 1}`;
-            return `<label class="form-check mb-1">
-                <input class="form-check-input dropdown-item-sync" type="checkbox" data-row-idx="${idx}" ${chk.checked ? 'checked' : ''}>
-                <span class="form-check-label text-truncate d-inline-block" style="max-width:260px;">${desc}</span>
-            </label>`;
-        }).join('');
+
+        return {
+            builderModal: bootstrap.Modal.getOrCreateInstance(builderModalEl)
+        };
     }
 
-    function addItemRow(item = {}) {
-        const isInc = item.isIncluded !== false;
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td class="text-center">
-                <input type="checkbox" class="form-check-input item-include-chk" ${isInc ? 'checked' : ''} title="Include this item on bill" />
-            </td>
-            <td><input type="text" class="form-control form-control-sm item-desc" value="${(item.description || '').replace(/"/g, '&quot;')}" placeholder="Item description" /></td>
-            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end item-qty" value="${item.quantity ?? 1}" /></td>
-            <td><input type="text" class="form-control form-control-sm item-unit" value="${(item.unit || 'Unit').replace(/"/g, '&quot;')}" /></td>
-            <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end item-rate" value="${item.rate ?? 0}" /></td>
-            <td class="text-end fw-semibold item-amount">₹0.00</td>
-            <td class="text-center">
-                <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-remove-item" title="Remove"><i class="bi bi-x-circle"></i></button>
-            </td>
-        `;
-        itemsBody.appendChild(tr);
-        syncItemDropdownList();
-        syncFieldVisibility();
-    }
+    function boot() {
+        const modals = initModals();
+        if (!modals) return;
 
-    function recalcTotals() {
-        const checkedFields = new Set(getCheckedFields());
-        let subTotal = 0;
+        const builderModal = modals.builderModal;
 
-        itemsBody.querySelectorAll('tr').forEach(tr => {
-            const included = tr.querySelector('.item-include-chk').checked;
-            tr.style.opacity = included ? '1' : '0.45';
-            const qty = checkedFields.has('Quantity') ? (parseFloat(tr.querySelector('.item-qty').value) || 0) : 1;
-            const rate = checkedFields.has('Rate') ? (parseFloat(tr.querySelector('.item-rate').value) || 0) : 0;
-            const amt = Math.round(qty * rate * 100) / 100;
-            tr.querySelector('.item-amount').textContent = formatMoney(amt);
-            if (included) subTotal += amt;
-        });
+        const billFieldsBtn = document.getElementById('billFieldsDropdownBtn');
 
-        const discount = checkedFields.has('Discount') ? Math.min(subTotal, Math.max(0, parseFloat(document.getElementById('invDiscount').value) || 0)) : 0;
-        const taxable = Math.max(0, subTotal - discount);
-        const taxPct = checkedFields.has('Tax') ? Math.max(0, parseFloat(document.getElementById('invTaxPercent').value) || 0) : 0;
-        const taxAmt = Math.round(taxable * taxPct) / 100;
-        const grandTotal = taxable + taxAmt;
-        const paid = checkedFields.has('AmountPaid') ? Math.max(0, parseFloat(document.getElementById('invAmountPaid').value) || 0) : 0;
-        const due = Math.max(0, grandTotal - paid);
-
-        document.getElementById('calcSubTotal').textContent = formatMoney(subTotal);
-        document.getElementById('calcGrandTotal').textContent = formatMoney(grandTotal);
-        document.getElementById('calcBalanceDue').textContent = formatMoney(due);
-    }
-
-    // Deal Dropdown Auto-Populate
-    document.getElementById('invDealId').addEventListener('change', async function () {
-        const dealId = this.value;
-        if (!dealId) return;
-
-        try {
-            const res = await fetch(`/Invoices/DealDetails/${dealId}`);
-            const data = await res.json();
-            if (!data.ok) return;
-
-            document.getElementById('invQuotationId').value = data.quotationId || '';
-            document.getElementById('invCustomerName').value = data.customerName || '';
-            document.getElementById('invCustomerPhone').value = data.customerPhone || '';
-            document.getElementById('invCustomerEmail').value = data.customerEmail || '';
-            document.getElementById('invProject').value = data.project || '';
-            document.getElementById('invLocation').value = [data.unit, data.location].filter(Boolean).join(' · ');
-            document.getElementById('invDiscount').value = data.discount || 0;
-            document.getElementById('invTaxPercent').value = data.taxPercent ?? 5;
-            document.getElementById('invAmountPaid').value = data.receivedAmount || 0;
-            if (data.notes) document.getElementById('invNotes').value = data.notes;
-
-            itemsBody.innerHTML = '';
-            (data.items || []).forEach(it => addItemRow(it));
-            if (!data.items || !data.items.length) addItemRow();
-
-            if (window.crmToast) window.crmToast('Deal details auto-populated. You can edit any field or uncheck items.', 'success', 3000);
-        } catch (err) {
-            console.error(err);
+        if (billFieldsBtn && window.bootstrap?.Dropdown) {
+            bootstrap.Dropdown.getOrCreateInstance(billFieldsBtn, {
+                autoClose: 'outside',
+                display: 'static'
+            });
         }
-    });
 
-    // Multi-Select Dropdown Checkbox Events
-    document.querySelectorAll('.bill-field-chk').forEach(chk => {
-        chk.addEventListener('change', syncFieldVisibility);
-    });
+        const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
 
-    document.getElementById('btnCheckAllFields').addEventListener('click', e => {
-        e.preventDefault();
-        document.querySelectorAll('.bill-field-chk, .item-include-chk').forEach(c => c.checked = true);
-        syncItemDropdownList();
-        syncFieldVisibility();
-    });
+        const itemsBody = document.getElementById('invItemsBody');
+        const dropdownItemCheckboxes = document.getElementById('dropdownItemCheckboxes');
 
-    document.getElementById('btnUncheckOptionalFields').addEventListener('click', e => {
-        e.preventDefault();
-        const essential = new Set(['CustomerName', 'InvoiceDate', 'Description', 'Quantity', 'Rate', 'SubTotal']);
-        document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = essential.has(c.value));
-        syncFieldVisibility();
-    });
+        if (!itemsBody) { console.error('[Invoice] #invItemsBody missing'); return; }
+        if (!dropdownItemCheckboxes) { console.error('[Invoice] #dropdownItemCheckboxes missing'); return; }
 
-    dropdownItemCheckboxes.addEventListener('change', e => {
-        if (!e.target.classList.contains('dropdown-item-sync')) return;
-        const idx = parseInt(e.target.dataset.rowIdx, 10);
-        const rows = itemsBody.querySelectorAll('tr');
-        if (rows[idx]) {
-            rows[idx].querySelector('.item-include-chk').checked = e.target.checked;
-            syncFieldVisibility();
+        function formatMoney(n) {
+            return '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
-    });
 
-    itemsBody.addEventListener('input', e => {
-        if (e.target.classList.contains('item-desc')) syncItemDropdownList();
-        recalcTotals();
-    });
+        function getCheckedFields() {
+            return Array.from(document.querySelectorAll('.bill-field-chk:checked')).map(c => c.value);
+        }
 
-    itemsBody.addEventListener('change', e => {
-        if (e.target.classList.contains('item-include-chk')) {
+        function syncFieldVisibility() {
+            const checked = new Set(getCheckedFields());
+            document.querySelectorAll('[data-field-wrap]').forEach(el => {
+                const key = el.getAttribute('data-field-wrap');
+                el.style.opacity = checked.has(key) ? '1' : '0.45';
+            });
+
+            const totalFields = document.querySelectorAll('.bill-field-chk').length;
+            const itemChks = document.querySelectorAll('.item-include-chk');
+            const checkedItems = Array.from(itemChks).filter(c => c.checked).length;
+
+            const counterEl = document.getElementById('selectedFieldsCountText');
+            if (counterEl) {
+                counterEl.textContent = `${checked.size}/${totalFields} Fields · ${checkedItems}/${itemChks.length} Items on Bill`;
+            }
+
+            recalcTotals();
+        }
+
+        function syncItemDropdownList() {
+            const rows = Array.from(itemsBody.querySelectorAll('tr'));
+            if (!rows.length) {
+                dropdownItemCheckboxes.innerHTML = '<div class="text-muted">No line items added yet.</div>';
+                return;
+            }
+            dropdownItemCheckboxes.innerHTML = rows.map((tr, idx) => {
+                const chk = tr.querySelector('.item-include-chk');
+                const desc = tr.querySelector('.item-desc').value.trim() || `Line Item #${idx + 1}`;
+                return `<label class="form-check mb-1">
+                    <input class="form-check-input dropdown-item-sync" type="checkbox" data-row-idx="${idx}" ${chk.checked ? 'checked' : ''}>
+                    <span class="form-check-label text-truncate d-inline-block" style="max-width:260px;">${desc}</span>
+                </label>`;
+            }).join('');
+        }
+
+        function addItemRow(item = {}) {
+            const isInc = item.isIncluded !== false;
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="text-center">
+                    <input type="checkbox" class="form-check-input item-include-chk" ${isInc ? 'checked' : ''} title="Include this item on bill" />
+                </td>
+                <td><input type="text" class="form-control form-control-sm item-desc" value="${(item.description || '').replace(/"/g, '&quot;')}" placeholder="Item description" /></td>
+                <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end item-qty" value="${item.quantity ?? 1}" /></td>
+                <td><input type="text" class="form-control form-control-sm item-unit" value="${(item.unit || 'Unit').replace(/"/g, '&quot;')}" /></td>
+                <td><input type="number" step="0.01" min="0" class="form-control form-control-sm text-end item-rate" value="${item.rate ?? 0}" /></td>
+                <td class="text-end fw-semibold item-amount">₹0.00</td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-link text-danger p-0 btn-remove-item" title="Remove"><i class="bi bi-x-circle"></i></button>
+                </td>
+            `;
+            itemsBody.appendChild(tr);
             syncItemDropdownList();
             syncFieldVisibility();
         }
-    });
 
-    itemsBody.addEventListener('click', e => {
-        const rm = e.target.closest('.btn-remove-item');
-        if (rm) {
-            rm.closest('tr').remove();
+        function recalcTotals() {
+            const checkedFields = new Set(getCheckedFields());
+            let subTotal = 0;
+
+            itemsBody.querySelectorAll('tr').forEach(tr => {
+                const included = tr.querySelector('.item-include-chk').checked;
+                tr.style.opacity = included ? '1' : '0.45';
+                const qty = checkedFields.has('Quantity') ? (parseFloat(tr.querySelector('.item-qty').value) || 0) : 1;
+                const rate = checkedFields.has('Rate') ? (parseFloat(tr.querySelector('.item-rate').value) || 0) : 0;
+                const amt = Math.round(qty * rate * 100) / 100;
+                tr.querySelector('.item-amount').textContent = formatMoney(amt);
+                if (included) subTotal += amt;
+            });
+
+            const discount = checkedFields.has('Discount') ? Math.min(subTotal, Math.max(0, parseFloat(document.getElementById('invDiscount').value) || 0)) : 0;
+            const taxable = Math.max(0, subTotal - discount);
+            const taxPct = checkedFields.has('Tax') ? Math.max(0, parseFloat(document.getElementById('invTaxPercent').value) || 0) : 0;
+            const taxAmt = Math.round(taxable * taxPct) / 100;
+            const grandTotal = taxable + taxAmt;
+            const paid = checkedFields.has('AmountPaid') ? Math.max(0, parseFloat(document.getElementById('invAmountPaid').value) || 0) : 0;
+            const due = Math.max(0, grandTotal - paid);
+
+            document.getElementById('calcSubTotal').textContent = formatMoney(subTotal);
+            document.getElementById('calcGrandTotal').textContent = formatMoney(grandTotal);
+            document.getElementById('calcBalanceDue').textContent = formatMoney(due);
+        }
+
+        // Deal Dropdown Auto-Populate
+        document.getElementById('invDealId').addEventListener('change', async function () {
+            const dealId = this.value;
+            if (!dealId) return;
+
+            try {
+                const res = await fetch(`/Invoices/DealDetails/${dealId}`);
+                const data = await res.json();
+                if (!data.ok) return;
+
+                document.getElementById('invQuotationId').value = data.quotationId || '';
+                document.getElementById('invCustomerName').value = data.customerName || '';
+                document.getElementById('invCustomerPhone').value = data.customerPhone || '';
+                document.getElementById('invCustomerEmail').value = data.customerEmail || '';
+                document.getElementById('invProject').value = data.project || '';
+                document.getElementById('invLocation').value = [data.unit, data.location].filter(Boolean).join(' · ');
+                document.getElementById('invDiscount').value = data.discount || 0;
+                document.getElementById('invTaxPercent').value = data.taxPercent ?? 5;
+                document.getElementById('invAmountPaid').value = data.receivedAmount || 0;
+                if (data.notes) document.getElementById('invNotes').value = data.notes;
+
+                itemsBody.innerHTML = '';
+                (data.items || []).forEach(it => addItemRow(it));
+                if (!data.items || !data.items.length) addItemRow();
+
+                if (window.crmToast) window.crmToast('Deal details auto-populated. You can edit any field or uncheck items.', 'success', 3000);
+            } catch (err) {
+                console.error(err);
+            }
+        });
+
+        // Multi-Select Dropdown Checkbox Events
+        document.querySelectorAll('.bill-field-chk').forEach(chk => {
+            chk.addEventListener('change', syncFieldVisibility);
+        });
+
+        document.getElementById('btnCheckAllFields')?.addEventListener('click', e => {
+            e.preventDefault();
+            document.querySelectorAll('.bill-field-chk, .item-include-chk').forEach(c => c.checked = true);
             syncItemDropdownList();
             syncFieldVisibility();
-        }
-    });
+        });
 
-    document.querySelectorAll('.calc-trigger').forEach(el => el.addEventListener('input', recalcTotals));
-    document.getElementById('btnAddInvoiceItem').addEventListener('click', () => addItemRow());
+        document.getElementById('btnUncheckOptionalFields')?.addEventListener('click', e => {
+            e.preventDefault();
+            const essential = new Set(['CustomerName', 'InvoiceDate', 'Description', 'Quantity', 'Rate', 'SubTotal']);
+            document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = essential.has(c.value));
+            syncFieldVisibility();
+        });
 
-    // Open Create Modal
-    document.getElementById('btnOpenCreateInvoice')?.addEventListener('click', () => {
-        document.getElementById('invoiceBuilderTitle').innerHTML = '<i class="bi bi-receipt-cutoff text-primary me-1"></i> Create PDF Invoice';
-        document.getElementById('invEditId').value = '0';
-        document.getElementById('invDealId').value = '';
-        document.getElementById('invQuotationId').value = '';
-        document.getElementById('invCustomerName').value = '';
-        document.getElementById('invCustomerPhone').value = '';
-        document.getElementById('invCustomerEmail').value = '';
-        document.getElementById('invProject').value = '';
-        document.getElementById('invLocation').value = '';
-        document.getElementById('invDiscount').value = '0';
-        document.getElementById('invTaxPercent').value = '5';
-        document.getElementById('invAmountPaid').value = '0';
-        document.getElementById('invNotes').value = '';
-        document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = true);
-        itemsBody.innerHTML = '';
-        addItemRow();
-        builderModal.show();
-    });
+        dropdownItemCheckboxes.addEventListener('change', e => {
+            if (!e.target.classList.contains('dropdown-item-sync')) return;
+            const idx = parseInt(e.target.dataset.rowIdx, 10);
+            const rows = itemsBody.querySelectorAll('tr');
+            if (rows[idx]) {
+                rows[idx].querySelector('.item-include-chk').checked = e.target.checked;
+                syncFieldVisibility();
+            }
+        });
 
-    // Open Edit Modal
-    document.querySelectorAll('.btn-edit-invoice').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const inv = JSON.parse(btn.dataset.invoice);
-            document.getElementById('invoiceBuilderTitle').innerHTML = `<i class="bi bi-pencil-square text-primary me-1"></i> Edit ${inv.InvoiceNumber}`;
-            document.getElementById('invEditId').value = inv.Id;
-            document.getElementById('invDealId').value = inv.DealId;
-            document.getElementById('invCustomerName').value = inv.CustomerName || '';
-            document.getElementById('invCustomerPhone').value = inv.CustomerPhone || '';
-            document.getElementById('invCustomerEmail').value = inv.CustomerEmail || '';
-            document.getElementById('invProject').value = inv.ProjectName || '';
-            document.getElementById('invDate').value = (inv.InvoiceDate || '').substring(0, 10);
-            document.getElementById('invDueDate').value = inv.DueDate ? inv.DueDate.substring(0, 10) : '';
-            document.getElementById('invStatus').value = inv.Status || 'Draft';
-            document.getElementById('invDiscount').value = inv.Discount || 0;
-            document.getElementById('invTaxPercent').value = inv.TaxPercent ?? 5;
-            document.getElementById('invAmountPaid').value = inv.AmountPaid || 0;
-            document.getElementById('invNotes').value = inv.Notes || '';
-            document.getElementById('invTerms').value = inv.TermsAndConditions || '';
+        itemsBody.addEventListener('input', e => {
+            if (e.target.classList.contains('item-desc')) syncItemDropdownList();
+            recalcTotals();
+        });
+
+        itemsBody.addEventListener('change', e => {
+            if (e.target.classList.contains('item-include-chk')) {
+                syncItemDropdownList();
+                syncFieldVisibility();
+            }
+        });
+
+        itemsBody.addEventListener('click', e => {
+            const rm = e.target.closest('.btn-remove-item');
+            if (rm) {
+                rm.closest('tr').remove();
+                syncItemDropdownList();
+                syncFieldVisibility();
+            }
+        });
+
+        document.querySelectorAll('.calc-trigger').forEach(el => el.addEventListener('input', recalcTotals));
+        document.getElementById('btnAddInvoiceItem')?.addEventListener('click', () => addItemRow());
+
+        // Open Create Modal
+        document.getElementById('btnOpenCreateInvoice')?.addEventListener('click', () => {
+            document.getElementById('invoiceBuilderTitle').innerHTML = '<i class="bi bi-receipt-cutoff text-primary me-1"></i> Create PDF Invoice';
+            document.getElementById('invEditId').value = '0';
+            document.getElementById('invDealId').value = '';
+            document.getElementById('invQuotationId').value = '';
+
+            document.getElementById('invCompanyName').value = '';
+            document.getElementById('invCompanyGSTIN').value = '';
+            document.getElementById('invCompanyPAN').value = '';
+            document.getElementById('invCompanyAddress').value = '';
+            document.getElementById('invCompanyEmail').value = '';
+            document.getElementById('invCompanyPhone').value = '';
+            document.getElementById('setDefaultCompany').checked = false;
+
+            document.getElementById('invCustomerName').value = '';
+            document.getElementById('invCustomerPhone').value = '';
+            document.getElementById('invCustomerEmail').value = '';
+            document.getElementById('invCustomerBillingAddress').value = '';
+            document.getElementById('invCustomerGSTIN').value = '';
+
+            document.getElementById('invProject').value = '';
+            document.getElementById('invUnitNumber').value = '';
+            document.getElementById('invPropertyType').value = '';
+            document.getElementById('invBHK').value = '';
+            document.getElementById('invAreaSqft').value = '';
+            document.getElementById('invLocation').value = '';
+            document.getElementById('invDealReference').value = '';
+
+            document.getElementById('invDiscount').value = '0';
+            document.getElementById('invTaxPercent').value = '5';
+            document.getElementById('invAmountPaid').value = '0';
+            document.getElementById('invNotes').value = '';
+            document.getElementById('invStatus').value = 'Draft';
+            document.getElementById('invDate').value = new Date().toISOString().slice(0, 10);
+            const d = new Date(); d.setDate(d.getDate() + 15);
+            document.getElementById('invDueDate').value = d.toISOString().slice(0, 10);
+
             document.querySelectorAll('.bill-field-chk').forEach(c => c.checked = true);
             itemsBody.innerHTML = '';
-            (inv.Items || []).forEach(it => addItemRow({
-                isIncluded: true,
-                description: it.Description,
-                quantity: it.Quantity,
-                unit: it.Unit,
-                rate: it.Rate
-            }));
+            addItemRow();
+
+            try {
+                const saved = localStorage.getItem('mv_inv_company_defaults');
+                if (saved) {
+                    const d = JSON.parse(saved);
+                    if (d.companyName) document.getElementById('invCompanyName').value = d.companyName;
+                    if (d.companyGSTIN) document.getElementById('invCompanyGSTIN').value = d.companyGSTIN;
+                    if (d.companyPAN) document.getElementById('invCompanyPAN').value = d.companyPAN;
+                    if (d.companyAddress) document.getElementById('invCompanyAddress').value = d.companyAddress;
+                    if (d.companyEmail) document.getElementById('invCompanyEmail').value = d.companyEmail;
+                    if (d.companyPhone) document.getElementById('invCompanyPhone').value = d.companyPhone;
+                }
+            } catch (e) { }
+
             builderModal.show();
         });
-    });
 
-    // Save Invoice (and optionally open PDF or WhatsApp)
-    async function saveInvoice(afterAction) {
-        const dealId = parseInt(document.getElementById('invDealId').value, 10) || 0;
-        if (!dealId) {
-            alert('Please select a Deal first.');
-            return;
-        }
+        // Save Invoice
+        async function saveInvoice(afterAction) {
+            const dealIdRaw = document.getElementById('invDealId').value;
+            const dealId = dealIdRaw ? parseInt(dealIdRaw, 10) : null;
 
-        const items = Array.from(itemsBody.querySelectorAll('tr')).map(tr => ({
-            isIncluded: tr.querySelector('.item-include-chk').checked,
-            description: tr.querySelector('.item-desc').value.trim(),
-            quantity: parseFloat(tr.querySelector('.item-qty').value) || 0,
-            unit: tr.querySelector('.item-unit').value.trim() || 'Unit',
-            rate: parseFloat(tr.querySelector('.item-rate').value) || 0
-        }));
+            const items = Array.from(itemsBody.querySelectorAll('tr')).map(tr => ({
+                isIncluded: tr.querySelector('.item-include-chk').checked,
+                description: tr.querySelector('.item-desc').value.trim(),
+                quantity: parseFloat(tr.querySelector('.item-qty').value) || 0,
+                unit: tr.querySelector('.item-unit').value.trim() || 'Unit',
+                rate: parseFloat(tr.querySelector('.item-rate').value) || 0
+            }));
 
-        const payload = {
-            id: parseInt(document.getElementById('invEditId').value, 10) || 0,
-            dealId,
-            quotationId: parseInt(document.getElementById('invQuotationId').value, 10) || null,
-            invoiceDate: document.getElementById('invDate').value,
-            dueDate: document.getElementById('invDueDate').value || null,
-            taxPercent: parseFloat(document.getElementById('invTaxPercent').value) || 0,
-            discount: parseFloat(document.getElementById('invDiscount').value) || 0,
-            amountPaid: parseFloat(document.getElementById('invAmountPaid').value) || 0,
-            status: document.getElementById('invStatus').value,
-            notes: document.getElementById('invNotes').value,
-            termsAndConditions: document.getElementById('invTerms').value,
-            includedFields: getCheckedFields(),
-            items
-        };
+            if (items.filter(i => i.isIncluded && i.description).length === 0) {
+                alert('Please add at least one line item with a description.');
+                return;
+            }
 
-        const res = await fetch('/Invoices/Save', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'RequestVerificationToken': csrf
-            },
-            body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!data.ok) {
-            alert(data.message || 'Could not save invoice.');
-            return;
-        }
+            const payload = {
+                id: parseInt(document.getElementById('invEditId').value, 10) || 0,
+                dealId: dealId,
+                quotationId: parseInt(document.getElementById('invQuotationId').value, 10) || null,
+                invoiceDate: document.getElementById('invDate').value,
+                dueDate: document.getElementById('invDueDate').value || null,
+                taxPercent: parseFloat(document.getElementById('invTaxPercent').value) || 0,
+                discount: parseFloat(document.getElementById('invDiscount').value) || 0,
+                amountPaid: parseFloat(document.getElementById('invAmountPaid').value) || 0,
+                status: document.getElementById('invStatus').value,
+                notes: document.getElementById('invNotes').value,
+                termsAndConditions: document.getElementById('invTerms').value,
+                includedFields: getCheckedFields(),
+                items,
 
-        const absolutePdfUrl = window.location.origin + data.pdfUrl;
+                companyName: document.getElementById('invCompanyName').value,
+                companyGSTIN: document.getElementById('invCompanyGSTIN').value,
+                companyPAN: document.getElementById('invCompanyPAN').value,
+                companyAddress: document.getElementById('invCompanyAddress').value,
+                companyEmail: document.getElementById('invCompanyEmail').value,
+                companyPhone: document.getElementById('invCompanyPhone').value,
 
-        if (afterAction === 'whatsapp') {
-            openWhatsApp(
-                document.getElementById('invCustomerPhone').value,
-                document.getElementById('invCustomerName').value,
-                data.invoiceNumber,
-                document.getElementById('calcGrandTotal').textContent,
-                document.getElementById('calcBalanceDue').textContent,
-                absolutePdfUrl
-            );
-        }
+                customerName: document.getElementById('invCustomerName').value,
+                customerPhone: document.getElementById('invCustomerPhone').value,
+                customerEmail: document.getElementById('invCustomerEmail').value,
+                customerBillingAddress: document.getElementById('invCustomerBillingAddress').value,
+                customerGSTIN: document.getElementById('invCustomerGSTIN').value,
 
-        if (window.crmToast) window.crmToast(data.message, 'success', 3500, true);
-        if (afterAction === 'pdf') {
-            window.open(data.pdfUrl, '_blank');
-        }
-        window.location.reload();
-    }
+                projectName: document.getElementById('invProject').value,
+                unitNumber: document.getElementById('invUnitNumber').value,
+                propertyType: document.getElementById('invPropertyType').value,
+                bhk: document.getElementById('invBHK').value,
+                areaSqft: parseFloat(document.getElementById('invAreaSqft').value) || null,
+                location: document.getElementById('invLocation').value,
+                dealReference: document.getElementById('invDealReference').value
+            };
 
-    document.getElementById('btnSaveAndViewPdf').addEventListener('click', () => saveInvoice('pdf'));
-    document.getElementById('btnSaveAndWhatsApp').addEventListener('click', () => saveInvoice('whatsapp'));
+            if (document.getElementById('setDefaultCompany').checked) {
+                const defaults = {
+                    companyName: payload.companyName,
+                    companyGSTIN: payload.companyGSTIN,
+                    companyPAN: payload.companyPAN,
+                    companyAddress: payload.companyAddress,
+                    companyEmail: payload.companyEmail,
+                    companyPhone: payload.companyPhone
+                };
+                localStorage.setItem('mv_inv_company_defaults', JSON.stringify(defaults));
+            }
 
-    // PDF Modal Preview
-    document.querySelectorAll('.btn-view-pdf').forEach(btn => {
-        btn.addEventListener('click', () => {
-            document.getElementById('pdfPreviewTitle').textContent = `Invoice PDF — ${btn.dataset.title}`;
-            document.getElementById('pdfPreviewFrame').src = btn.dataset.pdfUrl;
-            document.getElementById('pdfDownloadBtn').href = btn.dataset.downloadUrl;
-            pdfModal.show();
-        });
-    });
-
-    // WhatsApp Share Helper
-    function openWhatsApp(rawPhone, name, invNumber, total, due, fullPdfUrl) {
-        let digits = (rawPhone || '').replace(/\D/g, '');
-        if (digits.length === 10) digits = '91' + digits;
-        if (!digits) {
-            alert('No phone number found for this lead. Please enter a phone number first.');
-            return;
-        }
-        const text =
-            `Hello ${name || 'Customer'},\n\n` +
-            `Your Invoice *${invNumber}* has been generated.\n` +
-            `• Total Amount: *${total}*\n` +
-            `• Balance Due: *${due}*\n\n` +
-            `View / Download your PDF Invoice here:\n${fullPdfUrl}\n\nThank you!`;
-
-        window.open(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`, '_blank');
-    }
-
-    document.querySelectorAll('.btn-whatsapp-share').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const fullUrl = window.location.origin + btn.dataset.pdfUrl;
-            openWhatsApp(
-                btn.dataset.phone,
-                btn.dataset.name,
-                btn.dataset.inv,
-                '₹' + btn.dataset.total,
-                '₹' + btn.dataset.due,
-                fullUrl
-            );
-        });
-    });
-
-    // Approve & Delete
-    document.querySelectorAll('.btn-approve-invoice').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            const res = await fetch(`/Invoices/Approve?id=${btn.dataset.id}`, {
+            const res = await fetch('/Invoices/Save', {
                 method: 'POST',
-                headers: { 'RequestVerificationToken': csrf }
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': csrf },
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
-            if (data.ok) window.location.reload();
-            else alert(data.message);
-        });
-    });
+            if (!data.ok) { alert(data.message || 'Could not save invoice.'); return; }
 
-    document.querySelectorAll('.btn-delete-invoice').forEach(btn => {
-        btn.addEventListener('click', async () => {
-            if (!confirm(`Delete invoice ${btn.dataset.number}?`)) return;
-            const res = await fetch(`/Invoices/Delete?id=${btn.dataset.id}`, {
-                method: 'POST',
-                headers: { 'RequestVerificationToken': csrf }
+            const absolutePdfUrl = window.location.origin + data.pdfUrl;
+            if (afterAction === 'whatsapp') {
+                openWhatsApp(
+                    document.getElementById('invCustomerPhone').value,
+                    document.getElementById('invCustomerName').value,
+                    data.invoiceNumber,
+                    document.getElementById('calcGrandTotal').textContent,
+                    document.getElementById('calcBalanceDue').textContent,
+                    absolutePdfUrl
+                );
+            }
+
+            if (window.crmToast) window.crmToast(data.message, 'success', 3500, true);
+            if (afterAction === 'pdf') {
+                window.open(data.pdfUrl, '_blank');
+                builderModal.hide();
+            }
+            window.location.reload();
+        }
+
+        document.getElementById('btnSaveAndViewPdf')?.addEventListener('click', () => saveInvoice('pdf'));
+        document.getElementById('btnSaveAndWhatsApp')?.addEventListener('click', () => saveInvoice('whatsapp'));
+
+        // Edit Invoice
+        document.querySelectorAll('.btn-edit-invoice').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const inv = JSON.parse(btn.dataset.invoice);
+                document.getElementById('invoiceBuilderTitle').innerHTML = `<i class="bi bi-pencil-square text-primary me-1"></i> Edit ${inv.InvoiceNumber}`;
+                document.getElementById('invEditId').value = inv.Id;
+                document.getElementById('invDealId').value = inv.DealId || '';
+                document.getElementById('invCompanyName').value = inv.CompanyName || '';
+                document.getElementById('invCompanyGSTIN').value = inv.CompanyGSTIN || '';
+                document.getElementById('invCompanyPAN').value = inv.CompanyPAN || '';
+                document.getElementById('invCompanyAddress').value = inv.CompanyAddress || '';
+                document.getElementById('invCompanyEmail').value = inv.CompanyEmail || '';
+                document.getElementById('invCompanyPhone').value = inv.CompanyPhone || '';
+                document.getElementById('invCustomerName').value = inv.CustomerName || '';
+                document.getElementById('invCustomerPhone').value = inv.CustomerPhone || '';
+                document.getElementById('invCustomerEmail').value = inv.CustomerEmail || '';
+                document.getElementById('invCustomerBillingAddress').value = inv.CustomerBillingAddress || '';
+                document.getElementById('invCustomerGSTIN').value = inv.CustomerGSTIN || '';
+                document.getElementById('invProject').value = inv.ProjectName || '';
+                document.getElementById('invUnitNumber').value = inv.UnitNumber || '';
+                document.getElementById('invPropertyType').value = inv.PropertyType || '';
+                document.getElementById('invBHK').value = inv.BHK || '';
+                document.getElementById('invAreaSqft').value = inv.AreaSqft || '';
+                document.getElementById('invLocation').value = inv.Location || '';
+                document.getElementById('invDealReference').value = inv.DealReference || '';
+                document.getElementById('invDate').value = (inv.InvoiceDate || '').substring(0, 10);
+                document.getElementById('invDueDate').value = inv.DueDate ? inv.DueDate.substring(0, 10) : '';
+                document.getElementById('invStatus').value = inv.Status || 'Draft';
+                document.getElementById('invDiscount').value = inv.Discount || 0;
+                document.getElementById('invTaxPercent').value = inv.TaxPercent ?? 5;
+                document.getElementById('invAmountPaid').value = inv.AmountPaid || 0;
+                document.getElementById('invNotes').value = inv.Notes || '';
+                document.getElementById('invTerms').value = inv.TermsAndConditions || '';
+                document.getElementById('setDefaultCompany').checked = false;
+
+                let included = null;
+                if (inv.IncludedFieldsJson) {
+                    try { included = JSON.parse(inv.IncludedFieldsJson); } catch { }
+                }
+                document.querySelectorAll('.bill-field-chk').forEach(c => {
+                    c.checked = !included || included.length === 0 || included.includes(c.value);
+                });
+
+                itemsBody.innerHTML = '';
+                (inv.Items || []).forEach(it => addItemRow({
+                    isIncluded: true,
+                    description: it.Description,
+                    quantity: it.Quantity,
+                    unit: it.Unit,
+                    rate: it.Rate
+                }));
+                builderModal.show();
             });
-            const data = await res.json();
-            if (data.ok) window.location.reload();
-            else alert(data.message);
         });
-    });
+
+        // WhatsApp Share Helper
+        function openWhatsApp(rawPhone, name, invNumber, total, due, fullPdfUrl) {
+            let digits = (rawPhone || '').replace(/\D/g, '');
+            if (digits.length === 10) digits = '91' + digits;
+            if (!digits) {
+                alert('No phone number found for this lead. Please enter a phone number first.');
+                return;
+            }
+            const text =
+                `Hello ${name || 'Customer'},\n\n` +
+                `Your Invoice *${invNumber}* has been generated.\n` +
+                `• Total Amount: *${total}*\n` +
+                `• Balance Due: *${due}*\n\n` +
+                `View / Download your PDF Invoice here:\n${fullPdfUrl}\n\nThank you!`;
+
+            window.open(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`, '_blank');
+        }
+
+        document.querySelectorAll('.btn-whatsapp-share').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const fullUrl = window.location.origin + btn.dataset.pdfUrl;
+                openWhatsApp(
+                    btn.dataset.phone,
+                    btn.dataset.name,
+                    btn.dataset.inv,
+                    '₹' + btn.dataset.total,
+                    '₹' + btn.dataset.due,
+                    fullUrl
+                );
+            });
+        });
+
+        // Approve & Delete
+        document.querySelectorAll('.btn-approve-invoice').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const res = await fetch(`/Invoices/Approve?id=${btn.dataset.id}`, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': csrf }
+                });
+                const data = await res.json();
+                if (data.ok) window.location.reload();
+                else alert(data.message);
+            });
+        });
+
+        document.querySelectorAll('.btn-delete-invoice').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!confirm(`Delete invoice ${btn.dataset.number}?`)) return;
+                const res = await fetch(`/Invoices/Delete?id=${btn.dataset.id}`, {
+                    method: 'POST',
+                    headers: { 'RequestVerificationToken': csrf }
+                });
+                const data = await res.json();
+                if (data.ok) window.location.reload();
+                else alert(data.message);
+            });
+        });
+    }
+
+    // ═══ Boot on DOM ready ═══
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+    } else {
+        boot();
+    }
 })();
 </script>
 }

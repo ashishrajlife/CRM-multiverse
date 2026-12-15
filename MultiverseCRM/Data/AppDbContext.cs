@@ -52,6 +52,9 @@ public class AppDbContext : DbContext
     public DbSet<AdAccount> AdAccounts => Set<AdAccount>();
     public DbSet<AdItem> AdItems => Set<AdItem>();
     public DbSet<AdMetricLog> AdMetricLogs => Set<AdMetricLog>();
+    public DbSet<MarketingTemplateMedia> MarketingTemplateMedias => Set<MarketingTemplateMedia>();
+    public DbSet<MarketingBroadcastJob> MarketingBroadcastJobs => Set<MarketingBroadcastJob>();
+    public DbSet<MarketingBroadcastLog> MarketingBroadcastLogs => Set<MarketingBroadcastLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -177,35 +180,36 @@ modelBuilder.Entity<Quotation>(b =>
         b.HasIndex(i => new { i.QuotationId, i.SortOrder });
     });
 
-    modelBuilder.Entity<Invoice>(b =>
-    {
-        b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
-        b.HasIndex(i => i.DealId);
-        b.HasIndex(i => i.QuotationId);
-        b.HasIndex(i => i.Status);
-        b.HasIndex(i => i.ApprovalStatus);
-        b.HasIndex(i => i.DueDate);
+  modelBuilder.Entity<Invoice>(b =>
+{
+    b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
+    b.HasIndex(i => i.DealId);
+    b.HasIndex(i => i.QuotationId);
+    b.HasIndex(i => i.Status);
+    b.HasIndex(i => i.ApprovalStatus);
+    b.HasIndex(i => i.DueDate);
 
-        b.HasOne(i => i.Deal)
+    // Deal optional (nullable)
+    b.HasOne(i => i.Deal)
         .WithMany()
         .HasForeignKey(i => i.DealId)
-        .OnDelete(DeleteBehavior.Restrict);
+        .OnDelete(DeleteBehavior.SetNull);
 
-        b.HasOne(i => i.Quotation)
+    b.HasOne(i => i.Quotation)
         .WithMany()
         .HasForeignKey(i => i.QuotationId)
         .OnDelete(DeleteBehavior.SetNull);
 
-        b.HasMany(i => i.Items)
+    b.HasMany(i => i.Items)
         .WithOne(x => x.Invoice)
         .HasForeignKey(x => x.InvoiceId)
         .OnDelete(DeleteBehavior.Cascade);
 
-        b.HasMany(i => i.Payments)
+    b.HasMany(i => i.Payments)
         .WithOne(p => p.Invoice)
         .HasForeignKey(p => p.InvoiceId)
         .OnDelete(DeleteBehavior.Cascade);
-    });
+});
 
     modelBuilder.Entity<InvoiceItem>(b =>
     {
@@ -544,7 +548,74 @@ modelBuilder.Entity<Quotation>(b =>
         });
 
         modelBuilder.Entity<AdMetricLog>()
-            .HasQueryFilter(m => !_tenant.HasTenant || m.TenantId == _tenant.TenantId);      
+            .HasQueryFilter(m => !_tenant.HasTenant || m.TenantId == _tenant.TenantId); 
+
+        modelBuilder.Entity<MarketingTemplateMedia>(b =>
+        {
+            b.HasIndex(m => new { m.TenantId, m.MarketingTemplateId });
+            b.Property(m => m.MediaKind).HasMaxLength(24);
+            b.Property(m => m.FileName).HasMaxLength(255);
+            b.Property(m => m.RelativeUrl).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<MarketingBroadcastJob>(b =>
+        {
+            b.HasIndex(j => new { j.TenantId, j.Status, j.Id });
+            b.Property(j => j.Channel).HasMaxLength(32);
+            b.Property(j => j.Status).HasMaxLength(32);
+            b.Property(j => j.TemplateName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<MarketingBroadcastLog>(b =>
+        {
+            b.HasIndex(l => new { l.JobId, l.DeliveryStatus, l.Id });
+            b.HasIndex(l => new { l.TenantId, l.LeadId });
+            b.Property(l => l.DeliveryStatus).HasMaxLength(24);
+            b.Property(l => l.RecipientAddress).HasMaxLength(180);
+            b.Property(l => l.LeadName).HasMaxLength(160);
+        });
+        modelBuilder.Entity<MarketingTemplateMedia>(b =>
+        {
+            b.HasIndex(m => new { m.TenantId, m.MarketingTemplateId });
+            b.Property(m => m.MediaKind).HasMaxLength(24);
+            b.Property(m => m.FileName).HasMaxLength(255);
+            b.Property(m => m.RelativeUrl).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<MarketingBroadcastJob>(b =>
+        {
+            b.HasIndex(j => new { j.TenantId, j.Status, j.Id });
+            b.Property(j => j.Channel).HasMaxLength(32);
+            b.Property(j => j.Status).HasMaxLength(32);
+            b.Property(j => j.TemplateName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<MarketingBroadcastLog>(b =>
+        {
+            b.HasIndex(l => new { l.JobId, l.DeliveryStatus, l.Id });
+            b.HasIndex(l => new { l.TenantId, l.LeadId });
+            b.Property(l => l.DeliveryStatus).HasMaxLength(24);
+            b.Property(l => l.RecipientAddress).HasMaxLength(180);
+            b.Property(l => l.LeadName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<MarketingTemplateMedia>()
+            .HasQueryFilter(m => !_tenant.HasTenant || m.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<MarketingBroadcastJob>()
+            .HasQueryFilter(j => !_tenant.HasTenant || j.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<MarketingBroadcastLog>()
+            .HasQueryFilter(l => !_tenant.HasTenant || l.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<MarketingTemplateMedia>()
+            .HasQueryFilter(m => !_tenant.HasTenant || m.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<MarketingBroadcastJob>()
+            .HasQueryFilter(j => !_tenant.HasTenant || j.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<MarketingBroadcastLog>()
+            .HasQueryFilter(l => !_tenant.HasTenant || l.TenantId == _tenant.TenantId);         
 
     }
 

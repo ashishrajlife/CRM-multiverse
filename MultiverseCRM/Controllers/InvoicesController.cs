@@ -41,6 +41,7 @@ public class InvoicesController : Controller
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
 
     private bool IsSuperAdmin => User.FindFirst("IsSuperAdmin")?.Value == "true";
+    private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     private bool Can(string perm) =>
         IsSuperAdmin || User.HasClaim("permission", perm);
@@ -117,16 +118,31 @@ public class InvoicesController : Controller
 
         var vm = new InvoiceListViewModel
         {
-            Invoices = rows.Select(i => new InvoiceRowVm
+           Invoices = rows.Select(i => new InvoiceRowVm
             {
                 Id = i.Id,
                 InvoiceNumber = i.InvoiceNumber,
                 DealId = i.DealId,
-                DealLabel = $"DL-{i.DealId:D4}",
-                CustomerName = i.Deal?.Lead?.FullName ?? "-",
-                CustomerPhone = i.Deal?.Lead?.Phone,
-                CustomerEmail = i.Deal?.Lead?.Email,
-                ProjectName = i.Deal?.ProjectEntity?.Name ?? i.Deal?.Project ?? "-",
+                DealLabel = i.DealId.HasValue ? $"DL-{i.DealId:D4}" : "Manual",
+                CompanyName = i.CompanyName,
+                CompanyLogoPath = i.CompanyLogoPath,
+                CompanyAddress = i.CompanyAddress,
+                CompanyGSTIN = i.CompanyGSTIN,
+                CompanyPAN = i.CompanyPAN,
+                CompanyEmail = i.CompanyEmail,
+                CompanyPhone = i.CompanyPhone,
+                CustomerName = i.CustomerName ?? i.Deal?.Lead?.FullName ?? "-",
+                CustomerPhone = i.CustomerPhone ?? i.Deal?.Lead?.Phone,
+                CustomerEmail = i.CustomerEmail ?? i.Deal?.Lead?.Email,
+                CustomerBillingAddress = i.CustomerBillingAddress,
+                CustomerGSTIN = i.CustomerGSTIN,
+                ProjectName = i.ProjectName ?? i.Deal?.ProjectEntity?.Name ?? i.Deal?.Project ?? "-",
+                UnitNumber = i.UnitNumber,
+                PropertyType = i.PropertyType,
+                BHK = i.BHK,
+                AreaSqft = i.AreaSqft,
+                Location = i.Location,
+                DealReference = i.DealReference,
                 InvoiceDate = i.InvoiceDate,
                 DueDate = i.DueDate,
                 SubTotal = i.SubTotal,
@@ -141,6 +157,7 @@ public class InvoicesController : Controller
                 ItemCount = i.Items.Count,
                 Notes = i.Notes,
                 TermsAndConditions = i.TermsAndConditions,
+                IncludedFieldsJson = i.IncludedFieldsJson,
                 Items = i.Items.OrderBy(x => x.SortOrder).Select(x => new InvoiceItemInput
                 {
                     IsIncluded = true,
@@ -251,14 +268,17 @@ public class InvoicesController : Controller
     [RequirePermission("financial.manage")]
     public async Task<IActionResult> Save([FromBody] InvoiceSaveRequest model)
     {
-        if (model == null || model.DealId <= 0)
-            return Json(new { ok = false, message = "Please select a Deal first." });
+        if (model == null)
+            return Json(new { ok = false, message = "Invalid request." });
 
-        var dealExists = await _context.Deals.AnyAsync(d => d.Id == model.DealId);
-        if (!dealExists)
-            return Json(new { ok = false, message = "Selected Deal does not exist." });
+        // Deal optional — agar diya hai to valid hona chahiye
+        if (model.DealId.HasValue && model.DealId > 0)
+        {
+            var dealExists = await _context.Deals.AnyAsync(d => d.Id == model.DealId.Value);
+            if (!dealExists)
+                return Json(new { ok = false, message = "Selected Deal does not exist." });
+        }
 
-        // Only keep checked items with a description
         var activeItems = (model.Items ?? new())
             .Where(i => i.IsIncluded && !string.IsNullOrWhiteSpace(i.Description))
             .ToList();
@@ -276,8 +296,6 @@ public class InvoicesController : Controller
             var invNumber = await _numbers.NextAsync("Invoice", "INV");
             invoice = new Invoice
             {
-                DealId = model.DealId,
-                QuotationId = model.QuotationId,
                 InvoiceNumber = invNumber,
                 ApprovalStatus = "Pending",
                 CreatedByUserName = User.Identity?.Name,
@@ -295,26 +313,61 @@ public class InvoicesController : Controller
             if (invoice == null)
                 return Json(new { ok = false, message = "Invoice not found." });
 
-            invoice.DealId = model.DealId;
-            invoice.QuotationId = model.QuotationId;
+                if (string.Equals(invoice.ApprovalStatus, "Approved",
+                StringComparison.OrdinalIgnoreCase))
+                {
+                    return Json(new
+                    {
+                        ok = false,
+                        message = "Approved invoices cannot be edited."
+                    });
+                }
+
             invoice.UpdatedAt = DateTime.UtcNow;
             invoice.Items.Clear();
         }
 
-        invoice.InvoiceDate = fieldSet.Contains("InvoiceDate") ? model.InvoiceDate.Date : DateTime.UtcNow.Date;
-        invoice.DueDate = fieldSet.Contains("DueDate") ? model.DueDate?.Date : null;
-        invoice.Status = string.IsNullOrWhiteSpace(model.Status) ? "Draft" : model.Status.Trim();
-        invoice.Notes = fieldSet.Contains("Notes") && !string.IsNullOrWhiteSpace(model.Notes) ? model.Notes.Trim() : null;
-        invoice.TermsAndConditions = fieldSet.Contains("Terms") && !string.IsNullOrWhiteSpace(model.TermsAndConditions)
-            ? model.TermsAndConditions.Trim()
-            : null;
+        invoice.DealId = model.DealId;
+        invoice.QuotationId = model.QuotationId;
 
+        // ─── Company snapshot ───
+        invoice.CompanyName = Clean(model.CompanyName);
+        invoice.CompanyLogoPath = Clean(model.CompanyLogoPath);
+        invoice.CompanyAddress = Clean(model.CompanyAddress);
+        invoice.CompanyGSTIN = Clean(model.CompanyGSTIN);
+        invoice.CompanyPAN = Clean(model.CompanyPAN);
+        invoice.CompanyEmail = Clean(model.CompanyEmail);
+        invoice.CompanyPhone = Clean(model.CompanyPhone);
+
+        // ─── Customer snapshot ───
+        invoice.CustomerName = Clean(model.CustomerName);
+        invoice.CustomerPhone = Clean(model.CustomerPhone);
+        invoice.CustomerEmail = Clean(model.CustomerEmail);
+        invoice.CustomerBillingAddress = Clean(model.CustomerBillingAddress);
+        invoice.CustomerGSTIN = Clean(model.CustomerGSTIN);
+
+        // ─── Property snapshot ───
+        invoice.ProjectName = Clean(model.ProjectName);
+        invoice.UnitNumber = Clean(model.UnitNumber);
+        invoice.PropertyType = Clean(model.PropertyType);
+        invoice.BHK = Clean(model.BHK);
+        invoice.AreaSqft = model.AreaSqft;
+        invoice.Location = Clean(model.Location);
+        invoice.DealReference = Clean(model.DealReference);
+
+        invoice.InvoiceDate = model.InvoiceDate.Date;
+        invoice.DueDate = model.DueDate?.Date;
+        invoice.Status = string.IsNullOrWhiteSpace(model.Status) ? "Draft" : model.Status.Trim();
+        invoice.Notes = Clean(model.Notes);
+        invoice.TermsAndConditions = Clean(model.TermsAndConditions);
+
+        // ─── Items ───
         decimal subTotal = 0m;
         int sortOrder = 0;
         foreach (var item in activeItems)
         {
-            var qty = fieldSet.Contains("Quantity") ? Math.Max(0, item.Quantity) : 1m;
-            var rate = fieldSet.Contains("Rate") ? Math.Max(0, item.Rate) : 0m;
+            var qty = Math.Max(0, item.Quantity);
+            var rate = Math.Max(0, item.Rate);
             var amount = Math.Round(qty * rate, 2);
             subTotal += amount;
 
@@ -322,19 +375,19 @@ public class InvoicesController : Controller
             {
                 Description = item.Description.Trim(),
                 Quantity = qty,
-                Unit = fieldSet.Contains("UnitCol") && !string.IsNullOrWhiteSpace(item.Unit) ? item.Unit.Trim() : "Unit",
+                Unit = string.IsNullOrWhiteSpace(item.Unit) ? "Unit" : item.Unit.Trim(),
                 Rate = rate,
                 Amount = amount,
                 SortOrder = sortOrder++
             });
         }
 
-        var discount = fieldSet.Contains("Discount") ? Math.Min(subTotal, Math.Max(0, model.Discount)) : 0m;
+        var discount = Math.Min(subTotal, Math.Max(0, model.Discount));
         var taxable = Math.Max(0m, subTotal - discount);
-        var taxPercent = fieldSet.Contains("Tax") ? Math.Max(0, model.TaxPercent) : 0m;
+        var taxPercent = Math.Max(0, model.TaxPercent);
         var taxAmount = Math.Round(taxable * taxPercent / 100m, 2);
         var grandTotal = taxable + taxAmount;
-        var amountPaid = fieldSet.Contains("AmountPaid") ? Math.Max(0, model.AmountPaid) : 0m;
+        var amountPaid = Math.Max(0, model.AmountPaid);
         var balanceDue = Math.Max(0m, grandTotal - amountPaid);
 
         invoice.SubTotal = subTotal;
@@ -350,11 +403,12 @@ public class InvoicesController : Controller
         else if (amountPaid > 0 && balanceDue > 0 && invoice.Status == "Draft")
             invoice.Status = "PartiallyPaid";
 
+        // ─── Save included fields as JSON ───
+        invoice.IncludedFieldsJson = System.Text.Json.JsonSerializer.Serialize(fieldSet.ToArray());
+
         await _context.SaveChangesAsync();
 
-        // Persist user's PDF visibility options in TempData/cookie or query string for PDF rendering
-        var fieldsParam = string.Join(",", fieldSet);
-        var pdfUrl = Url.Action(nameof(Pdf), "Invoices", new { id = invoice.Id, fields = fieldsParam });
+        var pdfUrl = Url.Action(nameof(Pdf), "Invoices", new { id = invoice.Id });
 
         await _activity.LogAsync("Invoice", isNew ? "Created" : "Updated", invoice.InvoiceNumber,
             $"₹{invoice.GrandTotal:N0}", pdfUrl, invoice.Id);
@@ -372,7 +426,7 @@ public class InvoicesController : Controller
     // ═══════════════════════ PDF VIEW / DOWNLOAD ═══════════════════════
     [HttpGet]
     [RequirePermission("financial.view")]
-    public async Task<IActionResult> Pdf(int id, string? fields = null, bool download = false)
+    public async Task<IActionResult> Pdf(int id, bool download = false)
     {
         var inv = await _context.Invoices
             .AsNoTracking()
@@ -393,9 +447,21 @@ public class InvoicesController : Controller
         if (tenant == null)
             return NotFound("Company profile not found.");
 
-        var options = !string.IsNullOrWhiteSpace(fields)
-            ? InvoicePdfOptions.FromFields(fields.Split(',', StringSplitOptions.RemoveEmptyEntries))
-            : new InvoicePdfOptions();
+        // Parse included fields from invoice
+        InvoicePdfOptions options;
+        if (!string.IsNullOrWhiteSpace(inv.IncludedFieldsJson))
+        {
+            try
+            {
+                var fields = System.Text.Json.JsonSerializer.Deserialize<string[]>(inv.IncludedFieldsJson);
+                options = InvoicePdfOptions.FromFields(fields);
+            }
+            catch { options = new InvoicePdfOptions(); }
+        }
+        else
+        {
+            options = new InvoicePdfOptions();  // all on
+        }
 
         var bytes = _pdf.GenerateInvoicePdf(inv, tenant, options);
         var fileName = $"{inv.InvoiceNumber}.pdf";
@@ -406,7 +472,6 @@ public class InvoicesController : Controller
         Response.Headers["Content-Disposition"] = $"inline; filename=\"{fileName}\"";
         return File(bytes, "application/pdf");
     }
-
     // ═══════════════════════ APPROVE / STATUS / DELETE ═══════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -433,6 +498,15 @@ public class InvoicesController : Controller
     public async Task<IActionResult> Delete(int id)
     {
         var inv = await _context.Invoices.FindAsync(id);
+        if (string.Equals(inv.ApprovalStatus, "Approved",
+        StringComparison.OrdinalIgnoreCase))
+        {
+            return Json(new
+            {
+                ok = false,
+                message = "Approved invoices cannot be deleted."
+            });
+        }
         if (inv == null) return Json(new { ok = false, message = "Invoice not found." });
 
         var number = inv.InvoiceNumber;

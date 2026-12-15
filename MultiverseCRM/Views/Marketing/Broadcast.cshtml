@@ -1,0 +1,1070 @@
+@model MultiverseCRM.Controllers.MarketingController.BroadcastPageVm
+@using MultiverseCRM.Models
+@{
+    ViewData["Title"] = "Templates & Broadcast";
+    var templatesWithMedia = ViewData["TemplatesWithMedia"] as List<MultiverseCRM.Controllers.MarketingController.TemplateWithMediaVm> ?? new();
+    var totalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)Math.Max(1, Model.PageSize)));
+    var firstIdx = Model.TotalCount == 0 ? 0 : (Model.Page - 1) * Model.PageSize + 1;
+    var lastIdx = Math.Min(Model.Page * Model.PageSize, Model.TotalCount);
+}
+
+<style>
+    /* =====================================================================
+       TEMPLATES & BROADCAST STUDIO — SCOPED STYLES
+       ===================================================================== */
+    :root {
+        --bc-border: #e2e8f0;
+        --bc-border-strong: #cbd5e1;
+        --bc-surface: #ffffff;
+        --bc-subtle: #f8fafc;
+        --bc-text: #0f172a;
+        --bc-muted: #64748b;
+        --bc-primary: #2563eb;
+        --bc-wa-green: #075e54;
+        --bc-wa-bubble-out: #dcf8c6;
+        --bc-wa-bg: #efeae2;
+        --bc-radius: 14px;
+    }
+
+    .bc-header {
+        background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+        border: 1px solid var(--bc-border);
+        border-radius: var(--bc-radius);
+        padding: 16px 20px;
+        margin-bottom: 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .bc-card {
+        background: var(--bc-surface);
+        border: 1px solid var(--bc-border);
+        border-radius: var(--bc-radius);
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        overflow: hidden;
+    }
+
+    .bc-card-header {
+        padding: 12px 16px;
+        background: var(--bc-surface);
+        border-bottom: 1px solid var(--bc-border);
+        font-weight: 700;
+        font-size: 14px;
+        color: var(--bc-text);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    /* Exact raw text preservation — no editing/rewriting */
+    .bc-raw-text {
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+
+    /* ── Realistic iPhone Frame for WhatsApp & SMS ─────────────────────── */
+    .iphone-stage {
+        display: flex;
+        justify-content: center;
+        padding: 8px 0;
+    }
+
+    .iphone-frame {
+        width: 340px;
+        max-width: 100%;
+        background: #111827;
+        border-radius: 44px;
+        padding: 11px;
+        box-shadow: 0 22px 45px -15px rgba(15, 23, 42, 0.35), inset 0 0 0 2px #334155;
+    }
+
+    .iphone-screen {
+        background: #ffffff;
+        border-radius: 34px;
+        overflow: hidden;
+        min-height: 510px;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+    }
+
+    .iphone-island {
+        width: 96px;
+        height: 22px;
+        background: #0f172a;
+        border-radius: 999px;
+        margin: 8px auto 4px;
+        flex-shrink: 0;
+    }
+
+    /* WhatsApp UI inside iPhone */
+    .wa-topbar {
+        background: var(--bc-wa-green);
+        color: #fff;
+        padding: 6px 12px 10px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+    }
+
+    .wa-avatar {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #25d366;
+        color: #064e3b;
+        font-weight: 800;
+        font-size: 13px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .wa-chat-canvas {
+        flex: 1;
+        background-color: var(--bc-wa-bg);
+        background-image: radial-gradient(rgba(15, 23, 42, 0.06) 1px, transparent 0);
+        background-size: 16px 16px;
+        padding: 12px 10px;
+        overflow-y: auto;
+        max-height: 410px;
+    }
+
+    .wa-bubble {
+        background: var(--bc-wa-bubble-out);
+        color: #111827;
+        border-radius: 12px 12px 2px 12px;
+        padding: 8px 10px;
+        max-width: 92%;
+        margin-left: auto;
+        box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+        font-size: 13px;
+        line-height: 1.42;
+    }
+
+    .wa-media-img {
+        width: 100%;
+        max-height: 175px;
+        object-fit: cover;
+        border-radius: 8px;
+        margin-bottom: 6px;
+        display: block;
+    }
+
+    .wa-doc-card {
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+    }
+
+    .wa-meta {
+        font-size: 10.5px;
+        color: #4b5563;
+        text-align: right;
+        margin-top: 3px;
+    }
+
+    /* SMS UI inside iPhone */
+    .sms-topbar {
+        background: #f8fafc;
+        border-bottom: 1px solid var(--bc-border);
+        padding: 6px 12px 8px;
+        text-align: center;
+    }
+
+    .sms-canvas {
+        flex: 1;
+        background: #ffffff;
+        padding: 14px 12px;
+        overflow-y: auto;
+        max-height: 410px;
+    }
+
+    .sms-bubble {
+        background: #e9e9eb;
+        color: #0f172a;
+        border-radius: 16px 16px 16px 4px;
+        padding: 9px 12px;
+        max-width: 90%;
+        font-size: 13px;
+        line-height: 1.42;
+    }
+
+    /* Email Client Preview */
+    .email-frame {
+        border: 1px solid var(--bc-border-strong);
+        border-radius: 12px;
+        overflow: hidden;
+        background: #ffffff;
+    }
+
+    .email-meta-bar {
+        background: var(--bc-subtle);
+        border-bottom: 1px solid var(--bc-border);
+        padding: 10px 14px;
+        font-size: 12px;
+    }
+
+    .email-body-box {
+        padding: 14px;
+        min-height: 220px;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--bc-text);
+    }
+
+    .bc-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        margin-bottom: 0;
+    }
+
+    .bc-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        background: var(--bc-subtle);
+        color: #475569;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--bc-border-strong);
+        border-right: 1px solid var(--bc-border);
+        white-space: nowrap;
+    }
+
+    .bc-table tbody td {
+        padding: 10px 12px;
+        font-size: 12.5px;
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f8fafc;
+        vertical-align: middle;
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <!-- Top Bar -->
+    <div class="bc-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+            <h4 class="fw-bold mb-0"><i class="bi bi-send-check-fill text-primary me-1"></i> Templates &amp; Bulk Broadcast</h4>
+            <small class="text-muted">Workspace: <strong>@Model.TenantName</strong> &middot; Create templates with live device previews &amp; run 10,000+ lead batch jobs</small>
+        </div>
+        <a asp-controller="Marketing" asp-action="Index" asp-route-tab="campaigns" class="btn btn-outline-warning btn-sm px-3 py-2 fw-bold text-dark">
+            <i class="bi bi-arrow-left me-1"></i> Back to Campaigns
+        </a>
+    </div>
+
+    <!-- Section 1: Template Builder / Editor + Live Preview -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="bc-card h-100" id="templateEditorCard">
+                <div class="bc-card-header">
+                    <span id="tplFormTitle"><i class="bi bi-file-earmark-plus-fill text-primary me-1"></i> Create Message Template</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 d-none" id="btnCancelTplEdit">
+                            <i class="bi bi-x-lg me-1"></i> Cancel Edit
+                        </button>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="tplModeBadge">New</span>
+                    </div>
+                </div>
+                <div class="p-3">
+                    <form method="post"
+                          asp-controller="Marketing"
+                          asp-action="CreateTemplateWithMedia"
+                          data-create-url="@Url.Action("CreateTemplateWithMedia", "Marketing")"
+                          data-update-url="@Url.Action("UpdateTemplateWithMedia", "Marketing")"
+                          enctype="multipart/form-data"
+                          id="studioTemplateForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="id" id="tplIdInput" value="0" />
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Template Name <span class="text-danger">*</span></label>
+                            <input type="text" name="name" id="tplNameInput" class="form-control form-control-sm"
+                                   placeholder="e.g., Festive 3BHK Brochure & Offer" required />
+                        </div>
+
+                        <div class="row g-2 mb-2">
+                            <div class="col-12 col-sm-5">
+                                <label class="form-label small fw-semibold mb-1">Channel <span class="text-danger">*</span></label>
+                                <select name="channel" id="tplChannelSelect" class="form-select form-select-sm">
+                                    <option value="WhatsApp">WhatsApp</option>
+                                    <option value="Email">Email</option>
+                                    <option value="SMS">SMS</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-sm-7">
+                                <label class="form-label small fw-semibold mb-1">Email Subject (For Email)</label>
+                                <input type="text" name="subject" id="tplSubjectInput" class="form-control form-control-sm"
+                                       placeholder="e.g., Special Launch Offer — {{Project}}" />
+                            </div>
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold mb-1">Attachment (Image or Document — Optional)</label>
+                            <input type="file" name="attachment" id="tplAttachmentInput" class="form-control form-control-sm"
+                                   accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" />
+                            <div class="form-text">Supports images (JPG/PNG/WEBP) &amp; documents (PDF/DOC/XLS up to 10 MB).</div>
+
+                            <!-- Existing attachment indicator when editing -->
+                            <div id="existingMediaBanner" class="mt-2 p-2 rounded-3 bg-light border d-none">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small">
+                                    <div class="d-flex align-items-center gap-2 text-truncate">
+                                        <i class="bi bi-paperclip text-primary"></i>
+                                        <span>Saved file: <strong id="existingMediaFileName"></strong></span>
+                                        <a id="existingMediaLink" href="#" target="_blank" rel="noopener" class="text-decoration-none">Open</a>
+                                    </div>
+                                    <div class="form-check form-check-inline m-0">
+                                        <input class="form-check-input" type="checkbox" name="removeExistingMedia" value="true" id="removeExistingMediaCb" />
+                                        <label class="form-check-label small text-danger fw-semibold" for="removeExistingMediaCb">Remove</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold mb-1">Message Body <span class="text-danger">*</span></label>
+                            <textarea name="body" id="tplBodyInput" rows="7" class="form-control form-control-sm"
+                                      style="font-family: inherit;"
+                                      placeholder="Paste or type your message exactly as you want it to appear..." required></textarea>
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-1">
+                                <small class="text-muted">Tokens: <code>{{Name}}</code>, <code>{{Project}}</code></small>
+                                <small class="fw-semibold text-secondary" id="smsCounterBadge" style="display:none;">
+                                    0 chars &middot; 0 SMS segment(s)
+                                </small>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-sm w-100 py-2 fw-semibold" id="btnSubmitTemplateForm">
+                            <i class="bi bi-check2-circle me-1"></i> Save Template
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Live Device Preview -->
+        <div class="col-12 col-lg-6">
+            <div class="bc-card h-100">
+                <div class="bc-card-header">
+                    <span><i class="bi bi-phone-fill text-primary me-1"></i> Live Preview (<span id="previewModeLabel">WhatsApp</span>)</span>
+                    <span class="small text-muted">Sample: Aarav Sharma &middot; SkyView Heights</span>
+                </div>
+                <div class="p-3">
+                    <!-- WHATSAPP IPHONE PREVIEW -->
+                    <div id="previewWhatsApp" class="iphone-stage">
+                        <div class="iphone-frame">
+                            <div class="iphone-screen">
+                                <div class="iphone-island"></div>
+                                <div class="wa-topbar">
+                                    <div class="wa-avatar">LB</div>
+                                    <div class="flex-grow-1 lh-sm">
+                                        <div class="fw-bold small">@Model.TenantName <i class="bi bi-patch-check-fill text-info"></i></div>
+                                        <div style="font-size: 11px; opacity: 0.85;">online</div>
+                                    </div>
+                                    <i class="bi bi-camera-video"></i>
+                                    <i class="bi bi-telephone"></i>
+                                </div>
+                                <div class="wa-chat-canvas">
+                                    <div class="wa-bubble">
+                                        <img id="waPreviewImg" class="wa-media-img d-none" alt="Attachment preview" />
+                                        <div id="waPreviewDoc" class="wa-doc-card d-none">
+                                            <i class="bi bi-file-earmark-pdf-fill text-danger fs-5"></i>
+                                            <div class="text-truncate">
+                                                <div class="fw-semibold text-truncate" id="waDocName">brochure.pdf</div>
+                                                <div class="text-muted" style="font-size: 10.5px;" id="waDocMeta">Document</div>
+                                            </div>
+                                        </div>
+                                        <div class="bc-raw-text" id="waPreviewText"></div>
+                                        <div class="wa-meta">10:30 AM <i class="bi bi-check2-all text-primary"></i></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- SMS IPHONE PREVIEW -->
+                    <div id="previewSms" class="iphone-stage d-none">
+                        <div class="iphone-frame">
+                            <div class="iphone-screen">
+                                <div class="iphone-island"></div>
+                                <div class="sms-topbar">
+                                    <div style="font-size: 10.5px; color: var(--bc-muted);">Text Message &middot; SMS</div>
+                                    <div class="fw-bold small">LEADBT</div>
+                                </div>
+                                <div class="sms-canvas">
+                                    <div class="sms-bubble bc-raw-text" id="smsPreviewText"></div>
+                                    <div id="smsAttachNote" class="small text-muted mt-2 d-none">
+                                        <i class="bi bi-paperclip"></i> <span id="smsAttachName"></span> (MMS/Link in SMS)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- EMAIL PREVIEW -->
+                    <div id="previewEmail" class="d-none">
+                        <div class="email-frame">
+                            <div class="email-meta-bar">
+                                <div><strong>From:</strong> @Model.TenantName &lt;campaigns@leadbat.co.in&gt;</div>
+                                <div><strong>To:</strong> Aarav Sharma &lt;aarav.sharma@example.com&gt;</div>
+                                <div><strong>Subject:</strong> <span id="emailSubjectPreview">Property Update</span></div>
+                            </div>
+                            <div class="email-body-box">
+                                <img id="emailPreviewImg" class="img-fluid rounded border mb-3 d-none" style="max-height: 220px;" alt="Email attachment" />
+                                <div class="bc-raw-text" id="emailBodyPreview"></div>
+                                <div id="emailDocChip" class="mt-3 p-2 rounded bg-light border d-inline-flex align-items-center gap-2 small d-none">
+                                    <i class="bi bi-paperclip text-primary"></i>
+                                    <span id="emailDocName">attachment.pdf</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section 2: Saved Templates Library (Edit & Delete Buttons) -->
+    <div class="bc-card mb-4">
+        <div class="bc-card-header">
+            <span><i class="bi bi-collection-fill text-primary me-1"></i> Saved Templates (@templatesWithMedia.Count)</span>
+        </div>
+        <div class="table-responsive" style="max-height: 270px; overflow: auto;">
+            <table class="bc-table">
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">#</th>
+                        <th class="text-start">Template</th>
+                        <th>Channel</th>
+                        <th>Attachment</th>
+                        <th style="width: 150px;" class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!templatesWithMedia.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">No templates created yet.</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        var i = 1;
+                        foreach (var t in templatesWithMedia)
+                        {
+                            var payload = System.Text.Json.JsonSerializer.Serialize(new
+                            {
+                                id = t.Id,
+                                name = t.Name,
+                                channel = t.Channel,
+                                subject = t.Subject ?? "",
+                                body = t.Body,
+                                mediaKind = t.MediaKind ?? "None",
+                                mediaFileName = t.MediaFileName ?? "",
+                                mediaUrl = t.MediaUrl ?? ""
+                            });
+                            <tr>
+                                <td class="text-center text-muted fw-semibold">@(i++)</td>
+                                <td class="text-start">
+                                    <div class="fw-bold">@t.Name</div>
+                                    <div class="small text-muted text-truncate" style="max-width: 340px;">@t.Body</div>
+                                </td>
+                                <td class="text-center"><span class="badge bg-light text-dark border">@t.Channel</span></td>
+                                <td class="text-center small">
+                                    @if (!string.IsNullOrWhiteSpace(t.MediaUrl))
+                                    {
+                                        <a href="@t.MediaUrl" target="_blank" rel="noopener" class="badge bg-info-subtle text-info-emphasis border border-info-subtle text-decoration-none">
+                                            <i class="bi bi-paperclip me-1"></i>@t.MediaKind (@t.MediaFileName)
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">None</span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-inline-flex gap-1">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary btn-edit-saved"
+                                                data-tpl="@payload"
+                                                title="Edit template in builder">
+                                            <i class="bi bi-pencil-square me-1"></i> Edit
+                                        </button>
+                                        <form method="post"
+                                              asp-controller="Marketing"
+                                              asp-action="DeleteTemplate"
+                                              class="d-inline"
+                                              onsubmit="return confirm('Delete this template?');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@t.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete template">
+                                                <i class="bi bi-trash3"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Section 3: Full-Width Bulk Broadcast Launcher + Broadcast Queue Monitor Below -->
+    <div class="bc-card mb-4">
+        <div class="bc-card-header">
+            <span><i class="bi bi-layers-fill text-primary me-1"></i> Bulk Broadcast Launcher (Background Batch Queue)</span>
+            <span class="badge bg-success-subtle text-success border border-success-subtle">@Model.MatchedLeadsCount.ToString("N0") Leads Matched</span>
+        </div>
+        <div class="p-3">
+            <form method="get" asp-controller="Marketing" asp-action="Broadcast" class="row g-2 align-items-end mb-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Template</label>
+                    <select name="templateId" id="bcastTplSelect" class="form-select form-select-sm" required>
+                        <option value="">-- Choose Template --</option>
+                        @foreach (var t in templatesWithMedia)
+                        {
+                            <option value="@t.Id" selected="@(Model.SelectedTemplateId == t.Id)">@t.Name (@t.Channel)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Project</label>
+                    <select name="projectId" id="bcastProjSelect" class="form-select form-select-sm">
+                        <option value="">All Projects</option>
+                        @foreach (var p in Model.Projects)
+                        {
+                            <option value="@p.Id" selected="@(Model.SelectedProjectId == p.Id)">@p.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Lead Status</label>
+                    <select name="leadStatus" id="bcastStatusSelect" class="form-select form-select-sm">
+                        <option value="">All Statuses</option>
+                        @foreach (var st in Model.LeadStatuses)
+                        {
+                            <option value="@st" selected="@(Model.SelectedLeadStatus == st)">@st</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-grid">
+                    <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">Filter</button>
+                </div>
+            </form>
+
+            @if (Model.SelectedTemplateId.HasValue)
+            {
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 bg-light border mb-3">
+                    <form method="post" asp-controller="Marketing" asp-action="StartBulkBroadcast" id="bulkStartForm"
+                          class="d-flex flex-wrap align-items-center gap-2 m-0">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="templateId" value="@Model.SelectedTemplateId" />
+                        <input type="hidden" name="projectId" value="@Model.SelectedProjectId" />
+                        <input type="hidden" name="leadStatus" value="@Model.SelectedLeadStatus" />
+                        <input type="hidden" name="selectedLeadIds" id="selectedBroadcastLeadIds" value="" />
+
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" id="selectedLeadsBadge">
+                            0 selected (all @Model.MatchedLeadsCount.ToString("N0") matched if none checked)
+                        </span>
+
+                        <label class="small fw-semibold mb-0">Cap:</label>
+                        <input type="number" name="maxLeads" class="form-control form-control-sm" style="width:105px;" min="1" max="50000" placeholder="All" />
+
+                        <button type="submit" class="btn btn-primary btn-sm px-3 fw-semibold" id="btnStartBulkBroadcast">
+                            <i class="bi bi-rocket-takeoff-fill me-1"></i> Start Bulk Broadcast
+                        </button>
+                    </form>
+
+                    <a class="btn btn-outline-success btn-sm fw-semibold"
+                       asp-controller="Marketing"
+                       asp-action="ExportExcel"
+                       asp-route-templateId="@Model.SelectedTemplateId"
+                       asp-route-projectId="@Model.SelectedProjectId"
+                       asp-route-leadStatus="@Model.SelectedLeadStatus">
+                        <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                    </a>
+                </div>
+
+                <div class="table-responsive" style="max-height: 360px; overflow: auto;">
+                    <table class="bc-table" id="broadcastLeadsTable">
+                        <thead>
+                            <tr>
+                                <th style="width:42px;" class="text-center">
+                                    <input type="checkbox" class="form-check-input" id="selectAllBroadcastLeads" title="Select all leads on current page" />
+                                </th>
+                                <th style="width:52px;" class="text-center">#</th>
+                                <th>Lead</th>
+                                <th>Status</th>
+                                <th>Personalized Message</th>
+                                <th style="width:120px;" class="text-center">WhatsApp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Model.PreviewLeads.Any())
+                            {
+                                <tr><td colspan="6" class="text-center py-4 text-muted">No leads found.</td></tr>
+                            }
+                            else
+                            {
+                                var idx = firstIdx;
+                                foreach (var item in Model.PreviewLeads)
+                                {
+                                    <tr>
+                                        <td class="text-center">
+                                            <input type="checkbox" class="form-check-input bcast-lead-cb" value="@item.LeadId" />
+                                        </td>
+                                        <td class="text-center text-muted fw-semibold">@(idx++)</td>
+                                        <td>
+                                            <div class="fw-bold small">@item.FullName</div>
+                                            <div class="small text-muted">@item.Phone</div>
+                                        </td>
+                                        <td><span class="badge bg-light text-dark border">@item.Status</span></td>
+                                        <td class="small bc-raw-text">@item.RenderedMessage</td>
+                                        <td class="text-center">
+                                            @if (!string.IsNullOrWhiteSpace(item.WhatsAppUrl))
+                                            {
+                                                <a href="@item.WhatsAppUrl" target="_blank" rel="noopener"
+                                                   class="btn btn-sm btn-success rounded-pill px-2 py-1 fw-semibold"
+                                                   title="Send single message via WhatsApp to @item.FullName">
+                                                    <i class="bi bi-whatsapp me-1"></i> Send
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted small">—</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                @if (totalPages > 1)
+                {
+                    <div class="d-flex align-items-center justify-content-between mt-2 small text-muted">
+                        <span>Showing @firstIdx&ndash;@lastIdx of @Model.TotalCount</span>
+                        <div class="d-flex gap-1">
+                            @if (Model.Page > 1)
+                            {
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   asp-action="Broadcast" asp-route-templateId="@Model.SelectedTemplateId"
+                                   asp-route-projectId="@Model.SelectedProjectId" asp-route-leadStatus="@Model.SelectedLeadStatus"
+                                   asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize">Prev</a>
+                            }
+                            @if (Model.Page < totalPages)
+                            {
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   asp-action="Broadcast" asp-route-templateId="@Model.SelectedTemplateId"
+                                   asp-route-projectId="@Model.SelectedProjectId" asp-route-leadStatus="@Model.SelectedLeadStatus"
+                                   asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize">Next</a>
+                            }
+                        </div>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-center py-4 text-muted small">
+                    Select a template and click <strong>Filter</strong> to preview recipients, select leads, or launch a 10,000+ lead batch job.
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Broadcast Queue Monitor Below -->
+    <div class="bc-card">
+        <div class="bc-card-header">
+            <span><i class="bi bi-activity text-primary me-1"></i> Broadcast Queue Monitor</span>
+            <span class="small text-muted">Auto-refreshes active jobs</span>
+        </div>
+        <div class="p-3" id="broadcastJobsList">
+            @if (!Model.RecentJobs.Any())
+            {
+                <div class="text-center py-4 text-muted small">No broadcast jobs run yet.</div>
+            }
+            else
+            {
+                foreach (var j in Model.RecentJobs)
+                {
+                    var pct = j.TotalCount > 0 ? Math.Round((double)j.ProcessedCount * 100.0 / j.TotalCount, 1) : 0.0;
+                    <div class="border rounded-3 p-3 mb-2 bg-light job-card" data-job-id="@j.Id" data-status="@j.Status">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <div class="fw-bold small">#@j.Id &middot; @j.TemplateName <span class="badge bg-white text-dark border ms-1">@j.Channel</span></div>
+                            <span class="badge @(j.Status == "Completed" ? "bg-success" : "bg-primary") job-status-badge">@j.Status</span>
+                        </div>
+                        <div class="progress mb-1" style="height: 8px;">
+                            <div class="progress-bar job-progress-bar" role="progressbar" style="width: @pct%;"></div>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted job-stats-text">
+                            <span>Processed: <strong>@j.ProcessedCount.ToString("N0")</strong> / @j.TotalCount.ToString("N0") (@pct%)</span>
+                            <span>Sent: @j.SentCount.ToString("N0")</span>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // ═══════════════════════════════════════════════════════
+        // Toast notifications (matches Marketing / Leads site.css)
+        // ═══════════════════════════════════════════════════════
+        const crmToast = (msg, type = 'success', ms = 4000) => {
+            let stack = document.getElementById('crmToastStack');
+            if (!stack) {
+                stack = document.createElement('div');
+                stack.id = 'crmToastStack';
+                stack.className = 'crm-toast-stack';
+                stack.setAttribute('aria-live', 'polite');
+                document.body.appendChild(stack);
+            }
+            const isErr = type === 'error';
+            const el = document.createElement('div');
+            el.className = 'crm-toast' + (isErr ? ' crm-toast--error' : '');
+            el.setAttribute('role', isErr ? 'alert' : 'status');
+            el.style.setProperty('--t-ms', ms + 'ms');
+            el.innerHTML =
+                '<div class="crm-toast__icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+                (isErr ? 'M6 6l12 12M18 6L6 18' : 'M4.5 12.5l5 5L19.5 7') + '"/></svg></div>' +
+                '<div class="crm-toast__body"></div>' +
+                '<button type="button" class="crm-toast__close" aria-label="Close">&times;</button>' +
+                '<span class="crm-toast__bar"></span>';
+            el.querySelector('.crm-toast__body').textContent = msg;
+
+            const close = () => {
+                if (el.classList.contains('is-leaving')) return;
+                el.classList.add('is-leaving');
+                el.addEventListener('animationend', ev => { if (ev.target === el) el.remove(); });
+            };
+            el.querySelector('.crm-toast__close').addEventListener('click', close);
+            el.querySelector('.crm-toast__bar').addEventListener('animationend', close);
+            stack.appendChild(el);
+        };
+
+        @if (TempData["Success"] is string okMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(okMsg)), 'success');</text>
+        }
+        @if (TempData["Error"] is string errMsg)
+        {
+            <text>crmToast(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(errMsg)), 'error');</text>
+        }
+
+        // ═══════════════════════════════════════════════════════
+        // Broadcast lead checkboxes sync
+        // ═══════════════════════════════════════════════════════
+        const selectAllCb = document.getElementById('selectAllBroadcastLeads');
+        const hiddenIdsInp = document.getElementById('selectedBroadcastLeadIds');
+        const selectedBadge = document.getElementById('selectedLeadsBadge');
+        const totalMatchedCount = @Model.MatchedLeadsCount;
+
+        function syncSelectedBroadcastLeads() {
+            const checked = Array.from(document.querySelectorAll('.bcast-lead-cb:checked')).map(c => c.value);
+            if (hiddenIdsInp) hiddenIdsInp.value = checked.join(',');
+            if (selectedBadge) {
+                selectedBadge.textContent = checked.length > 0
+                    ? `${checked.length} selected for bulk broadcast`
+                    : `0 selected (all ${totalMatchedCount.toLocaleString()} matched if none checked)`;
+            }
+        }
+
+        selectAllCb?.addEventListener('change', function () {
+            document.querySelectorAll('.bcast-lead-cb').forEach(cb => cb.checked = selectAllCb.checked);
+            syncSelectedBroadcastLeads();
+        });
+
+        document.addEventListener('change', function (e) {
+            if (e.target.classList?.contains('bcast-lead-cb')) {
+                const all = Array.from(document.querySelectorAll('.bcast-lead-cb'));
+                if (selectAllCb) {
+                    selectAllCb.checked = all.length > 0 && all.every(cb => cb.checked);
+                }
+                syncSelectedBroadcastLeads();
+            }
+        });
+
+        // ═══════════════════════════════════════════════════════
+        // Template Create / Edit + Live Device Preview
+        // ═══════════════════════════════════════════════════════
+        (function () {
+            const form = document.getElementById('studioTemplateForm');
+            const idInp = document.getElementById('tplIdInput');
+            const nameInp = document.getElementById('tplNameInput');
+            const channelSel = document.getElementById('tplChannelSelect');
+            const subjectInp = document.getElementById('tplSubjectInput');
+            const bodyInp = document.getElementById('tplBodyInput');
+            const fileInp = document.getElementById('tplAttachmentInput');
+
+            const formTitle = document.getElementById('tplFormTitle');
+            const modeBadge = document.getElementById('tplModeBadge');
+            const submitBtn = document.getElementById('btnSubmitTemplateForm');
+            const cancelEditBtn = document.getElementById('btnCancelTplEdit');
+
+            const existingBanner = document.getElementById('existingMediaBanner');
+            const existingFileNameEl = document.getElementById('existingMediaFileName');
+            const existingLinkEl = document.getElementById('existingMediaLink');
+            const removeExistingCb = document.getElementById('removeExistingMediaCb');
+
+            const modeLabel = document.getElementById('previewModeLabel');
+            const waBox = document.getElementById('previewWhatsApp');
+            const smsBox = document.getElementById('previewSms');
+            const emailBox = document.getElementById('previewEmail');
+            const smsCounter = document.getElementById('smsCounterBadge');
+
+            const waText = document.getElementById('waPreviewText');
+            const waImg = document.getElementById('waPreviewImg');
+            const waDoc = document.getElementById('waPreviewDoc');
+            const waDocName = document.getElementById('waDocName');
+            const waDocMeta = document.getElementById('waDocMeta');
+
+            const smsText = document.getElementById('smsPreviewText');
+            const smsAttachNote = document.getElementById('smsAttachNote');
+            const smsAttachName = document.getElementById('smsAttachName');
+
+            const emailSub = document.getElementById('emailSubjectPreview');
+            const emailBody = document.getElementById('emailBodyPreview');
+            const emailImg = document.getElementById('emailPreviewImg');
+            const emailDocChip = document.getElementById('emailDocChip');
+            const emailDocName = document.getElementById('emailDocName');
+
+            let uploadedObjectUrl = null;
+            let savedMediaKind = 'None';
+            let savedMediaName = '';
+            let savedMediaUrl = '';
+            let activeMediaKind = 'None';
+            let activeMediaName = '';
+            let activeMediaUrl = '';
+
+            function sampleRender(raw) {
+                if (!raw) return '';
+                return raw
+                    .replace(/\{\{Name\}\}/gi, 'Aarav Sharma')
+                    .replace(/\{\{Project\}\}/gi, 'SkyView Heights');
+            }
+
+            function updateSmsCounter(text) {
+                const len = text.length;
+                const isGsm7 = /^[\x00-\x7F]*$/.test(text);
+                const unit = isGsm7 ? 160 : 70;
+                const segs = len === 0 ? 0 : Math.ceil(len / unit);
+                smsCounter.textContent = `${len} chars · ${segs} SMS (${isGsm7 ? 'GSM-7' : 'Unicode'})`;
+            }
+
+            function syncAttachments() {
+                const imgSrc = activeMediaUrl || uploadedObjectUrl || '';
+                const hasImg = activeMediaKind === 'Image' && !!imgSrc;
+                const hasDoc = activeMediaKind === 'Document' && !!activeMediaName;
+
+                waImg.classList.toggle('d-none', !hasImg);
+                if (hasImg) waImg.src = imgSrc;
+
+                emailImg.classList.toggle('d-none', !hasImg);
+                if (hasImg) emailImg.src = imgSrc;
+
+                waDoc.classList.toggle('d-none', !hasDoc);
+                if (hasDoc) {
+                    waDocName.textContent = activeMediaName;
+                    waDocMeta.textContent = 'Document Attachment';
+                }
+
+                emailDocChip.classList.toggle('d-none', !hasDoc);
+                if (hasDoc) emailDocName.textContent = activeMediaName;
+
+                const anyFile = hasImg || hasDoc;
+                smsAttachNote.classList.toggle('d-none', !anyFile);
+                if (anyFile) smsAttachName.textContent = activeMediaName || 'Attachment';
+            }
+
+            function refreshPreview() {
+                const ch = channelSel.value || 'WhatsApp';
+                modeLabel.textContent = ch;
+
+                waBox.classList.toggle('d-none', ch !== 'WhatsApp');
+                smsBox.classList.toggle('d-none', ch !== 'SMS');
+                emailBox.classList.toggle('d-none', ch !== 'Email');
+                smsCounter.style.display = ch === 'SMS' ? 'inline' : 'none';
+
+                // Exact raw rendering — preserves spaces, blank lines, emojis
+                const rendered = sampleRender(bodyInp.value);
+                waText.textContent = rendered;
+                smsText.textContent = rendered;
+                emailBody.textContent = rendered;
+
+                const subj = sampleRender(subjectInp.value).trim();
+                emailSub.textContent = subj || 'Property Update';
+
+                updateSmsCounter(rendered);
+                syncAttachments();
+            }
+
+            function clearUploadedFile() {
+                if (uploadedObjectUrl) {
+                    URL.revokeObjectURL(uploadedObjectUrl);
+                    uploadedObjectUrl = null;
+                }
+                if (fileInp) fileInp.value = '';
+            }
+
+            function applySavedMediaToActive() {
+                if (removeExistingCb?.checked || !savedMediaUrl) {
+                    activeMediaKind = 'None';
+                    activeMediaName = '';
+                    activeMediaUrl = '';
+                } else {
+                    activeMediaKind = savedMediaKind || 'None';
+                    activeMediaName = savedMediaName || '';
+                    activeMediaUrl = savedMediaUrl || '';
+                }
+            }
+
+            function switchToCreateMode() {
+                if (!form) return;
+                form.action = form.dataset.createUrl || form.action;
+                idInp.value = '0';
+                nameInp.value = '';
+                channelSel.value = 'WhatsApp';
+                subjectInp.value = '';
+                bodyInp.value = '';
+                clearUploadedFile();
+
+                savedMediaKind = 'None';
+                savedMediaName = '';
+                savedMediaUrl = '';
+                activeMediaKind = 'None';
+                activeMediaName = '';
+                activeMediaUrl = '';
+
+                existingBanner?.classList.add('d-none');
+                if (removeExistingCb) removeExistingCb.checked = false;
+
+                formTitle.innerHTML = '<i class="bi bi-file-earmark-plus-fill text-primary me-1"></i> Create Message Template';
+                modeBadge.textContent = 'New';
+                modeBadge.className = 'badge bg-primary-subtle text-primary border border-primary-subtle';
+                submitBtn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Save Template';
+                cancelEditBtn?.classList.add('d-none');
+
+                refreshPreview();
+            }
+
+            fileInp?.addEventListener('change', function () {
+                const f = fileInp.files && fileInp.files[0];
+                if (uploadedObjectUrl) {
+                    URL.revokeObjectURL(uploadedObjectUrl);
+                    uploadedObjectUrl = null;
+                }
+                if (!f) {
+                    applySavedMediaToActive();
+                    refreshPreview();
+                    return;
+                }
+
+                if (removeExistingCb) removeExistingCb.checked = false;
+                activeMediaUrl = '';
+                activeMediaName = f.name;
+                const lower = f.name.toLowerCase();
+                if (/\.(jpg|jpeg|png|webp|gif)$/.test(lower)) {
+                    activeMediaKind = 'Image';
+                    uploadedObjectUrl = URL.createObjectURL(f);
+                } else {
+                    activeMediaKind = 'Document';
+                }
+                refreshPreview();
+            });
+
+            removeExistingCb?.addEventListener('change', function () {
+                if (fileInp && fileInp.files && fileInp.files.length > 0) return;
+                applySavedMediaToActive();
+                refreshPreview();
+            });
+
+            cancelEditBtn?.addEventListener('click', switchToCreateMode);
+
+            document.querySelectorAll('.btn-edit-saved').forEach(btn => {
+                btn.addEventListener('click', function () {
+                    const tpl = JSON.parse(btn.dataset.tpl);
+                    clearUploadedFile();
+
+                    form.action = form.dataset.updateUrl || form.action;
+                    idInp.value = tpl.id || 0;
+                    nameInp.value = tpl.name || '';
+                    channelSel.value = tpl.channel || 'WhatsApp';
+                    subjectInp.value = tpl.subject || '';
+                    bodyInp.value = tpl.body || '';
+
+                    savedMediaKind = tpl.mediaKind || 'None';
+                    savedMediaName = tpl.mediaFileName || '';
+                    savedMediaUrl = tpl.mediaUrl || '';
+                    if (removeExistingCb) removeExistingCb.checked = false;
+
+                    if (savedMediaUrl && savedMediaKind !== 'None') {
+                        existingBanner?.classList.remove('d-none');
+                        if (existingFileNameEl) existingFileNameEl.textContent = `${savedMediaName || 'Attachment'} (${savedMediaKind})`;
+                        if (existingLinkEl) existingLinkEl.href = savedMediaUrl;
+                    } else {
+                        existingBanner?.classList.add('d-none');
+                    }
+
+                    applySavedMediaToActive();
+
+                    formTitle.innerHTML = `<i class="bi bi-pencil-square text-warning me-1"></i> Edit Message Template #${tpl.id}`;
+                    modeBadge.textContent = 'Editing';
+                    modeBadge.className = 'badge bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+                    submitBtn.innerHTML = '<i class="bi bi-save2 me-1"></i> Update Template';
+                    cancelEditBtn?.classList.remove('d-none');
+
+                    refreshPreview();
+                    crmToast(`Loaded "${tpl.name}" into editor.`);
+                    document.getElementById('templateEditorCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                });
+            });
+
+            channelSel.addEventListener('change', refreshPreview);
+            subjectInp.addEventListener('input', refreshPreview);
+            bodyInp.addEventListener('input', refreshPreview);
+            refreshPreview();
+
+            // Poll active broadcast jobs every 2 seconds
+            setInterval(async function () {
+                const activeCards = document.querySelectorAll('.job-card[data-status="Queued"], .job-card[data-status="Processing"]');
+                for (const card of activeCards) {
+                    const jobId = card.getAttribute('data-job-id');
+                    try {
+                        const res = await fetch(`/Marketing/BroadcastJobStatus?jobId=${jobId}`);
+                        if (!res.ok) continue;
+                        const data = await res.json();
+                        card.setAttribute('data-status', data.status);
+                        const badge = card.querySelector('.job-status-badge');
+                        const bar = card.querySelector('.job-progress-bar');
+                        const stats = card.querySelector('.job-stats-text');
+                        if (badge) {
+                            badge.textContent = data.status;
+                            badge.className = 'badge job-status-badge ' + (data.status === 'Completed' ? 'bg-success' : 'bg-primary');
+                        }
+                        if (bar) bar.style.width = `${data.percent}%`;
+                        if (stats) {
+                            stats.innerHTML = `<span>Processed: <strong>${Number(data.processedCount).toLocaleString()}</strong> / ${Number(data.totalCount).toLocaleString()} (${data.percent}%)</span><span>Sent: ${Number(data.sentCount).toLocaleString()}</span>`;
+                        }
+                    } catch { /* ignore transient poll errors */ }
+                }
+            }, 2000);
+        })();
+    </script>
+}
