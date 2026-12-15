@@ -20,27 +20,37 @@ public class PlanFeatureService : IPlanFeatureService
 
     public async Task<Dictionary<string, bool>> GetFeaturesAsync()
     {
-        var tenantId = _tenant.TenantId;
+        var tenant = await _context.Tenants.IgnoreQueryFilters()
+            .Include(t => t.Plan)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
 
-        if (tenantId <= 0)
-            return new Dictionary<string, bool>();
+        var json = tenant?.Plan?.FeaturesJson;
 
-        var json = await _context.Tenants
-            .Where(t => t.Id == tenantId)
-            .Select(t => t.Plan != null ? t.Plan.FeaturesJson : null)
-            .FirstOrDefaultAsync();
-
+        // NULL/empty = SuperPlan ya "all features" plan
         if (string.IsNullOrWhiteSpace(json))
-            return new Dictionary<string, bool>();
+        {
+            return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Integrations"] = true,
+                ["Marketing"] = true,
+                ["Ads"] = true,
+                ["Attendance"] = true,
+                ["Financial"] = true
+            };
+        }
 
         try
         {
-            return JsonSerializer.Deserialize<Dictionary<string, bool>>(json)
-                   ?? new Dictionary<string, bool>();
+            var parsed = JsonSerializer.Deserialize<Dictionary<string, bool>>(json);
+            return parsed != null
+                ? new Dictionary<string, bool>(parsed, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         }
         catch (JsonException)
         {
-            return new Dictionary<string, bool>();
+            // Corrupt JSON = sab band (safe default)
+            return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         }
     }
 }

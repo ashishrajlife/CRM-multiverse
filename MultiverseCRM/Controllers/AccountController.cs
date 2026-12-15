@@ -42,8 +42,8 @@ public class AccountController : Controller
         var user = await _context.Users
             .IgnoreQueryFilters()
             .Include(u => u.Role)
-            .FirstOrDefaultAsync(u => u.TenantId == tenant.Id 
-                                && u.Username == username 
+            .FirstOrDefaultAsync(u => u.TenantId == tenant.Id
+                                && u.Username == username
                                 && u.IsActive);
 
         if (user == null || user.PasswordHash != password)
@@ -62,21 +62,39 @@ public class AccountController : Controller
             new Claim("CompanyName", tenant?.Name ?? ""),
         };
 
-           var roleName = user.Role?.Name ?? "";
+        var roleName = user.Role?.Name ?? "";
 
-            // Prefer DB role level (supports custom roles); fall back to template; else 3
-            int hierarchyLevel =
-                (user.Role?.Level > 0)                            // DB value set
-                    ? user.Role.Level
-                    : (RoleTemplates.Templates.TryGetValue(roleName, out var tpl) ? tpl.Level : 3);
+        // ═══ Hierarchy Level ═══
+        // Admin hamesha Level 1 (DB me kuch bhi ho — defensive)
+        int hierarchyLevel;
+        if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            hierarchyLevel = 1;
+        }
+        else if (user.Role?.Level > 0)
+        {
+            hierarchyLevel = user.Role.Level;
+        }
+        else
+        {
+            hierarchyLevel = RoleTemplates.Templates.TryGetValue(roleName, out var tpl)
+                ? tpl.Level
+                : 3;
+        }
 
-            // Also pull DataScope into claims so controllers can scope queries
-            var dataScope = !string.IsNullOrWhiteSpace(user.Role?.DataScope)
-                ? user.Role!.DataScope
-                : (RoleTemplates.Templates.TryGetValue(roleName, out var t2) ? t2.DataScope : "Own");
+        // ═══ DataScope ═══
+        var dataScope = !string.IsNullOrWhiteSpace(user.Role?.DataScope)
+            ? user.Role!.DataScope
+            : (RoleTemplates.Templates.TryGetValue(roleName, out var t2) ? t2.DataScope : "Own");
 
-            claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
-            claims.Add(new Claim("DataScope", dataScope));
+        // Defensive: Admin ka scope hamesha "All"
+        if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
+        {
+            dataScope = "All";
+        }
+
+        claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
+        claims.Add(new Claim("DataScope", dataScope));
 
         // ═══ Permissions claims ═══
         if (!user.IsSuperAdmin)
@@ -99,10 +117,10 @@ public class AccountController : Controller
         await _context.SaveChangesAsync();
 
         if (!user.IsSuperAdmin)
-        TempData["ShowPlanWarning"] = "1";
+            TempData["ShowPlanWarning"] = "1";
 
-        var redirectUrl = user.IsSuperAdmin 
-            ? Url.Action("Index", "SuperAdmin") 
+        var redirectUrl = user.IsSuperAdmin
+            ? Url.Action("Index", "SuperAdmin")
             : Url.Action("Index", "Dashboard");
 
         return Json(new

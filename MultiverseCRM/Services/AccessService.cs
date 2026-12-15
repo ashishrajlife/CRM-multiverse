@@ -66,7 +66,7 @@ public class AccessService : IAccessService
         _features = features;
     }
 
-    public async Task<AccessContext> GetAsync()
+   public async Task<AccessContext> GetAsync()
     {
         if (_cached != null) return _cached;
 
@@ -85,22 +85,20 @@ public class AccessService : IAccessService
         if (user.Identity?.IsAuthenticated == true && !isSuper)
         {
             var f = await _features.GetFeaturesAsync();
-            // Build a case-insensitive lookup so "Financial" == "financial"
             var ci = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in f) ci[kv.Key] = kv.Value;
-            hasFeature = key => !string.IsNullOrWhiteSpace(key)
-                                && ci.TryGetValue(key, out var enabled)
-                                && enabled;
+
+            // Empty dictionary = SuperPlan = all features enabled
+            hasFeature = key => string.IsNullOrWhiteSpace(key)
+                                || ci.Count == 0
+                                || (ci.TryGetValue(key, out var enabled) && enabled);
         }
 
-                var permSvc = _http.HttpContext?.RequestServices.GetRequiredService<IPermissionService>()
-                      ?? new PermissionService();
-        var ctx = new AccessContext(isSuper, level, scope, perms, hasFeature, permSvc, user);
-        // DEBUG — remove after fix
-        Console.WriteLine($"[ACCESS] super={isSuper} level={level} perms=[{string.Join(",", perms)}] " +
-                          $"features=[{string.Join(",", await DebugFeatureKeys(_features))}]");
-        return _cached = ctx;
+        var permSvc = _http.HttpContext?.RequestServices.GetRequiredService<IPermissionService>()
+                    ?? new PermissionService();
 
+        var ctx = new AccessContext(isSuper, level, scope, perms, hasFeature, permSvc, user);
+        return _cached = ctx;
     }
 
         private static async Task<IEnumerable<string>> DebugFeatureKeys(IPlanFeatureService f)
