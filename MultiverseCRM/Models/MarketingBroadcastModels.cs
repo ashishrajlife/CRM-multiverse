@@ -69,3 +69,36 @@ public class MarketingBroadcastLog
     public string? ErrorMessage { get; set; }
     public DateTime? SentAtUtc { get; set; }
 }
+public sealed class ChannelProvidersConfig
+{
+    public WhatsAppProviderConfig WhatsApp { get; set; } = new();
+    public EmailProviderConfig Email { get; set; } = new();
+    public SmsProviderConfig Sms { get; set; } = new();
+}
+
+public sealed class WhatsAppProviderConfig
+{
+    public bool Enabled { get; set; }
+    public string ApiUrl { get; set; } = "";
+    public string AccessToken { get; set; } = "";
+}
+
+public sealed class EmailProviderConfig
+{
+    public bool Enabled { get; set; }
+    public string SmtpHost { get; set; } = "";
+    public int SmtpPort { get; set; } = 587;
+    public bool UseSsl { get; set; } = true;
+    public string Username { get; set; } = "";
+    public string Password { get; set; } = "";
+    public string FromEmail { get; set; } = "";
+    public string FromName { get; set; } = "LeadBat CRM";
+}
+
+public sealed class SmsProviderConfig
+{
+    public bool Enabled { get; set; }
+    public string ApiUrl { get; set; } = "";
+    public string AuthKey { get; set; } = "";
+    public string SenderId { get; set; } = "LEADBT";
+}
