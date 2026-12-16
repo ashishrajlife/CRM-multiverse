@@ -320,6 +320,26 @@ public class LeadsController : Controller
 
             await _context.SaveChangesAsync();
 
+            if (string.Equals(lead.Status?.Trim(), LeadStatus.Converted, StringComparison.OrdinalIgnoreCase))
+            {
+                lead.Status = LeadStatus.Converted;
+                lead.RemarkDate = null;
+
+                var createdFollowUps = await _context.FollowUps
+                    .Where(f => f.LeadId == lead.Id && f.Status != FollowUpStatus.Done)
+                    .ToListAsync();
+
+                foreach (var fu in createdFollowUps)
+                {
+                    fu.Status = FollowUpStatus.Done;
+                    fu.CompletedAt = DateTime.UtcNow;
+                    fu.UpdatedAt = DateTime.UtcNow;
+                }
+
+                if (createdFollowUps.Count > 0)
+                    await _context.SaveChangesAsync();
+            }
+
             await _activity.LogAsync(
                 entity: "Lead", action: "Created", title: lead.FullName,
                 detail: $"Phone: {lead.Phone} · Status: {lead.Status ?? "-"}",
@@ -492,7 +512,26 @@ public class LeadsController : Controller
             }
 
             // Sync Lead RemarkDate with FollowUps table
-            if (existing.RemarkDate.HasValue)
+            var isConverted = string.Equals(existing.Status?.Trim(), LeadStatus.Converted, StringComparison.OrdinalIgnoreCase);
+
+            if (isConverted)
+            {
+                existing.Status = LeadStatus.Converted;
+                existing.RemarkDate = null;
+
+                var openFollowUps = await _context.FollowUps
+                    .Where(f => f.LeadId == existing.Id &&
+                                f.Status != FollowUpStatus.Done)
+                    .ToListAsync();
+
+                foreach (var followUp in openFollowUps)
+                {
+                    followUp.Status = FollowUpStatus.Done;
+                    followUp.CompletedAt = DateTime.UtcNow;
+                    followUp.UpdatedAt = DateTime.UtcNow;
+                }
+            }
+            else if (existing.RemarkDate.HasValue)
             {
                 var pendingFollowUps = await _context.FollowUps
                     .Where(f => f.LeadId == existing.Id &&

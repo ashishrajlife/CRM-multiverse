@@ -2,6 +2,17 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MultiverseCRM.Models;
 
+public static class LeadStatus
+{
+    public const string FreshLead = "Fresh Lead";
+    public const string Contacted = "Contacted";
+    public const string QualifiedLead = "Qualified Lead";
+    public const string VisitBooked = "Visit Booked";
+    public const string VisitCompleted = "Visit Completed";
+    public const string UnderNegotiation = "Under Negotiation";
+    public const string Converted = "Converted";
+}
+
 public class Lead : ITenantEntity
 {
     public int Id { get; set; }

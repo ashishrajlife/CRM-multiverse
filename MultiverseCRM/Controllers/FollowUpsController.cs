@@ -768,7 +768,7 @@ string? status = null,
         });
     }
 
-    // ─── Edit follow-up (id = FollowUp id) ─────────────────
+   // ─── Edit follow-up (id = FollowUp id) ─────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, string? status, string? staff,
@@ -791,17 +791,41 @@ string? status = null,
             var cleanRemark = string.IsNullOrWhiteSpace(remark) ? null : remark.Trim();
             if (cleanRemark?.Length > 1000) cleanRemark = cleanRemark[..1000];
 
-            fu.DueDate = dueAt.Value;
-            fu.Remark = cleanRemark;
-            fu.AssignedTo = cleanStaff;
-            fu.UpdatedAt = DateTime.UtcNow;
-
             var lead = fu.Lead;
-            if (!string.IsNullOrWhiteSpace(status)) lead.Status = status.Trim();
-            lead.RemarkDate = dueAt.Value;
-            lead.LatestRemark = cleanRemark;
-            lead.RemarkAssignedTo = cleanStaff;
-            lead.UpdatedAt = DateTime.UtcNow;
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                var cleanStatus = status.Trim();
+                lead.Status = string.Equals(cleanStatus, LeadStatus.Converted, StringComparison.OrdinalIgnoreCase)
+                    ? LeadStatus.Converted
+                    : cleanStatus;
+            }
+
+            if (string.Equals(lead.Status, LeadStatus.Converted, StringComparison.OrdinalIgnoreCase))
+            {
+                var nowIst = NowIst();
+                fu.Status = FollowUpStatus.Done;
+                fu.CompletedAt = DateTime.UtcNow;
+                fu.Remark = cleanRemark ?? fu.Remark;
+                fu.AssignedTo = cleanStaff;
+                fu.UpdatedAt = DateTime.UtcNow;
+
+                lead.RemarkDate = null;
+                lead.LatestRemark = cleanRemark ?? $"Converted on {nowIst:dd MMM yyyy, hh:mm tt}";
+                lead.RemarkAssignedTo = cleanStaff;
+                lead.UpdatedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                fu.DueDate = dueAt.Value;
+                fu.Remark = cleanRemark;
+                fu.AssignedTo = cleanStaff;
+                fu.UpdatedAt = DateTime.UtcNow;
+
+                lead.RemarkDate = dueAt.Value;
+                lead.LatestRemark = cleanRemark;
+                lead.RemarkAssignedTo = cleanStaff;
+                lead.UpdatedAt = DateTime.UtcNow;
+            }
 
             await _context.SaveChangesAsync(ct);
 
@@ -819,7 +843,6 @@ string? status = null,
             return Json(new { ok = false, error = ex.Message });
         }
     }
-
 
 
 }

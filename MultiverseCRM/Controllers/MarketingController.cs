@@ -142,18 +142,47 @@ public class MarketingController : Controller
 
         var campaignIds = campaignsRaw.Select(c => c.Id).ToList();
 
-        var leadStatsByCampaign = await _context.Leads
+        var wonLeadIds = await _context.Deals
+            .IgnoreQueryFilters()
+            .Where(d => d.TenantId == tenantId
+                     && d.LeadId.HasValue
+                     && (d.Status == "Won" || d.Status == "Closed Won" || d.Stage == "Won" || d.Stage == "Closed Won" || d.Stage == "Booking"))
+            .Select(d => d.LeadId!.Value)
+            .Distinct()
+            .ToListAsync();
+
+        var wonLeadIdSet = wonLeadIds.ToHashSet();
+
+        var campaignLeadsList = await _context.Leads
             .IgnoreQueryFilters()
             .Where(l => l.TenantId == tenantId && l.CampaignId.HasValue && campaignIds.Contains(l.CampaignId.Value))
-            .GroupBy(l => l.CampaignId!.Value)
-            .Select(g => new
-            {
-                CampaignId = g.Key,
-                TotalLeads = g.Count(),
-                SiteVisits = g.Count(l => l.Status == "Site Visit" || l.Status == "Site Visited"),
-                WonLeads = g.Count(l => l.Status == "Won" || l.Status == "Booked" || l.Status == "Closed Won")
-            })
-            .ToDictionaryAsync(x => x.CampaignId);
+            .Select(l => new { l.Id, l.CampaignId, l.Status })
+            .ToListAsync();
+
+        static bool IsSiteVisitStatus(string? s) =>
+            !string.IsNullOrWhiteSpace(s) &&
+            (s.Equals("Visit Completed", StringComparison.OrdinalIgnoreCase) ||
+             s.Equals("Site Visit", StringComparison.OrdinalIgnoreCase) ||
+             s.Equals("Site Visited", StringComparison.OrdinalIgnoreCase));
+
+        static bool IsWonLeadStatus(string? s) =>
+            !string.IsNullOrWhiteSpace(s) &&
+            (s.Equals("Booked", StringComparison.OrdinalIgnoreCase) ||
+             s.Equals("Converted", StringComparison.OrdinalIgnoreCase) ||
+             s.Equals("Won", StringComparison.OrdinalIgnoreCase) ||
+             s.Equals("Closed Won", StringComparison.OrdinalIgnoreCase));
+
+            var leadStatsByCampaign = campaignLeadsList
+                .GroupBy(l => l.CampaignId!.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new
+                    {
+                        CampaignId = g.Key,
+                        TotalLeads = g.Count(),
+                        SiteVisits = g.Count(x => IsSiteVisitStatus(x.Status)),
+                        WonLeads = g.Count(x => string.Equals(x.Status?.Trim(), LeadStatus.Converted, StringComparison.OrdinalIgnoreCase))
+                    });
 
         string BuildDateRange(DateTime? start, DateTime? end)
         {
@@ -230,13 +259,20 @@ public class MarketingController : Controller
             })
             .ToListAsync();
 
-        var leadStatuses = await _context.Leads
+       var dbStatuses = await _context.Leads
             .IgnoreQueryFilters()
             .Where(l => l.TenantId == tenantId && l.Status != null && l.Status != "")
             .Select(l => l.Status!)
             .Distinct()
-            .OrderBy(s => s)
             .ToListAsync();
+
+        var leadStatuses = dbStatuses
+            .Append(LeadStatus.Converted)
+            .Select(s => s.Trim())
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s)
+            .ToList();
 
         // 2. Broadcast targets server-side paging
         var pagedTargets = new List<BroadcastPreviewItemVm>();
@@ -556,7 +592,7 @@ public class MarketingController : Controller
             TempData["Success"] = "Template removed.";
         }
 
-        return RedirectToAction(nameof(Index), new { tab = "broadcast" });
+        return RedirectToAction(nameof(Broadcast));
     }
 
     [HttpPost]
@@ -714,13 +750,20 @@ public class MarketingController : Controller
             };
         }).ToList();
 
-        var leadStatuses = await _context.Leads
+       var dbStatuses = await _context.Leads
             .IgnoreQueryFilters()
             .Where(l => l.TenantId == tenantId && l.Status != null && l.Status != "")
             .Select(l => l.Status!)
             .Distinct()
-            .OrderBy(s => s)
             .ToListAsync(ct);
+
+        var leadStatuses = dbStatuses
+            .Append(LeadStatus.Converted)
+            .Select(s => s.Trim())
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(s => s)
+            .ToList();
 
         var leadsQuery = BuildBroadcastLeadsQuery(tenantId, projectId, leadStatus, projects);
         var totalMatched = await leadsQuery.CountAsync(ct);
@@ -1265,6 +1308,7 @@ public class MarketingController : Controller
             percent = pct
         });
     }
+
     private IQueryable<Lead> BuildBroadcastLeadsQuery(int tenantId, int? projectId, string? leadStatus, List<Project> projects)
     {
         var query = _context.Leads
@@ -1286,12 +1330,11 @@ public class MarketingController : Controller
 
         return query;
     }
+
     private static string RenderTemplateBody(string templateBody, string? fullName, string projectName)
     {
         return (templateBody ?? "")
             .Replace("{{Name}}", string.IsNullOrWhiteSpace(fullName) ? "there" : fullName.Trim(), StringComparison.OrdinalIgnoreCase)
             .Replace("{{Project}}", string.IsNullOrWhiteSpace(projectName) ? "our project" : projectName.Trim(), StringComparison.OrdinalIgnoreCase);
     }
-
-    
 }
