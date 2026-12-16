@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
+using System.IO.Packaging;
+using System.Xml.Linq;
 
 namespace MultiverseCRM.Controllers;
 
@@ -37,10 +39,8 @@ public class AdsController : Controller
         public decimal TotalSpend { get; set; }
         public int Impressions { get; set; }
         public int Clicks { get; set; }
-        public int LeadsCount { get; set; }
-        public int SiteVisitsCount { get; set; }
         public decimal Ctr => Impressions > 0 ? Math.Round((Clicks * 100m) / Impressions, 2) : 0m;
-        public decimal CostPerLead => LeadsCount > 0 ? Math.Round(TotalSpend / LeadsCount, 0) : 0m;
+        public decimal Cpc => Clicks > 0 ? Math.Round(TotalSpend / Clicks, 2) : 0m;
         public string? CreativeUrl { get; set; }
         public string? Notes { get; set; }
         public DateTime? StartDate { get; set; }
@@ -60,9 +60,9 @@ public class AdsController : Controller
 
         public int ActiveAdsCount { get; set; }
         public decimal TotalSpend { get; set; }
-        public int TotalLeads { get; set; }
-        public int TotalSiteVisits { get; set; }
-        public decimal AvgCpl { get; set; }
+        public int TotalImpressions { get; set; }
+        public int TotalClicks { get; set; }
+        public decimal AvgCtr { get; set; }
 
         public List<AdRowVm> Ads { get; set; } = new();
         public List<AdAccount> Accounts { get; set; } = new();
@@ -101,68 +101,50 @@ public class AdsController : Controller
 
         var accounts = await _db.AdAccounts
             .AsNoTracking()
+            .Where(a => a.TenantId == _tenant.TenantId)
             .OrderByDescending(a => a.IsActive)
             .ThenBy(a => a.AccountName)
             .ToListAsync();
 
         var projects = await _db.Projects
             .AsNoTracking()
+            .Where(p => p.TenantId == _tenant.TenantId)
             .OrderBy(p => p.Name)
             .ToListAsync();
 
         var allAds = await _db.AdItems
             .AsNoTracking()
+            .Where(a => a.TenantId == _tenant.TenantId)
             .Include(a => a.AdAccount)
             .Include(a => a.Project)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
-        var tenantLeads = await _db.Leads
-            .AsNoTracking()
-            .Select(l => new { l.AdId, l.AdSet, l.ProjectId, l.SiteVisitCompleted })
-            .ToListAsync();
-
-        var rows = allAds.Select(a =>
+        var rows = allAds.Select(a => new AdRowVm
         {
-            var matchedLeads = tenantLeads.Where(l =>
-                (!string.IsNullOrWhiteSpace(a.ExternalAdId) &&
-                 string.Equals(l.AdId?.Trim(), a.ExternalAdId.Trim(), StringComparison.OrdinalIgnoreCase))
-                || (string.IsNullOrWhiteSpace(a.ExternalAdId) &&
-                    !string.IsNullOrWhiteSpace(a.AdSetName) &&
-                    string.Equals(l.AdSet?.Trim(), a.AdSetName.Trim(), StringComparison.OrdinalIgnoreCase))
-                || (string.IsNullOrWhiteSpace(a.ExternalAdId) &&
-                    string.IsNullOrWhiteSpace(a.AdSetName) &&
-                    a.ProjectId.HasValue &&
-                    l.ProjectId == a.ProjectId.Value)
-            ).ToList();
-
-            return new AdRowVm
-            {
-                Id = a.Id,
-                AdName = a.AdName,
-                Platform = a.Platform,
-                AdSetName = a.AdSetName,
-                ExternalAdId = a.ExternalAdId,
-                AdAccountId = a.AdAccountId,
-                AccountName = a.AdAccount?.AccountName,
-                ProjectId = a.ProjectId,
-                ProjectName = a.Project?.Name ?? "All Projects",
-                Status = a.Status,
-                DailyBudget = a.DailyBudget,
-                TotalSpend = a.TotalSpend,
-                Impressions = a.Impressions,
-                Clicks = a.Clicks,
-                LeadsCount = matchedLeads.Count,
-                SiteVisitsCount = matchedLeads.Count(x => x.SiteVisitCompleted),
-                CreativeUrl = a.CreativeUrl,
-                Notes = a.Notes,
-                StartDate = a.StartDate,
-                EndDate = a.EndDate
-            };
+            Id = a.Id,
+            AdName = a.AdName,
+            Platform = a.Platform,
+            AdSetName = a.AdSetName,
+            ExternalAdId = a.ExternalAdId,
+            AdAccountId = a.AdAccountId,
+            AccountName = a.AdAccount?.AccountName,
+            ProjectId = a.ProjectId,
+            ProjectName = a.Project?.Name ?? "All Projects",
+            Status = a.Status,
+            DailyBudget = a.DailyBudget,
+            TotalSpend = a.TotalSpend,
+            Impressions = a.Impressions,
+            Clicks = a.Clicks,
+            CreativeUrl = a.CreativeUrl,
+            Notes = a.Notes,
+            StartDate = a.StartDate,
+            EndDate = a.EndDate
         }).ToList();
 
         var totalSpend = rows.Sum(r => r.TotalSpend);
-        var totalLeads = rows.Sum(r => r.LeadsCount);
+        var totalImpressions = rows.Sum(r => r.Impressions);
+        var totalClicks = rows.Sum(r => r.Clicks);
 
         var filtered = rows.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(platform) && platform != "All")
@@ -200,9 +182,9 @@ public class AdsController : Controller
             TotalCount = totalCount,
             ActiveAdsCount = rows.Count(r => string.Equals(r.Status, "Active", StringComparison.OrdinalIgnoreCase)),
             TotalSpend = totalSpend,
-            TotalLeads = totalLeads,
-            TotalSiteVisits = rows.Sum(r => r.SiteVisitsCount),
-            AvgCpl = totalLeads > 0 ? Math.Round(totalSpend / totalLeads, 0) : 0m,
+            TotalImpressions = totalImpressions,
+            TotalClicks = totalClicks,
+            AvgCtr = totalImpressions > 0 ? Math.Round((totalClicks * 100m) / totalImpressions, 2) : 0m,
             Ads = pagedAds,
             Accounts = accounts,
             Projects = projects
@@ -372,7 +354,6 @@ public class AdsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-
     private bool HasPerm(string perm) =>
         User.FindFirst("IsSuperAdmin")?.Value == "true" ||
         User.Claims.Any(c => c.Type == "permission" && c.Value == perm);
@@ -420,7 +401,6 @@ public class AdsController : Controller
 
         await _db.SaveChangesAsync();
 
-        // Rollup totals onto AdItem from all daily logs
         var totals = await _db.AdMetricLogs
             .Where(m => m.AdItemId == adItemId)
             .GroupBy(m => m.AdItemId)
@@ -446,57 +426,274 @@ public class AdsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> ExportCsv()
+    public async Task<IActionResult> ExportExcel()
     {
         if (!await EnsureAdsEnabledAsync() || !HasPerm("ads.view")) return Forbid();
 
         var ads = await _db.AdItems
             .AsNoTracking()
+            .Where(a => a.TenantId == _tenant.TenantId)
             .Include(a => a.Project)
             .Include(a => a.AdAccount)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
-        var leads = await _db.Leads
-            .AsNoTracking()
-            .Select(l => new { l.AdId, l.AdSet, l.ProjectId, l.SiteVisitCompleted })
-            .ToListAsync();
+        var headers = new[]
+        {
+            "S.No",
+            "Ad Id",
+            "Ad Name",
+            "Platform",
+            "Ad Set",
+            "External Ad ID",
+            "Ad Account",
+            "Project",
+            "Status",
+            "Daily Budget",
+            "Total Spend",
+            "Impressions",
+            "Clicks",
+            "CTR %",
+            "CPC",
+            "Creative URL",
+            "Start Date",
+            "End Date",
+            "Created At (UTC)",
+            "Updated At (UTC)",
+            "Notes"
+        };
 
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("AdName,Platform,AdSet,ExternalAdId,Project,Status,DailyBudget,TotalSpend,Impressions,Clicks,CTR%,Leads,SiteVisits,CPL");
-
+        var rows = new List<string[]>();
+        var sno = 1;
         foreach (var a in ads)
         {
-            var matched = leads.Where(l =>
-                (!string.IsNullOrWhiteSpace(a.ExternalAdId) && string.Equals(l.AdId?.Trim(), a.ExternalAdId.Trim(), StringComparison.OrdinalIgnoreCase)) ||
-                (string.IsNullOrWhiteSpace(a.ExternalAdId) && !string.IsNullOrWhiteSpace(a.AdSetName) && string.Equals(l.AdSet?.Trim(), a.AdSetName.Trim(), StringComparison.OrdinalIgnoreCase)) ||
-                (string.IsNullOrWhiteSpace(a.ExternalAdId) && string.IsNullOrWhiteSpace(a.AdSetName) && a.ProjectId.HasValue && l.ProjectId == a.ProjectId.Value)
-            ).ToList();
-
             var ctr = a.Impressions > 0 ? Math.Round((a.Clicks * 100m) / a.Impressions, 2) : 0m;
-            var cpl = matched.Count > 0 ? Math.Round(a.TotalSpend / matched.Count, 2) : 0m;
-            string Esc(string? s) => $"\"{(s ?? "").Replace("\"", "\"\"")}\"";
+            var cpc = a.Clicks > 0 ? Math.Round(a.TotalSpend / a.Clicks, 2) : 0m;
 
-            sb.AppendLine(string.Join(",",
-                Esc(a.AdName),
-                Esc(a.Platform),
-                Esc(a.AdSetName),
-                Esc(a.ExternalAdId),
-                Esc(a.Project?.Name ?? "All Projects"),
-                Esc(a.Status),
-                a.DailyBudget,
-                a.TotalSpend,
-                a.Impressions,
-                a.Clicks,
-                ctr,
-                matched.Count,
-                matched.Count(x => x.SiteVisitCompleted),
-                cpl));
+            rows.Add(new[]
+            {
+                sno++.ToString(),
+                a.Id.ToString(),
+                a.AdName ?? "",
+                a.Platform ?? "",
+                a.AdSetName ?? "",
+                a.ExternalAdId ?? "",
+                a.AdAccount?.AccountName ?? "",
+                a.Project?.Name ?? "All Projects",
+                a.Status ?? "",
+                a.DailyBudget.ToString("0.##"),
+                a.TotalSpend.ToString("0.##"),
+                a.Impressions.ToString(),
+                a.Clicks.ToString(),
+                ctr.ToString("0.00"),
+                cpc.ToString("0.00"),
+                a.CreativeUrl ?? "",
+                a.StartDate?.ToString("yyyy-MM-dd") ?? "",
+                a.EndDate?.ToString("yyyy-MM-dd") ?? "",
+                a.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss"),
+                a.UpdatedAt.ToString("yyyy-MM-dd HH:mm:ss") ?? "",
+                a.Notes ?? ""
+            });
         }
 
-        var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
-        return File(bytes, "text/csv", $"ads-report-{DateTime.UtcNow:yyyyMMdd}.csv");
+        var totalDailyBudget = ads.Sum(x => x.DailyBudget);
+        var totalSpend = ads.Sum(x => x.TotalSpend);
+        var totalImpressions = ads.Sum(x => x.Impressions);
+        var totalClicks = ads.Sum(x => x.Clicks);
+        var totalCtr = totalImpressions > 0 ? Math.Round((totalClicks * 100m) / totalImpressions, 2) : 0m;
+        var totalCpc = totalClicks > 0 ? Math.Round(totalSpend / totalClicks, 2) : 0m;
+
+        rows.Add(new[]
+        {
+            "",
+            "",
+            "TOTAL",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            totalDailyBudget.ToString("0.##"),
+            totalSpend.ToString("0.##"),
+            totalImpressions.ToString(),
+            totalClicks.ToString(),
+            totalCtr.ToString("0.00"),
+            totalCpc.ToString("0.00"),
+            "",
+            "",
+            "",
+            "",
+            "",
+            $"Total Records: {ads.Count}"
+        });
+
+        var xlsxBytes = BuildSimpleXlsx("Ads Report", headers, rows);
+        return File(
+            xlsxBytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"ads-report-{DateTime.UtcNow:yyyyMMdd}.xlsx");
     }
 
+    private static byte[] BuildSimpleXlsx(string sheetName, string[] headers, List<string[]> dataRows)
+    {
+        XNamespace mainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        XNamespace relNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
+        static string ColName(int index)
+        {
+            var dividend = index + 1;
+            var name = string.Empty;
+            while (dividend > 0)
+            {
+                var modulo = (dividend - 1) % 26;
+                name = Convert.ToChar(65 + modulo) + name;
+                dividend = (dividend - modulo) / 26;
+            }
+            return name;
+        }
+
+        static string SanitizeXmlText(string? s)
+        {
+            if (string.IsNullOrEmpty(s)) return string.Empty;
+            return new string(s.Where(ch =>
+                ch == 0x9 || ch == 0xA || ch == 0xD ||
+                (ch >= 0x20 && ch <= 0xD7FF) ||
+                (ch >= 0xE000 && ch <= 0xFFFD)).ToArray());
+        }
+
+        XElement MakeCell(string cellRef, string value, bool isNumeric)
+        {
+            var safeVal = SanitizeXmlText(value);
+            if (isNumeric && decimal.TryParse(safeVal, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out var decVal))
+            {
+                return new XElement(mainNs + "c",
+                    new XAttribute("r", cellRef),
+                    new XElement(mainNs + "v", decVal.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            }
+
+            return new XElement(mainNs + "c",
+                new XAttribute("r", cellRef),
+                new XAttribute("t", "inlineStr"),
+                new XElement(mainNs + "is",
+                    new XElement(mainNs + "t",
+                        new XAttribute(XNamespace.Xml + "space", "preserve"),
+                        safeVal)));
+        }
+
+        var sheetData = new XElement(mainNs + "sheetData");
+
+        var headerRow = new XElement(mainNs + "row", new XAttribute("r", 1));
+        for (var c = 0; c < headers.Length; c++)
+            headerRow.Add(MakeCell($"{ColName(c)}1", headers[c], isNumeric: false));
+        sheetData.Add(headerRow);
+
+        for (var r = 0; r < dataRows.Count; r++)
+        {
+            var rowNum = r + 2;
+            var rowEl = new XElement(mainNs + "row", new XAttribute("r", rowNum));
+            var currentRow = dataRows[r];
+            for (var c = 0; c < headers.Length; c++)
+            {
+                var val = c < currentRow.Length ? currentRow[c] : "";
+                var numericCol = c is 0 or 1 or 9 or 10 or 11 or 12 or 13 or 14 && !string.IsNullOrWhiteSpace(val);
+                rowEl.Add(MakeCell($"{ColName(c)}{rowNum}", val, isNumeric: numericCol));
+            }
+            sheetData.Add(rowEl);
+        }
+
+        var safeSheetName = string.IsNullOrWhiteSpace(sheetName)
+            ? "Sheet1"
+            : new string(sheetName.Where(ch => !@"\/*?:[]".Contains(ch)).Take(31).ToArray());
+        if (string.IsNullOrWhiteSpace(safeSheetName)) safeSheetName = "Sheet1";
+
+        using var ms = new MemoryStream();
+        using (var pkg = Package.Open(ms, FileMode.Create, FileAccess.ReadWrite))
+        {
+            var wbUri = new Uri("/xl/workbook.xml", UriKind.Relative);
+            var wsUri = new Uri("/xl/worksheets/sheet1.xml", UriKind.Relative);
+            var stylesUri = new Uri("/xl/styles.xml", UriKind.Relative);
+
+            var wbPart = pkg.CreatePart(
+                wbUri,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+                CompressionOption.Normal);
+
+            var wsPart = pkg.CreatePart(
+                wsUri,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+                CompressionOption.Normal);
+
+            var stylesPart = pkg.CreatePart(
+                stylesUri,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml",
+                CompressionOption.Normal);
+
+            pkg.CreateRelationship(
+                wbUri,
+                TargetMode.Internal,
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+                "rIdRoot");
+
+            wbPart.CreateRelationship(
+                new Uri("worksheets/sheet1.xml", UriKind.Relative),
+                TargetMode.Internal,
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+                "rId1");
+
+            wbPart.CreateRelationship(
+                new Uri("styles.xml", UriKind.Relative),
+                TargetMode.Internal,
+                "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+                "rId2");
+
+            var wbDoc = new XDocument(
+                new XDeclaration("1.0", "UTF-8", "yes"),
+                new XElement(mainNs + "workbook",
+                    new XAttribute(XNamespace.Xmlns + "r", relNs),
+                    new XElement(mainNs + "sheets",
+                        new XElement(mainNs + "sheet",
+                            new XAttribute("name", safeSheetName),
+                            new XAttribute("sheetId", "1"),
+                            new XAttribute(relNs + "id", "rId1"))),
+                    new XElement(mainNs + "calcPr",
+                        new XAttribute("calcId", "0"))));
+
+            var wsDoc = new XDocument(
+                new XDeclaration("1.0", "UTF-8", "yes"),
+                new XElement(mainNs + "worksheet",
+                    new XAttribute(XNamespace.Xmlns + "r", relNs),
+                    sheetData));
+
+            var stylesDoc = new XDocument(
+                new XDeclaration("1.0", "UTF-8", "yes"),
+                new XElement(mainNs + "styleSheet",
+                    new XElement(mainNs + "fonts", new XAttribute("count", "1"),
+                        new XElement(mainNs + "font",
+                            new XElement(mainNs + "sz", new XAttribute("val", "11")),
+                            new XElement(mainNs + "name", new XAttribute("val", "Calibri")))),
+                    new XElement(mainNs + "fills", new XAttribute("count", "2"),
+                        new XElement(mainNs + "fill", new XElement(mainNs + "patternFill", new XAttribute("patternType", "none"))),
+                        new XElement(mainNs + "fill", new XElement(mainNs + "patternFill", new XAttribute("patternType", "gray125")))),
+                    new XElement(mainNs + "borders", new XAttribute("count", "1"),
+                        new XElement(mainNs + "border")),
+                    new XElement(mainNs + "cellStyleXfs", new XAttribute("count", "1"),
+                        new XElement(mainNs + "xf", new XAttribute("numFmtId", "0"), new XAttribute("fontId", "0"), new XAttribute("fillId", "0"), new XAttribute("borderId", "0"))),
+                    new XElement(mainNs + "cellXfs", new XAttribute("count", "1"),
+                        new XElement(mainNs + "xf", new XAttribute("numFmtId", "0"), new XAttribute("fontId", "0"), new XAttribute("fillId", "0"), new XAttribute("borderId", "0"), new XAttribute("xfId", "0")))));
+
+            using (var writer = new StreamWriter(wbPart.GetStream(FileMode.Create, FileAccess.Write)))
+                wbDoc.Save(writer);
+
+            using (var writer = new StreamWriter(wsPart.GetStream(FileMode.Create, FileAccess.Write)))
+                wsDoc.Save(writer);
+
+            using (var writer = new StreamWriter(stylesPart.GetStream(FileMode.Create, FileAccess.Write)))
+                stylesDoc.Save(writer);
+        }
+
+        return ms.ToArray();
+    }
+    
 }
