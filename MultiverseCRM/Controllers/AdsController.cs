@@ -37,10 +37,8 @@ public class AdsController : Controller
         public decimal TotalSpend { get; set; }
         public int Impressions { get; set; }
         public int Clicks { get; set; }
-        public int LeadsCount { get; set; }
-        public int SiteVisitsCount { get; set; }
         public decimal Ctr => Impressions > 0 ? Math.Round((Clicks * 100m) / Impressions, 2) : 0m;
-        public decimal CostPerLead => LeadsCount > 0 ? Math.Round(TotalSpend / LeadsCount, 0) : 0m;
+        public decimal Cpc => Clicks > 0 ? Math.Round(TotalSpend / Clicks, 2) : 0m;
         public string? CreativeUrl { get; set; }
         public string? Notes { get; set; }
         public DateTime? StartDate { get; set; }
@@ -60,9 +58,9 @@ public class AdsController : Controller
 
         public int ActiveAdsCount { get; set; }
         public decimal TotalSpend { get; set; }
-        public int TotalLeads { get; set; }
-        public int TotalSiteVisits { get; set; }
-        public decimal AvgCpl { get; set; }
+        public int TotalImpressions { get; set; }
+        public int TotalClicks { get; set; }
+        public decimal AvgCtr { get; set; }
 
         public List<AdRowVm> Ads { get; set; } = new();
         public List<AdAccount> Accounts { get; set; } = new();
@@ -101,68 +99,50 @@ public class AdsController : Controller
 
         var accounts = await _db.AdAccounts
             .AsNoTracking()
+            .Where(a => a.TenantId == _tenant.TenantId)
             .OrderByDescending(a => a.IsActive)
             .ThenBy(a => a.AccountName)
             .ToListAsync();
 
         var projects = await _db.Projects
             .AsNoTracking()
+            .Where(p => p.TenantId == _tenant.TenantId)
             .OrderBy(p => p.Name)
             .ToListAsync();
 
         var allAds = await _db.AdItems
             .AsNoTracking()
+            .Where(a => a.TenantId == _tenant.TenantId)
             .Include(a => a.AdAccount)
             .Include(a => a.Project)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
-        var tenantLeads = await _db.Leads
-            .AsNoTracking()
-            .Select(l => new { l.AdId, l.AdSet, l.ProjectId, l.SiteVisitCompleted })
-            .ToListAsync();
-
-        var rows = allAds.Select(a =>
+        var rows = allAds.Select(a => new AdRowVm
         {
-            var matchedLeads = tenantLeads.Where(l =>
-                (!string.IsNullOrWhiteSpace(a.ExternalAdId) &&
-                 string.Equals(l.AdId?.Trim(), a.ExternalAdId.Trim(), StringComparison.OrdinalIgnoreCase))
-                || (string.IsNullOrWhiteSpace(a.ExternalAdId) &&
-                    !string.IsNullOrWhiteSpace(a.AdSetName) &&
-                    string.Equals(l.AdSet?.Trim(), a.AdSetName.Trim(), StringComparison.OrdinalIgnoreCase))
-                || (string.IsNullOrWhiteSpace(a.ExternalAdId) &&
-                    string.IsNullOrWhiteSpace(a.AdSetName) &&
-                    a.ProjectId.HasValue &&
-                    l.ProjectId == a.ProjectId.Value)
-            ).ToList();
-
-            return new AdRowVm
-            {
-                Id = a.Id,
-                AdName = a.AdName,
-                Platform = a.Platform,
-                AdSetName = a.AdSetName,
-                ExternalAdId = a.ExternalAdId,
-                AdAccountId = a.AdAccountId,
-                AccountName = a.AdAccount?.AccountName,
-                ProjectId = a.ProjectId,
-                ProjectName = a.Project?.Name ?? "All Projects",
-                Status = a.Status,
-                DailyBudget = a.DailyBudget,
-                TotalSpend = a.TotalSpend,
-                Impressions = a.Impressions,
-                Clicks = a.Clicks,
-                LeadsCount = matchedLeads.Count,
-                SiteVisitsCount = matchedLeads.Count(x => x.SiteVisitCompleted),
-                CreativeUrl = a.CreativeUrl,
-                Notes = a.Notes,
-                StartDate = a.StartDate,
-                EndDate = a.EndDate
-            };
+            Id = a.Id,
+            AdName = a.AdName,
+            Platform = a.Platform,
+            AdSetName = a.AdSetName,
+            ExternalAdId = a.ExternalAdId,
+            AdAccountId = a.AdAccountId,
+            AccountName = a.AdAccount?.AccountName,
+            ProjectId = a.ProjectId,
+            ProjectName = a.Project?.Name ?? "All Projects",
+            Status = a.Status,
+            DailyBudget = a.DailyBudget,
+            TotalSpend = a.TotalSpend,
+            Impressions = a.Impressions,
+            Clicks = a.Clicks,
+            CreativeUrl = a.CreativeUrl,
+            Notes = a.Notes,
+            StartDate = a.StartDate,
+            EndDate = a.EndDate
         }).ToList();
 
         var totalSpend = rows.Sum(r => r.TotalSpend);
-        var totalLeads = rows.Sum(r => r.LeadsCount);
+        var totalImpressions = rows.Sum(r => r.Impressions);
+        var totalClicks = rows.Sum(r => r.Clicks);
 
         var filtered = rows.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(platform) && platform != "All")
@@ -200,9 +180,9 @@ public class AdsController : Controller
             TotalCount = totalCount,
             ActiveAdsCount = rows.Count(r => string.Equals(r.Status, "Active", StringComparison.OrdinalIgnoreCase)),
             TotalSpend = totalSpend,
-            TotalLeads = totalLeads,
-            TotalSiteVisits = rows.Sum(r => r.SiteVisitsCount),
-            AvgCpl = totalLeads > 0 ? Math.Round(totalSpend / totalLeads, 0) : 0m,
+            TotalImpressions = totalImpressions,
+            TotalClicks = totalClicks,
+            AvgCtr = totalImpressions > 0 ? Math.Round((totalClicks * 100m) / totalImpressions, 2) : 0m,
             Ads = pagedAds,
             Accounts = accounts,
             Projects = projects
@@ -372,7 +352,6 @@ public class AdsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-
     private bool HasPerm(string perm) =>
         User.FindFirst("IsSuperAdmin")?.Value == "true" ||
         User.Claims.Any(c => c.Type == "permission" && c.Value == perm);
@@ -420,7 +399,6 @@ public class AdsController : Controller
 
         await _db.SaveChangesAsync();
 
-        // Rollup totals onto AdItem from all daily logs
         var totals = await _db.AdMetricLogs
             .Where(m => m.AdItemId == adItemId)
             .GroupBy(m => m.AdItemId)
@@ -452,29 +430,19 @@ public class AdsController : Controller
 
         var ads = await _db.AdItems
             .AsNoTracking()
+            .Where(a => a.TenantId == _tenant.TenantId)
             .Include(a => a.Project)
             .Include(a => a.AdAccount)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
-        var leads = await _db.Leads
-            .AsNoTracking()
-            .Select(l => new { l.AdId, l.AdSet, l.ProjectId, l.SiteVisitCompleted })
-            .ToListAsync();
-
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("AdName,Platform,AdSet,ExternalAdId,Project,Status,DailyBudget,TotalSpend,Impressions,Clicks,CTR%,Leads,SiteVisits,CPL");
+        sb.AppendLine("AdName,Platform,AdSet,ExternalAdId,Project,Status,DailyBudget,TotalSpend,Impressions,Clicks,CTR%,CPC");
 
         foreach (var a in ads)
         {
-            var matched = leads.Where(l =>
-                (!string.IsNullOrWhiteSpace(a.ExternalAdId) && string.Equals(l.AdId?.Trim(), a.ExternalAdId.Trim(), StringComparison.OrdinalIgnoreCase)) ||
-                (string.IsNullOrWhiteSpace(a.ExternalAdId) && !string.IsNullOrWhiteSpace(a.AdSetName) && string.Equals(l.AdSet?.Trim(), a.AdSetName.Trim(), StringComparison.OrdinalIgnoreCase)) ||
-                (string.IsNullOrWhiteSpace(a.ExternalAdId) && string.IsNullOrWhiteSpace(a.AdSetName) && a.ProjectId.HasValue && l.ProjectId == a.ProjectId.Value)
-            ).ToList();
-
             var ctr = a.Impressions > 0 ? Math.Round((a.Clicks * 100m) / a.Impressions, 2) : 0m;
-            var cpl = matched.Count > 0 ? Math.Round(a.TotalSpend / matched.Count, 2) : 0m;
+            var cpc = a.Clicks > 0 ? Math.Round(a.TotalSpend / a.Clicks, 2) : 0m;
             string Esc(string? s) => $"\"{(s ?? "").Replace("\"", "\"\"")}\"";
 
             sb.AppendLine(string.Join(",",
@@ -489,14 +457,10 @@ public class AdsController : Controller
                 a.Impressions,
                 a.Clicks,
                 ctr,
-                matched.Count,
-                matched.Count(x => x.SiteVisitCompleted),
-                cpl));
+                cpc));
         }
 
         var bytes = System.Text.Encoding.UTF8.GetBytes(sb.ToString());
         return File(bytes, "text/csv", $"ads-report-{DateTime.UtcNow:yyyyMMdd}.csv");
     }
-
-
 }

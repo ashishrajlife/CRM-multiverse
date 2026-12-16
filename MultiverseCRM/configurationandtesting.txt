@@ -1,0 +1,24 @@
+
+Ads and performance Url : http://localhost:5234/api/ads/webhook/e5655ac97d2c44148cd829870aa0e6af
+
+-----------payload [POST]------------
+{
+  "items": [
+    {
+      "externalAdId": "test_ad_101",
+      "metricDate": "2026-12-16",
+      "spend": 2400,
+      "impressions": 18500,
+      "clicks": 450,
+      "source": "ApiTest"
+    }
+  ]
+}
+
+----Output Expected ------
+{
+  "ok": true,
+  "module": "ads-performance",
+  "processedCount": 1,
+  "unmatchedCount": 0
+}
