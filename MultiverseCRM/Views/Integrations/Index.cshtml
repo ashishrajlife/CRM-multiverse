@@ -4,7 +4,12 @@
     ViewData["Title"] = "Integrations";
     var baseUrl = (ViewBag.BaseUrl as string ?? "").TrimEnd('/');
     var logs = ViewBag.RecentLogs as List<IntegrationInboundLog> ?? new List<IntegrationInboundLog>();
-   
+    var projects = ViewBag.Projects as IEnumerable<dynamic> ?? Enumerable.Empty<dynamic>();
+    var staffOptions = ViewBag.StaffOptions as IEnumerable<string> ?? Enumerable.Empty<string>();
+    var statusOptions = ViewBag.StatusOptions as IEnumerable<string> ?? new[] { "Fresh Lead", "Converted" };
+
+    var enabledCount = Model.Count(x => x.IsEnabled);
+
     string GetTitle(string p) => p switch
     {
         IntegrationProviders.Housing => "Housing.com",
@@ -43,19 +48,70 @@
         IntegrationProviders.NoBroker => "bi-house-check",
         _ => "bi-plug"
     };
-
-
 }
 
-<div class="container-fluid py-2">
-    @* <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-            <h4 class="mb-0 fw-bold">Lead Source Integrations</h4>
-             <small class="text-muted">Connect Housing.com, 99acres, Meta, and WhatsApp to push leads directly into your tenant Leads table.</small>
-        </div>
-    </div> *@
+<style>
+    .int-hub-banner {
+        background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+        border: 1px solid #dbeafe;
+        border-radius: 12px;
+    }
+    .int-card {
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 12px;
+        transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+    }
+    .int-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, .06) !important;
+        border-color: #bfdbfe !important;
+    }
+    .int-icon-box {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: #eff6ff;
+        color: #1d4ed8;
+        font-size: 1.15rem;
+        flex-shrink: 0;
+    }
+    .int-url-input {
+        font-size: .76rem;
+        background-color: #f8fafc;
+        color: #334155;
+    }
+    .int-meta {
+        background: #f8fafc;
+        border: 1px solid #eef2f6;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: .78rem;
+    }
+</style>
 
-    <!-- 4 Provider Cards -->
+<div class="container-fluid py-2">
+    <div class="int-hub-banner p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <div class="d-flex align-items-center gap-2">
+                <h5 class="mb-0 fw-bold text-dark">Lead Source Integrations</h5>
+                <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                    <i class="bi bi-tools me-1"></i>Configuration
+                </span>
+            </div>
+            <div class="small text-muted mt-1">
+                Configure webhook endpoints, default lead status/assignment, and push quick test leads while building.
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-white text-dark border px-3 py-2">
+                <i class="bi bi-check-circle-fill text-success me-1"></i>@enabledCount / @Model.Count Active
+            </span>
+        </div>
+    </div>
+
     <div class="row g-3 mb-4">
         @foreach (var cfg in Model)
         {
@@ -65,40 +121,48 @@
             var webhookUrl = $"{baseUrl}/webhooks/{slug}/{cfg.WebhookToken}";
 
             <div class="col-12 col-md-6 col-xl-3">
-                <div class="card h-100 shadow-sm border-0">
-                    <div class="card-body d-flex flex-column">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
+                <div class="card int-card h-100 shadow-sm bg-white">
+                    <div class="card-body d-flex flex-column p-3">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                             <div class="d-flex align-items-center gap-2">
-                                <span class="badge bg-primary-subtle text-primary p-2 rounded-3 fs-5">
+                                <span class="int-icon-box">
                                     <i class="bi @icon"></i>
                                 </span>
                                 <div>
-                                    <h6 class="mb-0 fw-bold">@title</h6>
+                                    <h6 class="mb-0 fw-bold text-dark">@title</h6>
                                     <small class="text-muted">@cfg.Provider</small>
                                 </div>
                             </div>
-                            <span class="badge @(cfg.IsEnabled ? "bg-success" : "bg-secondary")">
+                            <span class="badge rounded-pill @(cfg.IsEnabled ? "bg-success-subtle text-success border border-success-subtle" : "bg-secondary-subtle text-secondary border")">
                                 @(cfg.IsEnabled ? "Active" : "Disabled")
                             </span>
                         </div>
 
-                        <div class="mt-2 mb-3">
+                        <div class="my-2">
                             <label class="form-label small text-muted mb-1">Webhook Endpoint URL</label>
                             <div class="input-group input-group-sm">
-                                <input type="text" class="form-control font-monospace" value="@webhookUrl" readonly id="url_@cfg.Id" />
-                                <button type="button" class="btn btn-outline-secondary" onclick="copyWebhook('@cfg.Id')" title="Copy URL">
+                                <input type="text" class="form-control font-monospace int-url-input" value="@webhookUrl" readonly id="url_@cfg.Id" />
+                                <button type="button" class="btn btn-outline-secondary" onclick="copyWebhook('@cfg.Id', this)" title="Copy URL">
                                     <i class="bi bi-clipboard"></i>
                                 </button>
                             </div>
                         </div>
 
-                        <div class="small text-muted mb-3">
-                            <div><strong>Status:</strong> @(cfg.DefaultStatus) · <strong>Priority:</strong> @(cfg.DefaultPriority)</div>
-                            <div><strong>Last Lead Sync:</strong> @(cfg.LastSyncedAt.HasValue ? cfg.LastSyncedAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt") : "Never")</div>
+                        <div class="int-meta text-muted mb-3">
+                            <div class="d-flex justify-content-between">
+                                <span>Status: <strong class="text-dark">@cfg.DefaultStatus</strong></span>
+                                <span>Priority: <strong class="text-dark">@cfg.DefaultPriority</strong></span>
+                            </div>
+                            <div class="mt-1">
+                                Last Sync:
+                                <strong class="text-dark">
+                                    @(cfg.LastSyncedAt.HasValue ? cfg.LastSyncedAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt") : "Never")
+                                </strong>
+                            </div>
                             @if (!string.IsNullOrWhiteSpace(cfg.LastError))
                             {
                                 <div class="text-danger text-truncate mt-1" title="@cfg.LastError">
-                                    <i class="bi bi-exclamation-triangle"></i> @cfg.LastError
+                                    <i class="bi bi-exclamation-triangle me-1"></i>@cfg.LastError
                                 </div>
                             }
                         </div>
@@ -125,7 +189,10 @@
                             <form asp-action="SendTestLead" method="post" class="d-inline">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="provider" value="@cfg.Provider" />
-                                <button type="submit" class="btn btn-sm btn-outline-success" title="Push a sample test lead">
+                                <button type="submit"
+                                        class="btn btn-sm btn-outline-success"
+                                        title="@(cfg.IsEnabled ? "Push a sample test lead" : "Enable integration first to send test lead")"
+                                        @(cfg.IsEnabled ? null : "disabled")>
                                     <i class="bi bi-send-check"></i> Test
                                 </button>
                             </form>
@@ -143,128 +210,201 @@
             </div>
         }
     </div>
-    
 
-    @* <!-- Recent Inbound Webhook Logs -->
-    <div class="card shadow-sm border-0">
-        <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
-            <h6 class="mb-0 fw-bold"><i class="bi bi-activity me-1"></i>Recent Inbound Lead Logs</h6>
-            <span class="badge bg-light text-dark border">Latest 20</span>
+   @{
+    var logPage = ViewBag.LogPage is int lp ? lp : 1;
+    var logPageSize = ViewBag.LogPageSize is int lps ? lps : 15;
+    var logTotalCount = ViewBag.LogTotalCount is int ltc ? ltc : logs.Count;
+    var logTotalPages = ViewBag.LogTotalPages is int ltp ? ltp : 1;
+    var logStart = logTotalCount == 0 ? 0 : ((logPage - 1) * logPageSize) + 1;
+    var logEnd = Math.Min(logPage * logPageSize, logTotalCount);
+    var logsBaseUrl = Url.Action("Index", "Integrations") ?? "";
+    string LogPageUrl(int p, int sz) => $"{logsBaseUrl}?logPage={p}&logPageSize={sz}";
+}
+
+<div class="card int-card shadow-sm bg-white">
+    <div class="card-header bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+        <div class="d-flex align-items-center gap-2">
+            <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-activity me-1 text-primary"></i>Recent Inbound Lead Logs</h6>
+            <span class="badge bg-light text-dark border">@logTotalCount total</span>
         </div>
-        <div class="table-responsive table-scroll-area">
-            <table class="table table-bordered table-hover align-middle mb-0 small">
-                <thead class="table-light">
+
+        <form method="get" action="@logsBaseUrl" class="d-flex align-items-center gap-2">
+            <input type="hidden" name="logPage" value="1" />
+            <label class="small text-muted mb-0">Rows:</label>
+            <select name="logPageSize" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                @foreach (var sz in new[] { 10, 15, 25, 50, 100 })
+                {
+                    <option value="@sz" selected="@(logPageSize == sz)">@sz</option>
+                }
+            </select>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 60px;">#</th>
+                    <th>Time</th>
+                    <th>Source</th>
+                    <th>External ID</th>
+                    <th>Lead ID</th>
+                    <th>Result</th>
+                    <th>Note / Error</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (logs.Count == 0)
+                {
                     <tr>
-                        <th>Time</th>
-                        <th>Source</th>
-                        <th>External ID</th>
-                        <th>Lead ID</th>
-                        <th>Result</th>
-                        <th>Note / Error</th>
+                        <td colspan="7" class="text-center text-muted py-4">No inbound webhook activity yet.</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @if (logs.Count == 0)
+                }
+                else
+                {
+                    var rowNo = logStart;
+                    foreach (var l in logs)
                     {
+                        var badgeClass = l.ProcessingStatus switch
+                        {
+                            "Processed" => "bg-success-subtle text-success border border-success-subtle",
+                            "Duplicate" => "bg-info-subtle text-info-emphasis border border-info-subtle",
+                            "Failed" => "bg-danger-subtle text-danger border border-danger-subtle",
+                            _ => "bg-secondary-subtle text-secondary border"
+                        };
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">No inbound webhook activity yet.</td>
+                            <td class="text-muted">@(rowNo++)</td>
+                            <td class="text-nowrap text-muted">@l.ReceivedAt.ToLocalTime().ToString("dd MMM, hh:mm:ss tt")</td>
+                            <td class="fw-semibold text-dark">@l.Provider</td>
+                            <td class="font-monospace">@(l.ExternalLeadId ?? "-")</td>
+                            <td>@(l.CreatedLeadId.HasValue ? $"#{l.CreatedLeadId}" : "-")</td>
+                            <td><span class="badge rounded-pill @badgeClass">@l.ProcessingStatus</span></td>
+                            <td class="text-muted">@(l.ErrorMessage ?? "OK")</td>
                         </tr>
                     }
-                    else
-                    {
-                        foreach (var l in logs)
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (logTotalCount > 0)
+    {
+        <div class="card-footer bg-transparent d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 small">
+            <div class="text-muted">
+                Showing <strong>@logStart</strong>–<strong>@logEnd</strong> of <strong>@logTotalCount</strong> logs
+            </div>
+            @if (logTotalPages > 1)
+            {
+                <nav aria-label="Inbound logs pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(logPage <= 1 ? "disabled" : "")">
+                            <a class="page-link" href="@LogPageUrl(logPage - 1, logPageSize)">Prev</a>
+                        </li>
+                        @for (int p = Math.Max(1, logPage - 2); p <= Math.Min(logTotalPages, logPage + 2); p++)
                         {
-                            var badgeClass = l.ProcessingStatus switch
-                            {
-                                "Processed" => "bg-success",
-                                "Duplicate" => "bg-info text-dark",
-                                "Failed" => "bg-danger",
-                                _ => "bg-secondary"
-                            };
-                            <tr>
-                                <td class="text-nowrap">@l.ReceivedAt.ToLocalTime().ToString("dd MMM, hh:mm:ss tt")</td>
-                                <td class="fw-semibold">@l.Provider</td>
-                                <td class="font-monospace">@(l.ExternalLeadId ?? "-")</td>
-                                <td>@(l.CreatedLeadId.HasValue ? $"#{l.CreatedLeadId}" : "-")</td>
-                                <td><span class="badge @badgeClass">@l.ProcessingStatus</span></td>
-                                <td>@(l.ErrorMessage ?? "OK")</td>
-                            </tr>
+                            <li class="page-item @(p == logPage ? "active" : "")">
+                                <a class="page-link" href="@LogPageUrl(p, logPageSize)">@p</a>
+                            </li>
                         }
-                    }
-                </tbody>
-            </table>
+                        <li class="page-item @(logPage >= logTotalPages ? "disabled" : "")">
+                            <a class="page-link" href="@LogPageUrl(logPage + 1, logPageSize)">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
         </div>
-    </div> *@
+    }
 </div>
 
 <!-- Configure Integration Modal -->
 <div class="modal fade" id="configModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <form asp-action="SaveConfig" method="post" class="modal-content">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form asp-action="SaveConfig" method="post" class="modal-content border-0 shadow-lg">
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" id="cfgId" />
 
-            <div class="modal-header">
-                <h5 class="modal-title" id="cfgModalTitle">Configure Integration</h5>
+            <div class="modal-header bg-light border-bottom">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0" id="cfgModalTitle">Configure Integration</h6>
+                    <small class="text-muted">Set webhook auth &amp; default lead fields</small>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
 
-            <div class="modal-body">
-                <div class="form-check form-switch mb-3">
+            <div class="modal-body p-4">
+                <div class="form-check form-switch mb-3 p-2 ps-5 bg-light rounded border">
                     <input class="form-check-input" type="checkbox" name="isEnabled" value="true" id="cfgEnabled" />
                     <label class="form-check-label fw-semibold" for="cfgEnabled">Enable Inbound Lead Sync</label>
                 </div>
 
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Webhook Secret / API Key (Optional)</label>
-                        <input type="text" name="webhookSecret" id="cfgSecret" class="form-control" placeholder="Header: X-Webhook-Secret" />
+                        <label class="form-label small fw-semibold">Webhook Secret / API Key (Optional)</label>
+                        <input type="text" name="webhookSecret" id="cfgSecret" class="form-control form-control-sm" placeholder="Header: X-Webhook-Secret" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Verify Token (Meta / WhatsApp GET)</label>
-                        <input type="text" name="verifyToken" id="cfgVerify" class="form-control" placeholder="e.g. my_verify_token_123" />
+                        <label class="form-label small fw-semibold">Verify Token (Meta / WhatsApp GET)</label>
+                        <input type="text" name="verifyToken" id="cfgVerify" class="form-control form-control-sm" placeholder="e.g. my_verify_token_123" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Meta / WhatsApp Access Token</label>
-                        <input type="password" name="accessToken" id="cfgAccess" class="form-control" placeholder="Leave blank to keep existing" />
+                        <label class="form-label small fw-semibold">Meta / WhatsApp Access Token</label>
+                        <input type="password" name="accessToken" id="cfgAccess" class="form-control form-control-sm" placeholder="Leave blank to keep existing" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Page ID / Phone Number ID</label>
-                        <input type="text" name="externalAccountId" id="cfgAccount" class="form-control" />
+                        <label class="form-label small fw-semibold">Page ID / Phone Number ID</label>
+                        <input type="text" name="externalAccountId" id="cfgAccount" class="form-control form-control-sm" />
                     </div>
 
-                    <hr class="my-2" />
+                    <div class="col-12"><hr class="my-1" /></div>
 
                     <div class="col-md-4">
-                        <label class="form-label">Default Lead Status</label>
-                        <input type="text" name="defaultStatus" id="cfgStatus" class="form-control" value="Fresh Lead" disabled />
+                        <label class="form-label small fw-semibold">Default Lead Status</label>
+                        <select name="defaultStatus" id="cfgStatus" class="form-select form-select-sm">
+                            @foreach (var st in statusOptions)
+                            {
+                                <option value="@st">@st</option>
+                            }
+                        </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Default Priority</label>
-                        <select name="defaultPriority" id="cfgPriority" class="form-select">
+                        <label class="form-label small fw-semibold">Default Priority</label>
+                        <select name="defaultPriority" id="cfgPriority" class="form-select form-select-sm">
                             <option value="Low">Low</option>
-                            <option value="Medium" selected>Medium</option>
+                            <option value="Medium">Medium</option>
                             <option value="High">High</option>
                         </select>
                     </div>
                     <div class="col-md-4">
-                        <label class="form-label">Assign Staff (Optional)</label>
-                        <input type="text" name="defaultStaff" id="cfgStaff" class="form-control" placeholder="Staff username/name" />
+                        <label class="form-label small fw-semibold">Assign Staff (Optional)</label>
+                        <select name="defaultStaff" id="cfgStaff" class="form-select form-select-sm">
+                            <option value="">— Unassigned —</option>
+                            @foreach (var s in staffOptions)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Default Project ID (Optional)</label>
-                        <input type="number" name="defaultProjectId" id="cfgProject" class="form-control" />
+                        <label class="form-label small fw-semibold">Default Project (Optional)</label>
+                        <select name="defaultProjectId" id="cfgProject" class="form-select form-select-sm">
+                            <option value="">— No default project —</option>
+                            @foreach (var p in projects)
+                            {
+                                <option value="@p.Id">@p.Name</option>
+                            }
+                        </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Default Tags</label>
-                        <input type="text" name="defaultTags" id="cfgTags" class="form-control" placeholder="e.g. portal,hot" />
+                        <label class="form-label small fw-semibold">Default Tags</label>
+                        <input type="text" name="defaultTags" id="cfgTags" class="form-control form-control-sm" placeholder="e.g. portal,hot" />
                     </div>
                 </div>
             </div>
 
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save Settings</button>
+            <div class="modal-footer bg-light border-top">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-sm btn-primary px-3"><i class="bi bi-check2 me-1"></i>Save Settings</button>
             </div>
         </form>
     </div>
@@ -272,10 +412,16 @@
 
 @section Scripts {
     <script>
-        function copyWebhook(id) {
+        function copyWebhook(id, btn) {
             const input = document.getElementById('url_' + id);
             if (!input) return;
             navigator.clipboard?.writeText(input.value).then(() => {
+                const icon = btn?.querySelector('i');
+                if (icon) {
+                    const prev = icon.className;
+                    icon.className = 'bi bi-check2 text-success';
+                    setTimeout(() => { icon.className = prev; }, 1200);
+                }
                 window.crmToast && window.crmToast('Webhook URL copied!', 'success', 2000);
             });
         }
@@ -290,7 +436,14 @@
             document.getElementById('cfgVerify').value = btn.dataset.verify || '';
             document.getElementById('cfgAccess').value = '';
             document.getElementById('cfgAccount').value = btn.dataset.account || '';
-            document.getElementById('cfgStatus').value = btn.dataset.status || 'Fresh Lead';
+
+            const stSelect = document.getElementById('cfgStatus');
+            const stVal = btn.dataset.status || 'Fresh Lead';
+            if (stVal && ![...stSelect.options].some(o => o.value === stVal)) {
+                stSelect.add(new Option(stVal, stVal));
+            }
+            stSelect.value = stVal;
+
             document.getElementById('cfgPriority').value = btn.dataset.priority || 'Medium';
             document.getElementById('cfgStaff').value = btn.dataset.staff || '';
             document.getElementById('cfgProject').value = btn.dataset.project || '';
