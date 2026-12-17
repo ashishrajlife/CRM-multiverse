@@ -42,6 +42,7 @@ public static class ModuleRegistry
         new("Marketing",    "Marketing",    "Marketing",          "bi-megaphone",      "Marketing",    "leads.view",      2, "Addon"),
         new("Ads",          "Ads",          "Ads & Performance",  "bi-graph-up-arrow", "Ads",          "ads.view",        2, "Addon"),
         new("Attendance",   "Attendance",   "HR/Attendance",      "bi-calendar-check", "Attendance",   null,              2, "Addon"),
+        new("SiteVisits",   "SiteVisit",    "Site Visits",        "bi-geo-alt",        "SiteVisits",   null,              3, "Addon"),
     };
 
     private static readonly Dictionary<string, ModuleDef> ByKey =
