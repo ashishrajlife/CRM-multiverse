@@ -72,6 +72,12 @@ builder.Services.AddScoped<IMarketingChannelDispatcher, DevSimulatedChannelDispa
 // builder.Services.AddHttpClient();
 // builder.Services.Configure<ChannelProvidersConfig>(builder.Configuration.GetSection("ChannelProviders"));
 // builder.Services.AddScoped<IMarketingChannelDispatcher, LiveGatewayChannelDispatcher>();
+builder.Services.AddHttpClient<IPunchLocationResolver, NominatimPlaceResolver>(client =>
+{
+    client.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
+    client.Timeout = TimeSpan.FromSeconds(6);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("MultiverseCRM/1.0 (attendance-geocoder)");
+});
 
 // builder.Services ke saath (AddControllersWithViews ke aas-paas)
 builder.Services.AddCors(options =>

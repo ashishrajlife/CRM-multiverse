@@ -55,6 +55,8 @@ public class AppDbContext : DbContext
     public DbSet<MarketingTemplateMedia> MarketingTemplateMedias => Set<MarketingTemplateMedia>();
     public DbSet<MarketingBroadcastJob> MarketingBroadcastJobs => Set<MarketingBroadcastJob>();
     public DbSet<MarketingBroadcastLog> MarketingBroadcastLogs => Set<MarketingBroadcastLog>();
+    public DbSet<OfficeShiftSetting> OfficeShiftSettings { get; set; } = null!;
+    public DbSet<SiteVisit> SiteVisits => Set<SiteVisit>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -598,6 +600,7 @@ modelBuilder.Entity<Quotation>(b =>
             b.Property(l => l.RecipientAddress).HasMaxLength(180);
             b.Property(l => l.LeadName).HasMaxLength(160);
         });
+        
 
         modelBuilder.Entity<MarketingTemplateMedia>()
             .HasQueryFilter(m => !_tenant.HasTenant || m.TenantId == _tenant.TenantId);
@@ -615,8 +618,45 @@ modelBuilder.Entity<Quotation>(b =>
             .HasQueryFilter(j => !_tenant.HasTenant || j.TenantId == _tenant.TenantId);
 
         modelBuilder.Entity<MarketingBroadcastLog>()
-            .HasQueryFilter(l => !_tenant.HasTenant || l.TenantId == _tenant.TenantId);         
+            .HasQueryFilter(l => !_tenant.HasTenant || l.TenantId == _tenant.TenantId); 
+                
+         modelBuilder.Entity<SiteVisit>()
+            .HasQueryFilter(v => !_tenant.HasTenant || v.TenantId == _tenant.TenantId);
 
+        modelBuilder.Entity<SiteVisit>(entity =>
+        {
+            entity.ToTable("SiteVisits");
+
+            entity.Property(v => v.Latitude).HasPrecision(9, 6);
+            entity.Property(v => v.Longitude).HasPrecision(9, 6);
+            entity.Property(v => v.AccuracyMeters).HasPrecision(8, 2);
+
+            entity.HasIndex(v => new { v.TenantId, v.UserId, v.ScheduledAtUtc })
+                .HasDatabaseName("IX_SiteVisits_Tenant_User_ScheduledAtUtc");
+
+            entity.HasIndex(v => new { v.TenantId, v.Status })
+                .HasDatabaseName("IX_SiteVisits_Tenant_Status");
+
+            entity.HasOne(v => v.Tenant)
+                .WithMany()
+                .HasForeignKey(v => v.TenantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(v => v.User)
+                .WithMany()
+                .HasForeignKey(v => v.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(v => v.Lead)
+                .WithMany()
+                .HasForeignKey(v => v.LeadId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(v => v.Project)
+                .WithMany()
+                .HasForeignKey(v => v.ProjectId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });       
     }
 
     // ═══════════════════════════════════════════════════════

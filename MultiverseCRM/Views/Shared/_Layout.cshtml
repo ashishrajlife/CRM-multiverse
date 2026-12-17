@@ -203,6 +203,14 @@
                 </li>
             }
 
+            @* DEBUG
+            <div style="color:red;font-size:11px;padding:4px;">
+                AddonCount: @addonModules.Count() |
+                HasFeature(SiteVisits): @access.HasFeature("SiteVisits") |
+                RoleLevel: @User.FindFirst("RoleLevel")?.Value |
+                CanSee: @(access.Visible("Addon").Any(m => m.Key == "SiteVisits"))
+            </div> *@
+
             @* Addon modules (plan + permission + level — sab access.Can() se) *@
             @foreach (var m in addonModules)
             {

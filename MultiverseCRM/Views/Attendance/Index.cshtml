@@ -1,5 +1,4 @@
 @model MultiverseCRM.Controllers.AttendanceController.AttendanceDashboardVm
-@using System.Globalization
 @{
     ViewData["Title"] = "Attendance Reports";
     int startPage = Math.Max(1, Model.PageNumber - 2);
@@ -7,30 +6,70 @@
 }
 
 <style>
+    .attendance-card {
+        border-radius: 14px;
+        border: 1px solid #e9edf3;
+    }
+
     .attendance-scroll-wrap {
-        max-height: 480px;
+        max-height: 520px;
         overflow-y: auto;
         overflow-x: auto;
+    }
+
+    .attendance-table {
+        margin-bottom: 0;
+        border-collapse: separate;
+        border-spacing: 0;
     }
 
     .attendance-table thead th {
         position: sticky;
         top: 0;
         z-index: 2;
-        background-color: #f8f9fa;
+        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+        color: #1e293b;
         font-weight: 700;
-        text-align: center;
-        vertical-align: middle;
+        font-size: 0.82rem;
+        letter-spacing: 0.02em;
+        text-align: center !important;
+        vertical-align: middle !important;
         white-space: nowrap;
-        box-shadow: inset 0 -1px 0 #dee2e6;
+        padding: 12px 14px;
+        border-bottom: 2px solid #cbd5e1;
+        border-right: 1px solid #e2e8f0;
+    }
+
+    .attendance-table thead th:last-child {
+        border-right: 0;
     }
 
     .attendance-table tbody td {
-        text-align: center;
-        vertical-align: middle;
+        text-align: center !important;
+        vertical-align: middle !important;
+        padding: 12px 14px;
+        border-bottom: 1px solid #eef2f6;
+        border-right: 1px solid #f1f5f9;
+        color: #334155;
     }
 
-    .coord-link {
+    .attendance-table tbody td:last-child {
+        border-right: 0;
+    }
+
+    .attendance-table tbody tr:hover td {
+        background-color: #f8fbff;
+    }
+
+    .place-text {
+        max-width: 280px;
+        margin: 0 auto;
+        line-height: 1.35;
+        font-weight: 500;
+        color: #0f172a;
+    }
+
+    .kpi-value {
         font-variant-numeric: tabular-nums;
     }
 </style>
@@ -38,14 +77,23 @@
 <div class="container-fluid py-3">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-            <h4 class="mb-0 fw-bold">Attendance &amp; Punch Reports</h4>
+            <h4 class="mb-0 fw-bold">Attendance Reports</h4>
             <small class="text-muted">
-                Workspace: <strong>@Model.TenantName</strong> &middot; Viewing as <strong>@Model.ViewerName</strong>
-                <span class="badge bg-info-subtle text-info-emphasis border ms-1">@Model.ViewerRole (@Model.AccessScope Scope)</span>
-                &middot; All times in IST
+                <strong>@Model.TenantName</strong> &middot; Viewer: <strong>@Model.ViewerName</strong>
+                <span class="badge bg-info-subtle text-info-emphasis border ms-1">@Model.ViewerRole (@Model.AccessScope)</span>
+                &middot; Shift: <span class="badge bg-light text-dark border">@Model.OfficeTimingSummary</span>
             </small>
         </div>
         <div class="d-flex flex-wrap gap-2">
+            @if (Model.CanConfigureOfficeTiming)
+            {
+                <button type="button"
+                        class="btn btn-outline-dark btn-sm"
+                        data-bs-toggle="modal"
+                        data-bs-target="#officeTimingModal">
+                    <i class="bi bi-clock-history me-1"></i> Office Timing
+                </button>
+            }
             <a asp-controller="Attendance"
                asp-action="ExportCsv"
                asp-route-employeeId="@Model.SelectedUserId"
@@ -56,7 +104,7 @@
                 <i class="bi bi-download me-1"></i> Export CSV
             </a>
             <a asp-controller="Attendance" asp-action="MonthlyReport" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-bar-chart-line me-1"></i> Monthly Summary
+                <i class="bi bi-bar-chart-line me-1"></i> Monthly Report
             </a>
             <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-clockwise me-1"></i> Reset
@@ -66,53 +114,53 @@
 
     @if (TempData["Success"] != null)
     {
-        <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+        <div class="alert alert-success alert-dismissible fade show py-2 small shadow-sm" role="alert">
             <i class="bi bi-check-circle me-1"></i> @TempData["Success"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
+        <div class="alert alert-danger alert-dismissible fade show py-2 small shadow-sm" role="alert">
             <i class="bi bi-exclamation-triangle me-1"></i> @TempData["Error"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
 
-    <!-- Summary Cards -->
+    <!-- KPI Cards -->
     <div class="row g-3 mb-4">
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card attendance-card shadow-sm h-100">
                 <div class="card-body text-center">
                     <div class="text-muted small text-uppercase fw-semibold">Active Today</div>
-                    <div class="fs-4 fw-bold mt-1">@Model.ActiveEmployeesToday</div>
+                    <div class="fs-4 fw-bold mt-1 kpi-value">@Model.ActiveEmployeesToday</div>
                     <div class="small text-muted">Employees punched today</div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card attendance-card shadow-sm h-100">
                 <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Today Check-Ins</div>
-                    <div class="fs-4 fw-bold text-success mt-1">@Model.TodayCheckIns</div>
-                    <div class="small text-muted">Punch In records</div>
+                    <div class="text-muted small text-uppercase fw-semibold">Today Punch In</div>
+                    <div class="fs-4 fw-bold text-success mt-1 kpi-value">@Model.TodayCheckIns</div>
+                    <div class="small text-muted">Check-in entries</div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card attendance-card shadow-sm h-100">
                 <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Today Check-Outs</div>
-                    <div class="fs-4 fw-bold text-warning mt-1">@Model.TodayCheckOuts</div>
-                    <div class="small text-muted">Punch Out records</div>
+                    <div class="text-muted small text-uppercase fw-semibold">Today Punch Out</div>
+                    <div class="fs-4 fw-bold text-warning mt-1 kpi-value">@Model.TodayCheckOuts</div>
+                    <div class="small text-muted">Check-out entries</div>
                 </div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
+            <div class="card attendance-card shadow-sm h-100">
                 <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Filtered Punches</div>
-                    <div class="fs-4 fw-bold text-primary mt-1">@Model.TotalPunches</div>
+                    <div class="text-muted small text-uppercase fw-semibold">Filtered Records</div>
+                    <div class="fs-4 fw-bold text-primary mt-1 kpi-value">@Model.TotalSessions</div>
                     <div class="small text-muted">@Model.FromDate to @Model.ToDate</div>
                 </div>
             </div>
@@ -120,7 +168,7 @@
     </div>
 
     <!-- Filter Bar -->
-    <div class="card border-0 shadow-sm mb-4">
+    <div class="card attendance-card shadow-sm mb-4">
         <div class="card-body">
             <form method="get" asp-controller="Attendance" asp-action="Index" class="row g-2 align-items-end">
                 @if (Model.CanFilterEmployees)
@@ -153,27 +201,27 @@
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label small fw-semibold mb-1">Search</label>
-                    <input type="text" name="q" value="@Model.SearchQuery" placeholder="Name, username, location..." class="form-control form-control-sm" />
+                    <input type="text" name="q" value="@Model.SearchQuery" placeholder="Employee or place name..." class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 col-md-2 d-grid">
                     <button type="submit" class="btn btn-primary btn-sm">
-                        <i class="bi bi-funnel me-1"></i> Apply Filter
+                        <i class="bi bi-funnel me-1"></i> Filter
                     </button>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- Attendance Table -->
-    <div class="card border-0 shadow-sm">
+    <!-- Paired Attendance Table -->
+    <div class="card attendance-card shadow-sm">
         <div class="card-body p-0">
             <div class="attendance-scroll-wrap">
-                <table class="table table-bordered table-hover align-middle mb-0 attendance-table">
+                <table class="table table-hover attendance-table">
                     <thead>
                         <tr>
                             <th>Employee</th>
-                            <th>Punch Type</th>
-                            <th>Time (IST)</th>
+                            <th>PunchinTime (IST)</th>
+                            <th>Punch outTime (IST)</th>
                             <th>Location &amp; GPS</th>
                             <th>Selfie</th>
                             <th>Action</th>
@@ -183,7 +231,7 @@
                         @if (!Model.Rows.Any())
                         {
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
+                                <td colspan="6" class="py-4 text-muted">
                                     No attendance records found for the selected filters.
                                 </td>
                             </tr>
@@ -192,51 +240,49 @@
                         {
                             @foreach (var r in Model.Rows)
                             {
-                                var isCheckIn = string.Equals(r.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase);
-                                var latStr = r.Latitude.ToString("0.000000", CultureInfo.InvariantCulture);
-                                var lngStr = r.Longitude.ToString("0.000000", CultureInfo.InvariantCulture);
-                                var mapsUrl = $"https://www.google.com/maps?q={latStr},{lngStr}";
-                                var hasCoords = r.Latitude != 0m || r.Longitude != 0m;
-
                                 <tr>
-                                    <td class="text-start">
-                                        <div class="fw-semibold">@r.EmployeeName</div>
+                                    <td>
+                                        <div class="fw-semibold text-dark">@r.EmployeeName</div>
                                         <div class="small text-muted">@@@r.Username &middot; @r.RoleName</div>
                                     </td>
                                     <td>
-                                        @if (isCheckIn)
-                                        {
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Punch In</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Punch Out</span>
-                                        }
+                                        <div class="fw-medium">@r.PunchInTimeIst</div>
+                                        <div class="mt-1">
+                                            @if (r.PunchInId == 0)
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Missing In</span>
+                                            }
+                                            else if (r.IsLateIn)
+                                            {
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Late In</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success-subtle text-success border border-success-subtle">On Time</span>
+                                            }
+                                        </div>
                                     </td>
-                                    <td class="small fw-medium">@r.PunchedAtIst</td>
-                                    <td class="small">
-                                        @if (!string.IsNullOrWhiteSpace(r.LocationAddress))
-                                        {
-                                            <div class="fw-medium text-dark">@r.LocationAddress</div>
-                                        }
-                                        @if (hasCoords)
-                                        {
-                                            <a href="@mapsUrl" target="_blank" rel="noopener noreferrer" class="text-decoration-none coord-link">
-                                                <i class="bi bi-geo-alt-fill text-danger me-1"></i>@latStr, @lngStr
-                                                @if (r.AccuracyMeters.HasValue)
+                                    <td>
+                                        <div class="fw-medium">@r.PunchOutTimeIst</div>
+                                        <div class="small text-muted mt-1">
+                                            @if (r.PunchOutId.HasValue)
+                                            {
+                                                <span>Duration: <strong>@r.DurationText</strong></span>
+                                                @if (r.IsEarlyOut)
                                                 {
-                                                    <span class="text-muted">(±@Math.Round(r.AccuracyMeters.Value)m)</span>
+                                                    <span class="badge bg-warning-subtle text-warning-emphasis border ms-1">Early Out</span>
                                                 }
-                                            </a>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">No GPS</span>
-                                        }
-                                        @if (!string.IsNullOrWhiteSpace(r.DeviceInfo))
-                                        {
-                                            <div class="text-muted" style="font-size: 0.75rem;">@r.DeviceInfo</div>
-                                        }
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-secondary-subtle text-secondary-emphasis border">@r.DurationText</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="place-text">
+                                            <i class="bi bi-geo-alt-fill text-primary me-1"></i>@r.PlaceName
+                                        </div>
                                     </td>
                                     <td>
                                         @if (!string.IsNullOrWhiteSpace(r.SelfieUrl))
@@ -244,8 +290,7 @@
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-primary js-open-selfie"
                                                     data-url="@r.SelfieUrl"
-                                                    data-emp="@r.EmployeeName"
-                                                    data-meta="@($"{r.PunchType} • {r.PunchedAtIst}")">
+                                                    data-label="@r.SelfieLabel">
                                                 <i class="bi bi-image me-1"></i> View
                                             </button>
                                         }
@@ -256,11 +301,12 @@
                                     </td>
                                     <td>
                                         <button type="button"
-                                                class="btn btn-sm btn-outline-secondary js-open-edit"
-                                                data-id="@r.Id"
+                                                class="btn btn-sm btn-outline-secondary js-open-edit-session"
                                                 data-emp="@r.EmployeeName"
-                                                data-type="@r.PunchType"
-                                                data-ist="@r.PunchedAtIstInput">
+                                                data-in-id="@r.PunchInId"
+                                                data-out-id="@(r.PunchOutId ?? 0)"
+                                                data-in-val="@r.PunchInTimeInput"
+                                                data-out-val="@r.PunchOutTimeInput">
                                             <i class="bi bi-pencil-square me-1"></i> Edit
                                         </button>
                                     </td>
@@ -272,12 +318,14 @@
             </div>
         </div>
 
-        @if (Model.TotalPages > 1)
-        {
-            <div class="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
-                <small class="text-muted">
-                    Page <strong>@Model.PageNumber</strong> of <strong>@Model.TotalPages</strong> (@Model.TotalPunches records)
-                </small>
+        <!-- Pagination Bar -->
+        <div class="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-2 px-3">
+            <small class="text-muted">
+                Showing page <strong>@Model.PageNumber</strong> of <strong>@Model.TotalPages</strong>
+                (@Model.TotalSessions total records &middot; @Model.PageSize per page)
+            </small>
+            @if (Model.TotalPages > 1)
+            {
                 <nav aria-label="Attendance pagination">
                     <ul class="pagination pagination-sm mb-0">
                         <li class="page-item @(Model.PageNumber <= 1 ? "disabled" : "")">
@@ -353,8 +401,8 @@
                         </li>
                     </ul>
                 </nav>
-            </div>
-        }
+            }
+        </div>
     </div>
 </div>
 
@@ -364,8 +412,8 @@
         <div class="modal-content">
             <div class="modal-header">
                 <div>
-                    <h6 class="modal-title mb-0" id="selfieModalTitle">Attendance Selfie</h6>
-                    <small class="text-muted" id="selfieModalSub"></small>
+                    <h6 class="modal-title mb-0">Punch Selfie</h6>
+                    <small class="text-muted" id="selfieModalMeta"></small>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -376,39 +424,52 @@
     </div>
 </div>
 
-<!-- Edit Date & Time Modal -->
-<div class="modal fade" id="editPunchModal" tabindex="-1" aria-hidden="true">
+<!-- Edit Both Punch In & Punch Out Modal -->
+<div class="modal fade" id="editSessionModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form method="post" asp-controller="Attendance" asp-action="EditPunch">
+            <form method="post" asp-controller="Attendance" asp-action="EditSessionTimes">
                 @Html.AntiForgeryToken()
                 <div class="modal-header">
                     <div>
-                        <h6 class="modal-title mb-0">Edit Date &amp; Time (IST)</h6>
-                        <small class="text-muted" id="editPunchMeta"></small>
+                        <h6 class="modal-title mb-0">Edit Punch In &amp; Punch Out</h6>
+                        <small class="text-muted" id="editSessionEmpName"></small>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <input type="hidden" name="id" id="editPunchId" />
+                    <input type="hidden" name="punchInId" id="editPunchInId" />
+                    <input type="hidden" name="punchOutId" id="editPunchOutId" />
                     <input type="hidden" name="employeeId" value="@Model.SelectedUserId" />
                     <input type="hidden" name="fromDate" value="@Model.FromDate" />
                     <input type="hidden" name="toDate" value="@Model.ToDate" />
                     <input type="hidden" name="q" value="@Model.SearchQuery" />
                     <input type="hidden" name="page" value="@Model.PageNumber" />
 
-                    <label for="editPunchDateTime" class="form-label small fw-semibold">New Date &amp; Time (IST)</label>
-                    <input type="datetime-local"
-                           class="form-control"
-                           id="editPunchDateTime"
-                           name="newPunchedAtIst"
-                           required />
-                    <div class="form-text">Future timestamps, duplicate bursts (&lt;30s), and invalid Check-In/Check-Out order are blocked.</div>
+                    <div class="mb-3">
+                        <label for="editPunchInInput" class="form-label small fw-semibold">Punch In Time (IST)</label>
+                        <input type="datetime-local"
+                               class="form-control"
+                               id="editPunchInInput"
+                               name="newPunchInIst" />
+                    </div>
+
+                    <div class="mb-2">
+                        <label for="editPunchOutInput" class="form-label small fw-semibold">Punch Out Time (IST)</label>
+                        <input type="datetime-local"
+                               class="form-control"
+                               id="editPunchOutInput"
+                               name="newPunchOutIst" />
+                    </div>
+
+                    <div class="form-text">
+                        Both Punch In and Punch Out times can be updated together. Punch Out must be after Punch In and not in the future.
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary btn-sm">
-                        <i class="bi bi-check2 me-1"></i> Save Changes
+                        <i class="bi bi-check2-circle me-1"></i> Save Both Times
                     </button>
                 </div>
             </form>
@@ -416,23 +477,103 @@
     </div>
 </div>
 
+<!-- Office Timing Modal -->
+@if (Model.CanConfigureOfficeTiming)
+{
+    <div class="modal fade" id="officeTimingModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form method="post" asp-controller="Attendance" asp-action="SaveOfficeTiming">
+                    @Html.AntiForgeryToken()
+                    <div class="modal-header">
+                        <div>
+                            <h6 class="modal-title mb-0">Configure Office Timing (IST)</h6>
+                            <small class="text-muted">Set office In &amp; Out timing for your workspace or a specific user</small>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="fromDate" value="@Model.FromDate" />
+                        <input type="hidden" name="toDate" value="@Model.ToDate" />
+                        <input type="hidden" name="employeeId" value="@Model.SelectedUserId" />
+                        <input type="hidden" name="q" value="@Model.SearchQuery" />
+                        <input type="hidden" name="page" value="@Model.PageNumber" />
+
+                        <div class="mb-3">
+                            <label for="shiftTargetUserId" class="form-label small fw-semibold">Apply To</label>
+                            <select name="shiftTargetUserId" id="shiftTargetUserId" class="form-select form-select-sm">
+                                <option value="">Default Office Timing (All Employees)</option>
+                                @foreach (var emp in Model.Employees)
+                                {
+                                    <option value="@emp.Id" selected="@(Model.SelectedUserId == emp.Id)">@emp.Label</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label for="officeInTimeIst" class="form-label small fw-semibold">Office In Time (IST)</label>
+                                <input type="time"
+                                       class="form-control form-control-sm"
+                                       id="officeInTimeIst"
+                                       name="officeInTimeIst"
+                                       value="@Model.OfficeInTimeInput"
+                                       required />
+                            </div>
+                            <div class="col-6">
+                                <label for="officeOutTimeIst" class="form-label small fw-semibold">Office Out Time (IST)</label>
+                                <input type="time"
+                                       class="form-control form-control-sm"
+                                       id="officeOutTimeIst"
+                                       name="officeOutTimeIst"
+                                       value="@Model.OfficeOutTimeInput"
+                                       required />
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="graceMinutes" class="form-label small fw-semibold">Late Grace Minutes</label>
+                            <input type="number"
+                                   class="form-control form-control-sm"
+                                   id="graceMinutes"
+                                   name="graceMinutes"
+                                   min="0"
+                                   max="120"
+                                   value="@Model.GraceMinutes"
+                                   required />
+                            <div class="form-text">Employees checking in after Office In + Grace Minutes are marked Late In.</div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <i class="bi bi-check2 me-1"></i> Save Timing
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+}
+
 <script>
     document.addEventListener('click', function (e) {
         const selfieBtn = e.target.closest('.js-open-selfie');
         if (selfieBtn) {
-            document.getElementById('selfieModalTitle').textContent = selfieBtn.dataset.emp || 'Attendance Selfie';
-            document.getElementById('selfieModalSub').textContent = selfieBtn.dataset.meta || '';
+            document.getElementById('selfieModalMeta').textContent = selfieBtn.dataset.label || '';
             document.getElementById('selfieModalImg').src = selfieBtn.dataset.url || '';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('selfieModal')).show();
             return;
         }
 
-        const editBtn = e.target.closest('.js-open-edit');
+        const editBtn = e.target.closest('.js-open-edit-session');
         if (editBtn) {
-            document.getElementById('editPunchId').value = editBtn.dataset.id || '';
-            document.getElementById('editPunchMeta').textContent = `${editBtn.dataset.emp || 'Employee'} • ${editBtn.dataset.type || ''}`;
-            document.getElementById('editPunchDateTime').value = editBtn.dataset.ist || '';
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('editPunchModal')).show();
+            document.getElementById('editSessionEmpName').textContent = editBtn.dataset.emp || 'Employee';
+            document.getElementById('editPunchInId').value = editBtn.dataset.inId || '0';
+            document.getElementById('editPunchOutId').value = editBtn.dataset.outId || '0';
+            document.getElementById('editPunchInInput').value = editBtn.dataset.inVal || '';
+            document.getElementById('editPunchOutInput').value = editBtn.dataset.outVal || '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editSessionModal')).show();
         }
     });
 </script>
