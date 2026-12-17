@@ -55,6 +55,7 @@ public class AppDbContext : DbContext
     public DbSet<MarketingTemplateMedia> MarketingTemplateMedias => Set<MarketingTemplateMedia>();
     public DbSet<MarketingBroadcastJob> MarketingBroadcastJobs => Set<MarketingBroadcastJob>();
     public DbSet<MarketingBroadcastLog> MarketingBroadcastLogs => Set<MarketingBroadcastLog>();
+    public DbSet<OfficeShiftSetting> OfficeShiftSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

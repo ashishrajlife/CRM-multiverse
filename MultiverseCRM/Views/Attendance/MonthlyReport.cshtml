@@ -137,57 +137,99 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
         <div class="card-header bg-white fw-semibold">Employee Attendance Summary</div>
         <div class="card-body p-0">
             <div class="table-responsive">
-                <table class="table table-bordered table-hover align-middle mb-0 text-center">
-                    <thead class="table-light">
+               <table class="table table-bordered table-hover align-middle mb-0 text-center">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-center">Employee</th>
+                        <th class="text-center">Role</th>
+                        <th class="text-center">Present Days</th>
+                        <th class="text-center">Total Hours</th>
+                        <th class="text-center">Avg / Day</th>
+                        <th class="text-center">Late In</th>
+                        <th class="text-center">First In</th>
+                        <th class="text-center">Last Out</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Summaries == null || !Model.Summaries.Any())
+                    {
                         <tr>
-                            <th>Employee</th>
-                            <th>Role</th>
-                            <th>Present Days</th>
-                            <th>Total Hours</th>
-                            <th>Avg / Day</th>
-                            <th>Late In</th>
-                            <th>First In</th>
-                            <th>Last Out</th>
+                            <td colspan="8" class="py-4 text-center text-muted">No attendance data found for this period.</td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.Summaries == null || !Model.Summaries.Any())
+                    }
+                    else
+                    {
+                        @foreach (var s in Model.Summaries)
                         {
                             <tr>
-                                <td colspan="8" class="py-4 text-muted">No attendance data found for this period.</td>
+                                <td class="text-center">
+                                    <div class="fw-semibold">@s.EmployeeName</div>
+                                    <div class="small text-muted">@@@s.Username</div>
+                                </td>
+                                <td class="text-center"><span class="badge bg-secondary-subtle text-dark">@s.RoleName</span></td>
+                                <td class="text-center fw-bold text-success">@s.PresentDays</td>
+                                <td class="text-center fw-bold text-primary">@s.TotalWorkingHours hrs</td>
+                                <td class="text-center">@s.AvgWorkingHours hrs</td>
+                                <td class="text-center">
+                                    @if (s.LateCheckIns > 0)
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis">@s.LateCheckIns</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0</span>
+                                    }
+                                </td>
+                                <td class="text-center small">@s.FirstCheckInIst</td>
+                                <td class="text-center small">@s.LastCheckOutIst</td>
                             </tr>
                         }
-                        else
-                        {
-                            @foreach (var s in Model.Summaries)
-                            {
-                                <tr>
-                                    <td class="text-start">
-                                        <div class="fw-semibold">@s.EmployeeName</div>
-                                        <div class="small text-muted">@@@s.Username</div>
-                                    </td>
-                                    <td><span class="badge bg-secondary-subtle text-dark">@s.RoleName</span></td>
-                                    <td class="fw-bold text-success">@s.PresentDays</td>
-                                    <td class="fw-bold text-primary">@s.TotalWorkingHours hrs</td>
-                                    <td>@s.AvgWorkingHours hrs</td>
-                                    <td>
-                                        @if (s.LateCheckIns > 0)
-                                        {
-                                            <span class="badge bg-warning-subtle text-warning-emphasis">@s.LateCheckIns</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">0</span>
-                                        }
-                                    </td>
-                                    <td class="small">@s.FirstCheckInIst</td>
-                                    <td class="small">@s.LastCheckOutIst</td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-                </table>
+                    }
+                </tbody>
+            </table>
             </div>
+            @{
+    int mPage = ViewBag.SummaryPageNumber is int mp ? mp : 1;
+    int mTotalPages = ViewBag.SummaryTotalPages is int mtp ? mtp : 1;
+}
+@if (mTotalPages > 1)
+{
+    <div class="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+        <small class="text-muted">Page <strong>@mPage</strong> of <strong>@mTotalPages</strong></small>
+        <ul class="pagination pagination-sm mb-0">
+            <li class="page-item @(mPage <= 1 ? "disabled" : "")">
+                <a class="page-link"
+                   asp-controller="Attendance"
+                   asp-action="MonthlyReport"
+                   asp-route-employeeId="@Model.SelectedUserId"
+                   asp-route-fromDate="@Model.FromDate"
+                   asp-route-toDate="@Model.ToDate"
+                   asp-route-page="@(mPage - 1)">Prev</a>
+            </li>
+            @for (int p = 1; p <= mTotalPages; p++)
+            {
+                <li class="page-item @(p == mPage ? "active" : "")">
+                    <a class="page-link"
+                       asp-controller="Attendance"
+                       asp-action="MonthlyReport"
+                       asp-route-employeeId="@Model.SelectedUserId"
+                       asp-route-fromDate="@Model.FromDate"
+                       asp-route-toDate="@Model.ToDate"
+                       asp-route-page="@p">@p</a>
+                </li>
+            }
+            <li class="page-item @(mPage >= mTotalPages ? "disabled" : "")">
+                <a class="page-link"
+                   asp-controller="Attendance"
+                   asp-action="MonthlyReport"
+                   asp-route-employeeId="@Model.SelectedUserId"
+                   asp-route-fromDate="@Model.FromDate"
+                   asp-route-toDate="@Model.ToDate"
+                   asp-route-page="@(mPage + 1)">Next</a>
+            </li>
+        </ul>
+    </div>
+}
         </div>
     </div>
 </div>

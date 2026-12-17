@@ -14,32 +14,39 @@ namespace MultiverseCRM.Controllers;
 [Authorize]
 public class AttendanceController : Controller
 {
-    private const int DefaultPageSize = 15;
-    private static readonly TimeSpan LateCutoffIst = new(9, 45, 0);
+    private const int DefaultPageSize = 12;
 
     private readonly AppDbContext _context;
+    private readonly IPunchLocationResolver _locationResolver;
 
-    public AttendanceController(AppDbContext context)
+    public AttendanceController(AppDbContext context, IPunchLocationResolver locationResolver)
     {
         _context = context;
+        _locationResolver = locationResolver;
     }
 
-    public class AttendanceRowVm
+    public class AttendanceSessionRowVm
     {
-        public int Id { get; set; }
+        public string SessionKey { get; set; } = "";
         public int UserId { get; set; }
         public string EmployeeName { get; set; } = "";
         public string Username { get; set; } = "";
         public string RoleName { get; set; } = "";
-        public string PunchType { get; set; } = "";
-        public string PunchedAtIst { get; set; } = "";
-        public string PunchedAtIstInput { get; set; } = "";
-        public decimal Latitude { get; set; }
-        public decimal Longitude { get; set; }
-        public double? AccuracyMeters { get; set; }
-        public string? LocationAddress { get; set; }
+
+        public int PunchInId { get; set; }
+        public string PunchInTimeIst { get; set; } = "—";
+        public string PunchInTimeInput { get; set; } = "";
+        public bool IsLateIn { get; set; }
+
+        public int? PunchOutId { get; set; }
+        public string PunchOutTimeIst { get; set; } = "Not punched out yet";
+        public string PunchOutTimeInput { get; set; } = "";
+        public bool IsEarlyOut { get; set; }
+
+        public string DurationText { get; set; } = "Active / Pending Out";
+        public string PlaceName { get; set; } = "Location unavailable";
         public string? SelfieUrl { get; set; }
-        public string? DeviceInfo { get; set; }
+        public string SelfieLabel { get; set; } = "";
     }
 
     public class AttendanceDashboardVm
@@ -49,19 +56,29 @@ public class AttendanceController : Controller
         public string ViewerRole { get; set; } = "";
         public string AccessScope { get; set; } = "Own";
         public bool CanFilterEmployees { get; set; }
+        public bool CanConfigureOfficeTiming { get; set; }
+
+        public string OfficeInTimeInput { get; set; } = "09:30";
+        public string OfficeOutTimeInput { get; set; } = "18:30";
+        public int GraceMinutes { get; set; } = 15;
+        public string OfficeTimingSummary { get; set; } = "09:30 AM – 06:30 PM IST";
+
         public string FromDate { get; set; } = "";
         public string ToDate { get; set; } = "";
         public int? SelectedUserId { get; set; }
         public string? SearchQuery { get; set; }
-        public int TotalPunches { get; set; }
+
+        public int TotalSessions { get; set; }
         public int TodayCheckIns { get; set; }
         public int TodayCheckOuts { get; set; }
         public int ActiveEmployeesToday { get; set; }
+
         public int PageNumber { get; set; } = 1;
         public int PageSize { get; set; } = DefaultPageSize;
         public int TotalPages { get; set; } = 1;
+
         public List<EmployeeOptionVm> Employees { get; set; } = new();
-        public List<AttendanceRowVm> Rows { get; set; } = new();
+        public List<AttendanceSessionRowVm> Rows { get; set; } = new();
     }
 
     public class EmployeeOptionVm
@@ -101,7 +118,16 @@ public class AttendanceController : Controller
         List<User> AllowedUsers,
         HashSet<int> AllowedUserIds,
         string ScopeLabel,
-        bool CanFilterEmployees);
+        bool CanFilterEmployees,
+        bool CanConfigureOfficeTiming);
+
+   private sealed record EffectiveShiftConfig(
+    TimeSpan OfficeInIst,
+    TimeSpan OfficeOutTimeIst,
+    int GraceMinutes)
+    {
+        public TimeSpan LateCutoffIst => OfficeInIst.Add(TimeSpan.FromMinutes(Math.Max(0, GraceMinutes)));
+    }
 
     private async Task<ViewerScopeContext?> BuildViewerScopeAsync()
     {
@@ -111,7 +137,6 @@ public class AttendanceController : Controller
 
         var tenantName = User.FindFirstValue("TenantName") ?? "Workspace";
 
-        // Strictly scoped to this single tenant
         var tenantUsers = await _context.Users
             .IgnoreQueryFilters()
             .Include(u => u.Role)
@@ -122,17 +147,56 @@ public class AttendanceController : Controller
         if (currentUser == null || currentUser.TenantId != tenantId)
             return null;
 
-        var (allowedUsers, scopeLabel, canFilter) = GetAllowedUsersForViewer(currentUser, tenantUsers, tenantId);
-        var allowedIds = allowedUsers.Select(u => u.Id).ToHashSet();
+        var (allowedUsers, scopeLabel, canFilter, canConfigTiming) =
+            GetAllowedUsersForViewer(currentUser, tenantUsers, tenantId);
+
+        if (allowedUsers.Count == 0)
+            return null;
 
         return new ViewerScopeContext(
             tenantId,
             tenantName,
             currentUser,
             allowedUsers,
-            allowedIds,
+            allowedUsers.Select(u => u.Id).ToHashSet(),
             scopeLabel,
-            canFilter);
+            canFilter,
+            canConfigTiming);
+    }
+
+    private const int DefaultOfficeShiftKey = 0;
+
+    private async Task<Dictionary<int, EffectiveShiftConfig>> LoadShiftConfigsAsync(int tenantId)
+    {
+        var rows = await _context.OfficeShiftSettings
+            .IgnoreQueryFilters()
+            .Where(s => s.TenantId == tenantId && s.IsActive)
+            .OrderByDescending(s => s.UpdatedAtUtc)
+            .ToListAsync();
+
+        var map = new Dictionary<int, EffectiveShiftConfig>();
+        var defaultRow = rows.FirstOrDefault(s => !s.UserId.HasValue);
+
+        map[DefaultOfficeShiftKey] = defaultRow != null
+            ? new EffectiveShiftConfig(defaultRow.OfficeInTimeIst, defaultRow.OfficeOutTimeIst, defaultRow.GraceMinutes)
+            : new EffectiveShiftConfig(new TimeSpan(9, 30, 0), new TimeSpan(18, 30, 0), 15);
+
+        foreach (var empRow in rows.Where(s => s.UserId.HasValue && s.UserId.Value > 0))
+        {
+            int uid = empRow.UserId!.Value;
+            if (!map.ContainsKey(uid))
+                map[uid] = new EffectiveShiftConfig(empRow.OfficeInTimeIst, empRow.OfficeOutTimeIst, empRow.GraceMinutes);
+        }
+
+        return map;
+    }
+
+    private static EffectiveShiftConfig ResolveShiftForUser(
+        Dictionary<int, EffectiveShiftConfig> shiftMap, int userId)
+    {
+        return shiftMap.TryGetValue(userId, out var userShift)
+            ? userShift
+            : shiftMap[DefaultOfficeShiftKey];
     }
 
     private static HashSet<int> ResolveScopedUserIds(ViewerScopeContext ctx, int? requestedEmployeeId)
@@ -163,6 +227,172 @@ public class AttendanceController : Controller
         return (parsedFrom, parsedTo);
     }
 
+    private static List<AttendanceSessionRowVm> BuildPairedSessions(
+        IEnumerable<AttendancePunch> punches,
+        Dictionary<int, EffectiveShiftConfig> shiftMap,
+        IReadOnlyDictionary<int, string> resolvedPlacesByPunchId)
+    {
+        var sessions = new List<AttendanceSessionRowVm>();
+
+        var byUser = punches
+            .GroupBy(p => p.UserId)
+            .ToList();
+
+        foreach (var userGroup in byUser)
+        {
+            var ordered = userGroup.OrderBy(p => p.PunchedAtUtc).ToList();
+            var shift = ResolveShiftForUser(shiftMap, userGroup.Key);
+            AttendancePunch? openIn = null;
+
+            foreach (var p in ordered)
+            {
+                var isIn = string.Equals(p.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase);
+                var isOut = string.Equals(p.PunchType, "CheckOut", StringComparison.OrdinalIgnoreCase);
+
+                if (isIn)
+                {
+                    if (openIn != null)
+                    {
+                        sessions.Add(CreateSessionRow(openIn, null, shift, resolvedPlacesByPunchId));
+                    }
+                    openIn = p;
+                }
+                else if (isOut)
+                {
+                    if (openIn != null)
+                    {
+                        sessions.Add(CreateSessionRow(openIn, p, shift, resolvedPlacesByPunchId));
+                        openIn = null;
+                    }
+                    else
+                    {
+                        sessions.Add(CreateSessionRow(null, p, shift, resolvedPlacesByPunchId));
+                    }
+                }
+            }
+
+            if (openIn != null)
+            {
+                sessions.Add(CreateSessionRow(openIn, null, shift, resolvedPlacesByPunchId));
+            }
+        }
+
+        return sessions
+            .OrderByDescending(s =>
+            {
+                if (!string.IsNullOrWhiteSpace(s.PunchInTimeInput) &&
+                    DateTime.TryParse(s.PunchInTimeInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtIn))
+                    return dtIn;
+
+                if (!string.IsNullOrWhiteSpace(s.PunchOutTimeInput) &&
+                    DateTime.TryParse(s.PunchOutTimeInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtOut))
+                    return dtOut;
+
+                return DateTime.MinValue;
+            })
+            .ToList();
+    }
+
+    private static AttendanceSessionRowVm CreateSessionRow(
+        AttendancePunch? checkIn,
+        AttendancePunch? checkOut,
+        EffectiveShiftConfig shift,
+        IReadOnlyDictionary<int, string> resolvedPlacesByPunchId)
+    {
+        var refPunch = checkIn ?? checkOut!;
+        var empName = string.IsNullOrWhiteSpace(refPunch.User?.FullName) ? refPunch.Username : refPunch.User!.FullName;
+        var roleName = refPunch.User?.Role?.Name ?? "Employee";
+
+        DateTime? inIst = checkIn != null ? IstTime.ToIst(checkIn.PunchedAtUtc) : null;
+        DateTime? outIst = checkOut != null ? IstTime.ToIst(checkOut.PunchedAtUtc) : null;
+
+         bool isLateIn = inIst.HasValue && inIst.Value.TimeOfDay > shift.LateCutoffIst;
+         bool isEarlyOut = outIst.HasValue && outIst.Value.TimeOfDay < shift.OfficeOutTimeIst;
+
+        string durationText;
+        if (checkIn != null && checkOut != null)
+        {
+            var span = checkOut.PunchedAtUtc - checkIn.PunchedAtUtc;
+            if (span.TotalMinutes < 0) span = TimeSpan.Zero;
+            var hrs = (int)span.TotalHours;
+            var mins = span.Minutes;
+            durationText = $"{hrs}h {mins}m";
+        }
+        else if (checkIn != null)
+        {
+            durationText = "Working / Pending Out";
+        }
+        else
+        {
+            durationText = "Missing Punch In";
+        }
+
+        string placeName = "Location unavailable";
+        if (checkIn != null && resolvedPlacesByPunchId.TryGetValue(checkIn.Id, out var inPlace) && !string.IsNullOrWhiteSpace(inPlace))
+            placeName = inPlace;
+        else if (checkOut != null && resolvedPlacesByPunchId.TryGetValue(checkOut.Id, out var outPlace) && !string.IsNullOrWhiteSpace(outPlace))
+            placeName = outPlace;
+
+        var selfieUrl = !string.IsNullOrWhiteSpace(checkIn?.SelfieUrl)
+            ? checkIn!.SelfieUrl
+            : checkOut?.SelfieUrl;
+
+        var selfieSourceType = !string.IsNullOrWhiteSpace(checkIn?.SelfieUrl)
+            ? "Punch In Selfie"
+            : (!string.IsNullOrWhiteSpace(checkOut?.SelfieUrl) ? "Punch Out Selfie" : "");
+
+        var selfieTimeStr = !string.IsNullOrWhiteSpace(checkIn?.SelfieUrl)
+            ? IstTime.Format(checkIn!.PunchedAtUtc)
+            : (checkOut != null ? IstTime.Format(checkOut.PunchedAtUtc) : "");
+
+        return new AttendanceSessionRowVm
+        {
+            SessionKey = $"{checkIn?.Id ?? 0}-{checkOut?.Id ?? 0}",
+            UserId = refPunch.UserId,
+            EmployeeName = empName,
+            Username = refPunch.Username,
+            RoleName = roleName,
+            PunchInId = checkIn?.Id ?? 0,
+            PunchInTimeIst = inIst.HasValue ? IstTime.Format(checkIn!.PunchedAtUtc) : "Missing Punch In",
+            PunchInTimeInput = inIst.HasValue ? inIst.Value.ToString("yyyy-MM-ddTHH:mm") : "",
+            IsLateIn = isLateIn,
+            PunchOutId = checkOut?.Id,
+            PunchOutTimeIst = outIst.HasValue ? IstTime.Format(checkOut!.PunchedAtUtc) : "Not punched out yet",
+            PunchOutTimeInput = outIst.HasValue ? outIst.Value.ToString("yyyy-MM-ddTHH:mm") : "",
+            IsEarlyOut = isEarlyOut,
+            DurationText = durationText,
+            PlaceName = placeName,
+            SelfieUrl = selfieUrl,
+            SelfieLabel = string.IsNullOrWhiteSpace(selfieUrl) ? "" : $"{empName} • {selfieSourceType} • {selfieTimeStr}"
+        };
+    }
+
+    private async Task<Dictionary<int, string>> ResolvePlacesForPunchesAsync(IEnumerable<AttendancePunch> punches)
+    {
+        var result = new Dictionary<int, string>();
+        var list = punches.ToList();
+
+        foreach (var p in list)
+        {
+            var place = await _locationResolver.ResolvePlaceNameAsync(p.Latitude, p.Longitude, p.LocationAddress);
+            if (!string.IsNullOrWhiteSpace(place))
+            {
+                result[p.Id] = place;
+                if (!string.Equals(p.LocationAddress, place, StringComparison.Ordinal))
+                {
+                    p.LocationAddress = place.Length > 350 ? place[..350] : place;
+                }
+            }
+        }
+
+        if (_context.ChangeTracker.HasChanges())
+        {
+            await _context.SaveChangesAsync();
+        }
+
+        return result;
+    }
+
     [HttpGet]
     public async Task<IActionResult> Index(
         string? fromDate = null,
@@ -180,45 +410,65 @@ public class AttendanceController : Controller
             : (!ctx.CanFilterEmployees ? ctx.CurrentUser.Id : null);
 
         var scopedUserIds = ResolveScopedUserIds(ctx, effectiveUserId);
+        var shiftMap = await LoadShiftConfigsAsync(ctx.TenantId);
+        var activeShift = effectiveUserId.HasValue
+            ? ResolveShiftForUser(shiftMap, effectiveUserId.Value)
+            : shiftMap[DefaultOfficeShiftKey];
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
         var (parsedFromIst, parsedToIst) = NormalizeDateRange(fromDate, toDate, nowIst.Date.AddDays(-6), nowIst.Date);
 
+        // Fetch slightly wider window (-1 day) so overnight punch-out pairs cleanly with previous day check-in
+        var queryStartUtc = IstTime.IstToUtc(parsedFromIst.AddDays(-1));
         var rangeStartUtc = IstTime.IstToUtc(parsedFromIst);
         var rangeEndExclusiveUtc = IstTime.IstToUtc(parsedToIst.AddDays(1));
 
         var todayStartUtc = IstTime.IstToUtc(nowIst.Date);
         var todayEndExclusiveUtc = IstTime.IstToUtc(nowIst.Date.AddDays(1));
 
-        var query = _context.AttendancePunches
+        var punches = await _context.AttendancePunches
             .IgnoreQueryFilters()
             .Include(p => p.User)
                 .ThenInclude(u => u.Role)
             .Where(p => p.TenantId == ctx.TenantId &&
                         scopedUserIds.Contains(p.UserId) &&
-                        p.PunchedAtUtc >= rangeStartUtc &&
-                        p.PunchedAtUtc < rangeEndExclusiveUtc);
-
-        if (!string.IsNullOrWhiteSpace(q))
-        {
-            var term = q.Trim().ToLower();
-            query = query.Where(p =>
-                p.Username.ToLower().Contains(term) ||
-                (p.User != null && p.User.FullName.ToLower().Contains(term)) ||
-                (p.LocationAddress != null && p.LocationAddress.ToLower().Contains(term)));
-        }
-
-        var filteredCount = await query.CountAsync();
-        var totalPages = Math.Max(1, (int)Math.Ceiling(filteredCount / (double)DefaultPageSize));
-        var safePage = Math.Clamp(page, 1, totalPages);
-
-        var rawList = await query
-            .OrderByDescending(p => p.PunchedAtUtc)
-            .Skip((safePage - 1) * DefaultPageSize)
-            .Take(DefaultPageSize)
+                        p.PunchedAtUtc >= queryStartUtc &&
+                        p.PunchedAtUtc < rangeEndExclusiveUtc)
+            .OrderBy(p => p.PunchedAtUtc)
             .ToListAsync();
 
-        // Today KPIs are also restricted strictly to this tenant and viewer's allowed scope
+        var placeLookup = await ResolvePlacesForPunchesAsync(punches);
+        var allSessions = BuildPairedSessions(punches, shiftMap, placeLookup);
+
+        var filteredSessions = allSessions.Where(s =>
+        {
+            var dtCheck = DateTime.TryParse(s.PunchInTimeInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dIn)
+                ? dIn.Date
+                : (DateTime.TryParse(s.PunchOutTimeInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dOut) ? dOut.Date : nowIst.Date);
+
+            if (dtCheck < parsedFromIst || dtCheck > parsedToIst)
+                return false;
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                var matches = s.EmployeeName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                           || s.Username.Contains(term, StringComparison.OrdinalIgnoreCase)
+                           || s.PlaceName.Contains(term, StringComparison.OrdinalIgnoreCase);
+                if (!matches) return false;
+            }
+
+            return true;
+        }).ToList();
+
+        var totalSessions = filteredSessions.Count;
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalSessions / (double)DefaultPageSize));
+        var safePage = Math.Clamp(page, 1, totalPages);
+        var pagedRows = filteredSessions
+            .Skip((safePage - 1) * DefaultPageSize)
+            .Take(DefaultPageSize)
+            .ToList();
+
         var todayPunches = await _context.AttendancePunches
             .IgnoreQueryFilters()
             .Where(p => p.TenantId == ctx.TenantId &&
@@ -235,11 +485,16 @@ public class AttendanceController : Controller
             ViewerRole = ctx.CurrentUser.Role?.Name ?? "Member",
             AccessScope = ctx.ScopeLabel,
             CanFilterEmployees = ctx.CanFilterEmployees,
+            CanConfigureOfficeTiming = ctx.CanConfigureOfficeTiming,
+            OfficeInTimeInput = activeShift.OfficeInIst.ToString(@"hh\:mm"),
+            OfficeOutTimeInput = activeShift.OfficeOutTimeIst.ToString(@"hh\:mm"),
+            GraceMinutes = activeShift.GraceMinutes,
+            OfficeTimingSummary = $"{FormatTime12h(activeShift.OfficeInIst)} – {FormatTime12h(activeShift.OfficeOutTimeIst)} IST (Grace {activeShift.GraceMinutes}m)",
             FromDate = parsedFromIst.ToString("yyyy-MM-dd"),
             ToDate = parsedToIst.ToString("yyyy-MM-dd"),
             SelectedUserId = effectiveUserId,
             SearchQuery = q?.Trim(),
-            TotalPunches = filteredCount,
+            TotalSessions = totalSessions,
             TodayCheckIns = todayPunches.Count(x => string.Equals(x.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase)),
             TodayCheckOuts = todayPunches.Count(x => string.Equals(x.PunchType, "CheckOut", StringComparison.OrdinalIgnoreCase)),
             ActiveEmployeesToday = todayPunches.Select(x => x.UserId).Distinct().Count(),
@@ -254,30 +509,228 @@ public class AttendanceController : Controller
                     Label = string.IsNullOrWhiteSpace(u.FullName) ? u.Username : $"{u.FullName} (@{u.Username})"
                 })
                 .ToList(),
-            Rows = rawList.Select(p =>
-            {
-                var istDt = IstTime.ToIst(p.PunchedAtUtc);
-                return new AttendanceRowVm
-                {
-                    Id = p.Id,
-                    UserId = p.UserId,
-                    EmployeeName = string.IsNullOrWhiteSpace(p.User?.FullName) ? p.Username : p.User!.FullName,
-                    Username = p.Username,
-                    RoleName = p.User?.Role?.Name ?? "Employee",
-                    PunchType = p.PunchType,
-                    PunchedAtIst = IstTime.Format(p.PunchedAtUtc),
-                    PunchedAtIstInput = istDt.ToString("yyyy-MM-ddTHH:mm"),
-                    Latitude = p.Latitude,
-                    Longitude = p.Longitude,
-                    AccuracyMeters = p.AccuracyMeters,
-                    LocationAddress = p.LocationAddress,
-                    SelfieUrl = p.SelfieUrl,
-                    DeviceInfo = p.DeviceInfo
-                };
-            }).ToList()
+            Rows = pagedRows
         };
 
         return View(vm);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveOfficeTiming(
+        string officeInTimeIst,
+        string officeOutTimeIst,
+        int graceMinutes = 15,
+        int? shiftTargetUserId = null,
+        string? fromDate = null,
+        string? toDate = null,
+        int? employeeId = null,
+        string? q = null,
+        int page = 1)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null)
+            return Forbid();
+
+        if (!ctx.CanConfigureOfficeTiming)
+        {
+            TempData["Error"] = "Only Admin or Manager can update office timings.";
+            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+        }
+
+        if (!TimeSpan.TryParseExact(officeInTimeIst, new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out var parsedIn) ||
+            !TimeSpan.TryParseExact(officeOutTimeIst, new[] { @"hh\:mm", @"h\:mm" }, CultureInfo.InvariantCulture, out var parsedOut))
+        {
+            TempData["Error"] = "Please enter valid Office In and Office Out times.";
+            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+        }
+
+        if (parsedOut <= parsedIn)
+        {
+            TempData["Error"] = "Office Out time must be later than Office In time.";
+            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+        }
+
+        int? targetUser = (shiftTargetUserId.HasValue && shiftTargetUserId.Value > 0 && ctx.AllowedUserIds.Contains(shiftTargetUserId.Value))
+            ? shiftTargetUserId.Value
+            : null;
+
+        int safeGrace = Math.Clamp(graceMinutes, 0, 120);
+
+        var existing = await _context.OfficeShiftSettings
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(s => s.TenantId == ctx.TenantId && s.UserId == targetUser && s.IsActive);
+
+        if (existing == null)
+        {
+            _context.OfficeShiftSettings.Add(new OfficeShiftSetting
+            {
+                TenantId = ctx.TenantId,
+                UserId = targetUser,
+                ShiftName = targetUser.HasValue ? "Custom Employee Timing" : "Default Office Timing",
+                OfficeInTimeIst = parsedIn,
+                OfficeOutTimeIst = parsedOut,
+                GraceMinutes = safeGrace,
+                IsActive = true,
+                UpdatedAtUtc = DateTime.UtcNow
+            });
+        }
+        else
+        {
+            existing.OfficeInTimeIst = parsedIn;
+            existing.OfficeOutTimeIst = parsedOut;
+            existing.GraceMinutes = safeGrace;
+            existing.UpdatedAtUtc = DateTime.UtcNow;
+        }
+
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = $"Office timing updated to {FormatTime12h(parsedIn)} – {FormatTime12h(parsedOut)} IST (Grace: {safeGrace}m).";
+        return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId = targetUser ?? employeeId, q, page });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> EditSessionTimes(
+        int punchInId,
+        int? punchOutId,
+        string? newPunchInIst,
+        string? newPunchOutIst,
+        string? fromDate = null,
+        string? toDate = null,
+        int? employeeId = null,
+        string? q = null,
+        int page = 1)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null)
+            return Forbid();
+
+        var nowIst = IstTime.ToIst(DateTime.UtcNow);
+        var maxAllowedIst = nowIst.AddMinutes(1);
+
+        DateTime? parsedInIst = null;
+        if (!string.IsNullOrWhiteSpace(newPunchInIst))
+        {
+            if (!DateTime.TryParse(newPunchInIst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtIn))
+            {
+                TempData["Error"] = "Please enter a valid Punch In date & time.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+            if (dtIn > maxAllowedIst)
+            {
+                TempData["Error"] = "Punch In time cannot be in the future.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+            parsedInIst = dtIn;
+        }
+
+        DateTime? parsedOutIst = null;
+        if (!string.IsNullOrWhiteSpace(newPunchOutIst))
+        {
+            if (!DateTime.TryParse(newPunchOutIst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtOut))
+            {
+                TempData["Error"] = "Please enter a valid Punch Out date & time.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+            if (dtOut > maxAllowedIst)
+            {
+                TempData["Error"] = "Punch Out time cannot be in the future.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+            parsedOutIst = dtOut;
+        }
+
+        if (parsedInIst.HasValue && parsedOutIst.HasValue && parsedOutIst.Value <= parsedInIst.Value)
+        {
+            TempData["Error"] = "Punch Out time must be later than Punch In time.";
+            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+        }
+
+        AttendancePunch? inPunch = null;
+        if (punchInId > 0)
+        {
+            inPunch = await _context.AttendancePunches
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(p => p.Id == punchInId && p.TenantId == ctx.TenantId);
+
+            if (inPunch == null || !ctx.AllowedUserIds.Contains(inPunch.UserId))
+                return Forbid();
+        }
+
+        AttendancePunch? outPunch = null;
+        if (punchOutId.HasValue && punchOutId.Value > 0)
+        {
+            outPunch = await _context.AttendancePunches
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(p => p.Id == punchOutId.Value && p.TenantId == ctx.TenantId);
+
+            if (outPunch == null || !ctx.AllowedUserIds.Contains(outPunch.UserId))
+                return Forbid();
+        }
+
+        var targetUserId = inPunch?.UserId ?? outPunch?.UserId ?? 0;
+        if (targetUserId <= 0 || !ctx.AllowedUserIds.Contains(targetUserId))
+            return Forbid();
+
+        if (inPunch != null && parsedInIst.HasValue)
+        {
+            var newInUtc = IstTime.IstToUtc(parsedInIst.Value);
+            var effectiveOutUtc = outPunch != null
+                ? (parsedOutIst.HasValue ? IstTime.IstToUtc(parsedOutIst.Value) : outPunch.PunchedAtUtc)
+                : (DateTime?)null;
+
+            if (effectiveOutUtc.HasValue && newInUtc >= effectiveOutUtc.Value)
+            {
+                TempData["Error"] = "Punch In cannot be equal to or later than Punch Out.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+
+            inPunch.PunchedAtUtc = newInUtc;
+        }
+
+        if (outPunch != null && parsedOutIst.HasValue)
+        {
+            var newOutUtc = IstTime.IstToUtc(parsedOutIst.Value);
+            var effectiveInUtc = inPunch?.PunchedAtUtc;
+
+            if (effectiveInUtc.HasValue && newOutUtc <= effectiveInUtc.Value)
+            {
+                TempData["Error"] = "Punch Out cannot be equal to or earlier than Punch In.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+
+            outPunch.PunchedAtUtc = newOutUtc;
+        }
+        else if (outPunch == null && parsedOutIst.HasValue && inPunch != null)
+        {
+            var newOutUtc = IstTime.IstToUtc(parsedOutIst.Value);
+            if (newOutUtc <= inPunch.PunchedAtUtc)
+            {
+                TempData["Error"] = "Punch Out cannot be earlier than Punch In.";
+                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+            }
+
+            _context.AttendancePunches.Add(new AttendancePunch
+            {
+                TenantId = ctx.TenantId,
+                UserId = inPunch.UserId,
+                CompanySubdomain = inPunch.CompanySubdomain,
+                Username = inPunch.Username,
+                PunchType = "CheckOut",
+                Latitude = inPunch.Latitude,
+                Longitude = inPunch.Longitude,
+                LocationAddress = inPunch.LocationAddress,
+                AccuracyMeters = inPunch.AccuracyMeters,
+                DeviceInfo = "Updated via Web Report",
+                PunchedAtUtc = newOutUtc
+            });
+        }
+
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = "Punch In / Punch Out timing updated successfully.";
+        return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
     }
 
     [HttpGet]
@@ -296,54 +749,61 @@ public class AttendanceController : Controller
             : (!ctx.CanFilterEmployees ? ctx.CurrentUser.Id : null);
 
         var scopedUserIds = ResolveScopedUserIds(ctx, effectiveUserId);
+        var shiftMap = await LoadShiftConfigsAsync(ctx.TenantId);
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
         var (parsedFromIst, parsedToIst) = NormalizeDateRange(fromDate, toDate, nowIst.Date.AddDays(-6), nowIst.Date);
 
-        var rangeStartUtc = IstTime.IstToUtc(parsedFromIst);
+        var queryStartUtc = IstTime.IstToUtc(parsedFromIst.AddDays(-1));
         var rangeEndExclusiveUtc = IstTime.IstToUtc(parsedToIst.AddDays(1));
 
-        var query = _context.AttendancePunches
+        var punches = await _context.AttendancePunches
             .IgnoreQueryFilters()
             .Include(p => p.User)
                 .ThenInclude(u => u.Role)
             .Where(p => p.TenantId == ctx.TenantId &&
                         scopedUserIds.Contains(p.UserId) &&
-                        p.PunchedAtUtc >= rangeStartUtc &&
-                        p.PunchedAtUtc < rangeEndExclusiveUtc);
+                        p.PunchedAtUtc >= queryStartUtc &&
+                        p.PunchedAtUtc < rangeEndExclusiveUtc)
+            .OrderBy(p => p.PunchedAtUtc)
+            .ToListAsync();
 
-        if (!string.IsNullOrWhiteSpace(q))
+        var placeLookup = await ResolvePlacesForPunchesAsync(punches);
+        var sessions = BuildPairedSessions(punches, shiftMap, placeLookup).Where(s =>
         {
-            var term = q.Trim().ToLower();
-            query = query.Where(p =>
-                p.Username.ToLower().Contains(term) ||
-                (p.User != null && p.User.FullName.ToLower().Contains(term)) ||
-                (p.LocationAddress != null && p.LocationAddress.ToLower().Contains(term)));
-        }
+            var dtCheck = DateTime.TryParse(s.PunchInTimeInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dIn)
+                ? dIn.Date
+                : (DateTime.TryParse(s.PunchOutTimeInput, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dOut) ? dOut.Date : nowIst.Date);
 
-        var rows = await query.OrderByDescending(p => p.PunchedAtUtc).ToListAsync();
+            if (dtCheck < parsedFromIst || dtCheck > parsedToIst) return false;
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                return s.EmployeeName.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || s.Username.Contains(term, StringComparison.OrdinalIgnoreCase)
+                    || s.PlaceName.Contains(term, StringComparison.OrdinalIgnoreCase);
+            }
+            return true;
+        }).ToList();
 
         var sb = new StringBuilder();
-        sb.AppendLine("EmployeeName,Username,Role,PunchType,PunchedAtIST,Latitude,Longitude,AccuracyMeters,LocationAddress,DeviceInfo");
+        sb.AppendLine("EmployeeName,Username,Role,PunchInTimeIST,PunchOutTimeIST,Duration,PlaceName,Status");
 
-        foreach (var r in rows)
+        foreach (var s in sessions)
         {
-            var empName = string.IsNullOrWhiteSpace(r.User?.FullName) ? r.Username : r.User!.FullName;
-            var roleName = r.User?.Role?.Name ?? "Employee";
+            var status = s.IsLateIn ? "Late In" : (s.IsEarlyOut ? "Early Out" : "Normal");
             sb.AppendLine(string.Join(",",
-                Csv(empName),
-                Csv(r.Username),
-                Csv(roleName),
-                Csv(r.PunchType),
-                Csv(IstTime.Format(r.PunchedAtUtc)),
-                r.Latitude.ToString(CultureInfo.InvariantCulture),
-                r.Longitude.ToString(CultureInfo.InvariantCulture),
-                r.AccuracyMeters?.ToString(CultureInfo.InvariantCulture) ?? "",
-                Csv(r.LocationAddress ?? ""),
-                Csv(r.DeviceInfo ?? "")));
+                Csv(s.EmployeeName),
+                Csv(s.Username),
+                Csv(s.RoleName),
+                Csv(s.PunchInTimeIst),
+                Csv(s.PunchOutTimeIst),
+                Csv(s.DurationText),
+                Csv(s.PlaceName),
+                Csv(status)));
         }
 
-        var fileName = $"Attendance_{parsedFromIst:yyyyMMdd}_{parsedToIst:yyyyMMdd}.csv";
+        var fileName = $"Attendance_Sessions_{parsedFromIst:yyyyMMdd}_{parsedToIst:yyyyMMdd}.csv";
         return File(Encoding.UTF8.GetBytes(sb.ToString()), "text/csv; charset=utf-8", fileName);
     }
 
@@ -353,102 +813,10 @@ public class AttendanceController : Controller
         return $"\"{escaped}\"";
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> EditPunch(
-        int id,
-        string newPunchedAtIst,
-        string? fromDate = null,
-        string? toDate = null,
-        int? employeeId = null,
-        string? q = null,
-        int page = 1)
+    private static string FormatTime12h(TimeSpan timeOfDay)
     {
-        var ctx = await BuildViewerScopeAsync();
-        if (ctx == null)
-            return Forbid();
-
-        if (!DateTime.TryParse(newPunchedAtIst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedIst))
-        {
-            TempData["Error"] = "Please select a valid date and time.";
-            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
-        }
-
-        var nowIst = IstTime.ToIst(DateTime.UtcNow);
-        if (parsedIst > nowIst.AddMinutes(1))
-        {
-            TempData["Error"] = "Punch date/time cannot be in the future.";
-            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
-        }
-
-        var punch = await _context.AttendancePunches
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == id && p.TenantId == ctx.TenantId);
-
-        if (punch == null)
-        {
-            TempData["Error"] = "Attendance record not found.";
-            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
-        }
-
-        // Strict own/team/all enforcement on edits
-        if (!ctx.AllowedUserIds.Contains(punch.UserId))
-            return Forbid();
-
-        var newUtc = IstTime.IstToUtc(parsedIst);
-
-        var siblingPunches = await _context.AttendancePunches
-            .IgnoreQueryFilters()
-            .Where(p => p.TenantId == ctx.TenantId &&
-                        p.UserId == punch.UserId &&
-                        p.Id != punch.Id &&
-                        p.PunchedAtUtc >= newUtc.AddHours(-24) &&
-                        p.PunchedAtUtc <= newUtc.AddHours(24))
-            .OrderBy(p => p.PunchedAtUtc)
-            .ToListAsync();
-
-        if (siblingPunches.Any(p => Math.Abs((p.PunchedAtUtc - newUtc).TotalSeconds) < 30))
-        {
-            TempData["Error"] = "Another punch already exists too close to this timestamp.";
-            return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
-        }
-
-        if (string.Equals(punch.PunchType, "CheckOut", StringComparison.OrdinalIgnoreCase))
-        {
-            var latestBefore = siblingPunches
-                .Where(p => p.PunchedAtUtc <= newUtc)
-                .OrderByDescending(p => p.PunchedAtUtc)
-                .FirstOrDefault();
-
-            if (latestBefore != null &&
-                string.Equals(latestBefore.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase) &&
-                newUtc < latestBefore.PunchedAtUtc)
-            {
-                TempData["Error"] = $"Punch Out cannot be earlier than Punch In ({IstTime.Format(latestBefore.PunchedAtUtc)}).";
-                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
-            }
-        }
-        else if (string.Equals(punch.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase))
-        {
-            var earliestAfter = siblingPunches
-                .Where(p => p.PunchedAtUtc >= newUtc)
-                .OrderBy(p => p.PunchedAtUtc)
-                .FirstOrDefault();
-
-            if (earliestAfter != null &&
-                string.Equals(earliestAfter.PunchType, "CheckOut", StringComparison.OrdinalIgnoreCase) &&
-                newUtc > earliestAfter.PunchedAtUtc)
-            {
-                TempData["Error"] = $"Punch In cannot be later than Punch Out ({IstTime.Format(earliestAfter.PunchedAtUtc)}).";
-                return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
-            }
-        }
-
-        punch.PunchedAtUtc = newUtc;
-        await _context.SaveChangesAsync();
-
-        TempData["Success"] = $"Updated {punch.PunchType} time to {IstTime.Format(newUtc)}.";
-        return RedirectToAction(nameof(Index), new { fromDate, toDate, employeeId, q, page });
+        var dt = DateTime.Today.Add(timeOfDay);
+        return dt.ToString("hh:mm tt", CultureInfo.InvariantCulture);
     }
 
     [HttpGet]
@@ -456,6 +824,7 @@ public class AttendanceController : Controller
         string? fromDate = null,
         string? toDate = null,
         int? employeeId = null,
+        int page = 1,
         bool formatJson = false)
     {
         var ctx = await BuildViewerScopeAsync();
@@ -468,6 +837,7 @@ public class AttendanceController : Controller
 
         var scopedUserIds = ResolveScopedUserIds(ctx, effectiveUserId);
         var targetUsers = ctx.AllowedUsers.Where(u => scopedUserIds.Contains(u.Id)).ToList();
+        var shiftMap = await LoadShiftConfigsAsync(ctx.TenantId);
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
         var defaultFromIst = new DateTime(nowIst.Year, nowIst.Month, 1);
@@ -497,6 +867,8 @@ public class AttendanceController : Controller
 
         foreach (var emp in targetUsers.OrderBy(u => u.FullName))
         {
+            var shift = ResolveShiftForUser(shiftMap, emp.Id);
+
             var istPunches = punches
                 .Where(p => p.UserId == emp.Id)
                 .OrderBy(p => p.PunchedAtUtc)
@@ -545,7 +917,7 @@ public class AttendanceController : Controller
                 }
             }
 
-            var lateCount = checkIns.Count(x => x.IstTimeVal.TimeOfDay > LateCutoffIst);
+            var lateCount = checkIns.Count(x => x.IstTimeVal.TimeOfDay > shift.LateCutoffIst);
             var totalHours = Math.Round(totalMinutes / 60.0, 2);
             var avgHours = presentDates.Count > 0 ? Math.Round(totalHours / presentDates.Count, 2) : 0;
 
@@ -581,6 +953,13 @@ public class AttendanceController : Controller
         var grandPresentDays = summaries.Sum(s => s.PresentDays);
         var daySpan = Math.Max(1, (parsedToIst - parsedFromIst).Days + 1);
 
+        var totalSummaryPages = Math.Max(1, (int)Math.Ceiling(summaries.Count / (double)DefaultPageSize));
+        var safeSummaryPage = Math.Clamp(page, 1, totalSummaryPages);
+        var pagedSummaries = summaries
+            .Skip((safeSummaryPage - 1) * DefaultPageSize)
+            .Take(DefaultPageSize)
+            .ToList();
+
         var vm = new MonthlyReportVm
         {
             TenantName = ctx.TenantName,
@@ -604,9 +983,13 @@ public class AttendanceController : Controller
                     Label = string.IsNullOrWhiteSpace(u.FullName) ? u.Username : $"{u.FullName} (@{u.Username})"
                 })
                 .ToList(),
-            Summaries = summaries,
+            Summaries = pagedSummaries,
             DailyChart = dailyChart
         };
+
+        ViewBag.SummaryPageNumber = safeSummaryPage;
+        ViewBag.SummaryTotalPages = totalSummaryPages;
+        ViewBag.SummaryTotalCount = summaries.Count;
 
         if (formatJson)
             return Json(vm);
@@ -634,26 +1017,34 @@ public class AttendanceController : Controller
         return null;
     }
 
-    private static (List<User> AllowedUsers, string Scope, bool CanFilter) GetAllowedUsersForViewer(
+    private static (List<User> AllowedUsers, string Scope, bool CanFilter, bool CanConfigureTiming) GetAllowedUsersForViewer(
         User viewer, List<User> allTenantUsers, int tenantId)
     {
+        var roleName = (viewer.Role?.Name ?? "").Trim();
+        var normalizedRole = roleName.Replace(" ", "", StringComparison.OrdinalIgnoreCase);
+        var scope = (viewer.Role?.DataScope ?? "Own").Trim();
+        int? roleLevel = viewer.Role?.Level;
+
+        if (string.Equals(normalizedRole, "SuperAdmin", StringComparison.OrdinalIgnoreCase) ||
+            (roleLevel.HasValue && roleLevel.Value <= 0))
+        {
+            return (new List<User>(), "None", false, false);
+        }
+
         var sameTenantUsers = allTenantUsers
             .Where(u => u.TenantId == tenantId && u.IsActive)
             .ToList();
 
-        var roleName = (viewer.Role?.Name ?? "").Trim();
-        var scope = (viewer.Role?.DataScope ?? "Own").Trim();
-
         if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(scope, "All", StringComparison.OrdinalIgnoreCase) ||
-            viewer.Role?.Level == 1)
+            roleLevel == 1)
         {
-            return (sameTenantUsers, "All", true);
+            return (sameTenantUsers, "All", true, true);
         }
 
         if (string.Equals(roleName, "Manager", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(scope, "Team", StringComparison.OrdinalIgnoreCase) ||
-            viewer.Role?.Level == 2)
+            roleLevel == 2)
         {
             var allowedIds = new HashSet<int> { viewer.Id };
             bool added;
@@ -672,10 +1063,10 @@ public class AttendanceController : Controller
             } while (added);
 
             var teamUsers = sameTenantUsers.Where(u => allowedIds.Contains(u.Id)).ToList();
-            return (teamUsers, "Team", true);
+            return (teamUsers, "Team", true, true);
         }
 
         var selfOnly = sameTenantUsers.Where(u => u.Id == viewer.Id).ToList();
-        return (selfOnly, "Own", false);
+        return (selfOnly, "Own", false, false);
     }
 }

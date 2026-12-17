@@ -1545,6 +1545,49 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("NumberSequences");
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.OfficeShiftSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("GraceMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<TimeSpan>("OfficeInTimeIst")
+                        .HasColumnType("time");
+
+                    b.Property<TimeSpan>("OfficeOutTimeIst")
+                        .HasColumnType("time");
+
+                    b.Property<string>("ShiftName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("OfficeShiftSettings");
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.Payment", b =>
                 {
                     b.Property<int>("Id")
@@ -2918,6 +2961,23 @@ namespace MultiverseCRM.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("ProjectEntity");
+                });
+
+            modelBuilder.Entity("MultiverseCRM.Models.OfficeShiftSetting", b =>
+                {
+                    b.HasOne("MultiverseCRM.Models.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MultiverseCRM.Models.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId");
+
+                    b.Navigation("Tenant");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MultiverseCRM.Models.Payment", b =>
