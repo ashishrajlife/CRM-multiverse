@@ -1,11 +1,14 @@
 @model MultiverseCRM.Controllers.AttendanceController.AttendanceDashboardVm
+@using System.Globalization
 @{
     ViewData["Title"] = "Attendance Reports";
+    int startPage = Math.Max(1, Model.PageNumber - 2);
+    int endPage = Math.Min(Model.TotalPages, Model.PageNumber + 2);
 }
 
 <style>
     .attendance-scroll-wrap {
-        max-height: 460px;
+        max-height: 480px;
         overflow-y: auto;
         overflow-x: auto;
     }
@@ -26,17 +29,39 @@
         text-align: center;
         vertical-align: middle;
     }
+
+    .coord-link {
+        font-variant-numeric: tabular-nums;
+    }
 </style>
 
 <div class="container-fluid py-3">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
-            <h4 class="mb-0 fw-bold">Attendance &amp; Check-In Reports</h4>
-            <small class="text-muted">Workspace: <strong>@Model.TenantName</strong> (All times in IST)</small>
+            <h4 class="mb-0 fw-bold">Attendance &amp; Punch Reports</h4>
+            <small class="text-muted">
+                Workspace: <strong>@Model.TenantName</strong> &middot; Viewing as <strong>@Model.ViewerName</strong>
+                <span class="badge bg-info-subtle text-info-emphasis border ms-1">@Model.ViewerRole (@Model.AccessScope Scope)</span>
+                &middot; All times in IST
+            </small>
         </div>
-        <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-clockwise me-1"></i> Reset Filters
-        </a>
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="Attendance"
+               asp-action="ExportCsv"
+               asp-route-employeeId="@Model.SelectedUserId"
+               asp-route-fromDate="@Model.FromDate"
+               asp-route-toDate="@Model.ToDate"
+               asp-route-q="@Model.SearchQuery"
+               class="btn btn-outline-success btn-sm">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+            <a asp-controller="Attendance" asp-action="MonthlyReport" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-bar-chart-line me-1"></i> Monthly Summary
+            </a>
+            <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-clockwise me-1"></i> Reset
+            </a>
+        </div>
     </div>
 
     @if (TempData["Success"] != null)
@@ -98,16 +123,26 @@
     <div class="card border-0 shadow-sm mb-4">
         <div class="card-body">
             <form method="get" asp-controller="Attendance" asp-action="Index" class="row g-2 align-items-end">
-                <div class="col-12 col-md-3">
-                    <label class="form-label small fw-semibold mb-1">Employee</label>
-                    <select name="employeeId" class="form-select form-select-sm">
-                        <option value="">All Employees</option>
-                        @foreach (var emp in Model.Employees)
-                        {
-                            <option value="@emp.Id" selected="@(Model.SelectedUserId == emp.Id)">@emp.Label</option>
-                        }
-                    </select>
-                </div>
+                @if (Model.CanFilterEmployees)
+                {
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold mb-1">Employee</label>
+                        <select name="employeeId" class="form-select form-select-sm">
+                            <option value="">@(Model.AccessScope == "All" ? "All Employees" : "My Team + Me")</option>
+                            @foreach (var emp in Model.Employees)
+                            {
+                                <option value="@emp.Id" selected="@(Model.SelectedUserId == emp.Id)">@emp.Label</option>
+                            }
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <div class="col-12 col-md-3">
+                        <label class="form-label small fw-semibold mb-1">Employee</label>
+                        <input type="text" class="form-control form-control-sm" value="@Model.ViewerName" readonly />
+                    </div>
+                }
                 <div class="col-6 col-md-2">
                     <label class="form-label small fw-semibold mb-1">From Date (IST)</label>
                     <input type="date" name="fromDate" value="@Model.FromDate" class="form-control form-control-sm" />
@@ -118,11 +153,11 @@
                 </div>
                 <div class="col-12 col-md-3">
                     <label class="form-label small fw-semibold mb-1">Search</label>
-                    <input type="text" name="q" value="@Model.SearchQuery" placeholder="Name, username, area..." class="form-control form-control-sm" />
+                    <input type="text" name="q" value="@Model.SearchQuery" placeholder="Name, username, location..." class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 col-md-2 d-grid">
                     <button type="submit" class="btn btn-primary btn-sm">
-                        <i class="bi bi-funnel me-1"></i> Filter
+                        <i class="bi bi-funnel me-1"></i> Apply Filter
                     </button>
                 </div>
             </form>
@@ -137,11 +172,11 @@
                     <thead>
                         <tr>
                             <th>Employee</th>
-                            <th>Type</th>
+                            <th>Punch Type</th>
                             <th>Time (IST)</th>
-                            <th>Location / GPS</th>
+                            <th>Location &amp; GPS</th>
                             <th>Selfie</th>
-                            <th>Actions</th>
+                            <th>Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -158,9 +193,13 @@
                             @foreach (var r in Model.Rows)
                             {
                                 var isCheckIn = string.Equals(r.PunchType, "CheckIn", StringComparison.OrdinalIgnoreCase);
-                                var mapsUrl = $"https://www.google.com/maps?q={r.Latitude},{r.Longitude}";
+                                var latStr = r.Latitude.ToString("0.000000", CultureInfo.InvariantCulture);
+                                var lngStr = r.Longitude.ToString("0.000000", CultureInfo.InvariantCulture);
+                                var mapsUrl = $"https://www.google.com/maps?q={latStr},{lngStr}";
+                                var hasCoords = r.Latitude != 0m || r.Longitude != 0m;
+
                                 <tr>
-                                    <td>
+                                    <td class="text-start">
                                         <div class="fw-semibold">@r.EmployeeName</div>
                                         <div class="small text-muted">@@@r.Username &middot; @r.RoleName</div>
                                     </td>
@@ -180,20 +219,33 @@
                                         {
                                             <div class="fw-medium text-dark">@r.LocationAddress</div>
                                         }
-                                        <a href="@mapsUrl" target="_blank" rel="noopener" class="text-decoration-none">
-                                            @r.Latitude.ToString("0.000000"), @r.Longitude.ToString("0.000000")
-                                            @if (r.AccuracyMeters.HasValue)
-                                            {
-                                                <span class="text-muted">(±@Math.Round(r.AccuracyMeters.Value)m)</span>
-                                            }
-                                        </a>
+                                        @if (hasCoords)
+                                        {
+                                            <a href="@mapsUrl" target="_blank" rel="noopener noreferrer" class="text-decoration-none coord-link">
+                                                <i class="bi bi-geo-alt-fill text-danger me-1"></i>@latStr, @lngStr
+                                                @if (r.AccuracyMeters.HasValue)
+                                                {
+                                                    <span class="text-muted">(±@Math.Round(r.AccuracyMeters.Value)m)</span>
+                                                }
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">No GPS</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(r.DeviceInfo))
+                                        {
+                                            <div class="text-muted" style="font-size: 0.75rem;">@r.DeviceInfo</div>
+                                        }
                                     </td>
                                     <td>
                                         @if (!string.IsNullOrWhiteSpace(r.SelfieUrl))
                                         {
                                             <button type="button"
-                                                    class="btn btn-sm btn-outline-primary"
-                                                    onclick="openSelfieModal('@r.SelfieUrl', '@r.EmployeeName', '@r.PunchType - @r.PunchedAtIst')">
+                                                    class="btn btn-sm btn-outline-primary js-open-selfie"
+                                                    data-url="@r.SelfieUrl"
+                                                    data-emp="@r.EmployeeName"
+                                                    data-meta="@($"{r.PunchType} • {r.PunchedAtIst}")">
                                                 <i class="bi bi-image me-1"></i> View
                                             </button>
                                         }
@@ -204,8 +256,11 @@
                                     </td>
                                     <td>
                                         <button type="button"
-                                                class="btn btn-sm btn-outline-secondary"
-                                                onclick="openEditPunchModal(@r.Id, '@r.EmployeeName', '@r.PunchType', '@r.PunchedAtIstInput')">
+                                                class="btn btn-sm btn-outline-secondary js-open-edit"
+                                                data-id="@r.Id"
+                                                data-emp="@r.EmployeeName"
+                                                data-type="@r.PunchType"
+                                                data-ist="@r.PunchedAtIstInput">
                                             <i class="bi bi-pencil-square me-1"></i> Edit
                                         </button>
                                     </td>
@@ -233,9 +288,28 @@
                                asp-route-fromDate="@Model.FromDate"
                                asp-route-toDate="@Model.ToDate"
                                asp-route-q="@Model.SearchQuery"
-                               asp-route-page="@(Model.PageNumber - 1)">Previous</a>
+                               asp-route-page="@(Model.PageNumber - 1)">Prev</a>
                         </li>
-                        @for (int p = 1; p <= Model.TotalPages; p++)
+
+                        @if (startPage > 1)
+                        {
+                            <li class="page-item">
+                                <a class="page-link"
+                                   asp-controller="Attendance"
+                                   asp-action="Index"
+                                   asp-route-employeeId="@Model.SelectedUserId"
+                                   asp-route-fromDate="@Model.FromDate"
+                                   asp-route-toDate="@Model.ToDate"
+                                   asp-route-q="@Model.SearchQuery"
+                                   asp-route-page="1">1</a>
+                            </li>
+                            @if (startPage > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                        }
+
+                        @for (int p = startPage; p <= endPage; p++)
                         {
                             <li class="page-item @(p == Model.PageNumber ? "active" : "")">
                                 <a class="page-link"
@@ -248,6 +322,25 @@
                                    asp-route-page="@p">@p</a>
                             </li>
                         }
+
+                        @if (endPage < Model.TotalPages)
+                        {
+                            @if (endPage < Model.TotalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            <li class="page-item">
+                                <a class="page-link"
+                                   asp-controller="Attendance"
+                                   asp-action="Index"
+                                   asp-route-employeeId="@Model.SelectedUserId"
+                                   asp-route-fromDate="@Model.FromDate"
+                                   asp-route-toDate="@Model.ToDate"
+                                   asp-route-q="@Model.SearchQuery"
+                                   asp-route-page="@Model.TotalPages">@Model.TotalPages</a>
+                            </li>
+                        }
+
                         <li class="page-item @(Model.PageNumber >= Model.TotalPages ? "disabled" : "")">
                             <a class="page-link"
                                asp-controller="Attendance"
@@ -277,7 +370,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body text-center">
-                <img id="selfieModalImg" src="" alt="Selfie" class="img-fluid rounded" style="max-height: 420px;" />
+                <img id="selfieModalImg" src="" alt="Selfie" class="img-fluid rounded" style="max-height: 440px;" />
             </div>
         </div>
     </div>
@@ -310,7 +403,7 @@
                            id="editPunchDateTime"
                            name="newPunchedAtIst"
                            required />
-                    <div class="form-text">Future times and Check-Out before Check-In / Check-In after Check-Out are blocked.</div>
+                    <div class="form-text">Future timestamps, duplicate bursts (&lt;30s), and invalid Check-In/Check-Out order are blocked.</div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
@@ -324,21 +417,22 @@
 </div>
 
 <script>
-    function openSelfieModal(url, empName, meta) {
-        document.getElementById('selfieModalTitle').textContent = empName || 'Attendance Selfie';
-        document.getElementById('selfieModalSub').textContent = meta || '';
-        document.getElementById('selfieModalImg').src = url;
-        const modalEl = document.getElementById('selfieModal');
-        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        modal.show();
-    }
+    document.addEventListener('click', function (e) {
+        const selfieBtn = e.target.closest('.js-open-selfie');
+        if (selfieBtn) {
+            document.getElementById('selfieModalTitle').textContent = selfieBtn.dataset.emp || 'Attendance Selfie';
+            document.getElementById('selfieModalSub').textContent = selfieBtn.dataset.meta || '';
+            document.getElementById('selfieModalImg').src = selfieBtn.dataset.url || '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('selfieModal')).show();
+            return;
+        }
 
-    function openEditPunchModal(id, empName, punchType, istLocalValue) {
-        document.getElementById('editPunchId').value = id;
-        document.getElementById('editPunchMeta').textContent = `${empName || 'Employee'} • ${punchType || ''}`;
-        document.getElementById('editPunchDateTime').value = istLocalValue || '';
-        const modalEl = document.getElementById('editPunchModal');
-        const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-        modal.show();
-    }
+        const editBtn = e.target.closest('.js-open-edit');
+        if (editBtn) {
+            document.getElementById('editPunchId').value = editBtn.dataset.id || '';
+            document.getElementById('editPunchMeta').textContent = `${editBtn.dataset.emp || 'Employee'} • ${editBtn.dataset.type || ''}`;
+            document.getElementById('editPunchDateTime').value = editBtn.dataset.ist || '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editPunchModal')).show();
+        }
+    });
 </script>
