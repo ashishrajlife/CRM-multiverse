@@ -57,6 +57,7 @@ public class AppDbContext : DbContext
     public DbSet<MarketingBroadcastLog> MarketingBroadcastLogs => Set<MarketingBroadcastLog>();
     public DbSet<OfficeShiftSetting> OfficeShiftSettings { get; set; } = null!;
     public DbSet<SiteVisit> SiteVisits => Set<SiteVisit>();
+    public DbSet<CallLog> CallLogs { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -657,6 +658,16 @@ modelBuilder.Entity<Quotation>(b =>
                 .HasForeignKey(v => v.ProjectId)
                 .OnDelete(DeleteBehavior.SetNull);
         });       
+            modelBuilder.Entity<CallLog>(entity =>
+            {
+                entity.HasIndex(e => new { e.TenantId, e.LeadId, e.StartedAtUtc });
+                entity.HasIndex(e => new { e.TenantId, e.StartedAtUtc });
+
+                entity.HasOne(e => e.Lead)
+                    .WithMany()
+                    .HasForeignKey(e => e.LeadId)
+                    .OnDelete(DeleteBehavior.Restrict);
+            });
     }
 
     // ═══════════════════════════════════════════════════════

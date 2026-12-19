@@ -1,0 +1,586 @@
+@model MultiverseCRM.Controllers.ContactBookIndexVm
+@using MultiverseCRM.Models
+@using MultiverseCRM.Services
+@{
+    ViewData["Title"] = "Contact Book";
+    var totalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)Model.PageSize));
+    var startSerial = (Model.Page - 1) * Model.PageSize;
+    var istNowIso = IstTime.ToIst(DateTime.UtcNow).ToString("yyyy-MM-ddTHH:mm");
+}
+
+<style>
+    .cb-page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: .85rem;
+        margin-bottom: 1.15rem;
+    }
+    .cb-title {
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+        margin: 0;
+    }
+    .cb-subtitle {
+        color: var(--ink-soft);
+        font-size: .86rem;
+    }
+
+    .cb-kpi {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        gap: .85rem;
+        margin-bottom: 1.15rem;
+    }
+    .cb-kpi-card {
+        position: relative;
+        overflow: hidden;
+        background: linear-gradient(180deg, rgba(255,255,255,.96), rgba(248,251,255,.92));
+        border: 1px solid rgba(15, 23, 42, .08);
+        border-radius: 1rem;
+        padding: .95rem 1.1rem;
+        box-shadow: 0 12px 28px -22px rgba(15, 23, 42, .35);
+        transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .cb-kpi-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 16px 32px -20px rgba(10, 122, 166, .35);
+    }
+    .cb-kpi-card::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 4px;
+        background: linear-gradient(180deg, #0ea5e9, #2563eb);
+    }
+    [data-theme="dark"] .cb-kpi-card {
+        background: linear-gradient(180deg, #101f31, #0c1724);
+        border-color: rgba(255, 255, 255, .09);
+        box-shadow: 0 14px 30px -22px rgba(0, 0, 0, .75);
+    }
+    .cb-kpi-label {
+        font-size: .76rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: var(--ink-soft);
+    }
+    .cb-kpi-val {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        margin-top: .15rem;
+    }
+
+    .cb-filter-card {
+        background: rgba(255, 255, 255, .82);
+        border: 1px solid rgba(15, 23, 42, .08);
+        border-radius: 1rem;
+        padding: .85rem;
+        margin-bottom: 1.15rem;
+        backdrop-filter: blur(8px);
+    }
+    [data-theme="dark"] .cb-filter-card {
+        background: rgba(14, 26, 40, .82);
+        border-color: rgba(255, 255, 255, .08);
+    }
+
+    .cb-table-wrap {
+        background: #ffffff;
+        border: 1px solid rgba(15, 23, 42, .08);
+        border-radius: 1rem;
+        overflow: hidden;
+        box-shadow: 0 14px 34px -24px rgba(15, 23, 42, .35);
+    }
+    [data-theme="dark"] .cb-table-wrap {
+        background: #0e1a28;
+        border-color: rgba(255, 255, 255, .08);
+    }
+    .cb-table thead th {
+        text-align: center !important;
+        vertical-align: middle !important;
+        font-size: .77rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        color: var(--ink-soft);
+        background: rgba(15, 23, 42, .03);
+        padding: .8rem .65rem;
+        white-space: nowrap;
+    }
+    [data-theme="dark"] .cb-table thead th {
+        background: rgba(255, 255, 255, .04);
+    }
+    .cb-table tbody td {
+        text-align: center !important;
+        vertical-align: middle !important;
+        padding: .78rem .65rem;
+        font-size: .9rem;
+    }
+    .cb-phone-link {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        font-weight: 600;
+        text-decoration: none;
+        padding: .22rem .55rem;
+        border-radius: .55rem;
+        background: rgba(14, 165, 233, .1);
+        color: #0284c7;
+        transition: background .15s ease, transform .15s ease;
+    }
+    .cb-phone-link:hover {
+        background: rgba(14, 165, 233, .18);
+        transform: translateY(-1px);
+    }
+    [data-theme="dark"] .cb-phone-link {
+        color: #5cd1ff;
+        background: rgba(92, 209, 255, .12);
+    }
+
+    .cb-status-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: .28rem .65rem;
+        border-radius: 999px;
+        font-size: .76rem;
+        font-weight: 600;
+        background: rgba(15, 23, 42, .07);
+        color: var(--ink);
+    }
+    [data-theme="dark"] .cb-status-pill {
+        background: rgba(255, 255, 255, .1);
+    }
+
+    .cb-actions {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .35rem;
+    }
+    .cb-btn-call {
+        display: inline-flex;
+        align-items: center;
+        gap: .3rem;
+        font-weight: 600;
+        border-radius: .6rem;
+    }
+    .cb-btn-icon {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: .6rem;
+    }
+
+    .cb-modal .modal-content {
+        border: 1px solid rgba(15, 23, 42, .1);
+        border-radius: 1.05rem;
+        overflow: hidden;
+        box-shadow: 0 24px 60px -20px rgba(15, 23, 42, .45);
+    }
+    [data-theme="dark"] .cb-modal .modal-content {
+        background: #0e1a28;
+        border-color: rgba(255, 255, 255, .12);
+    }
+    .cb-dial-box {
+        background: rgba(14, 165, 233, .08);
+        border: 1px solid rgba(14, 165, 233, .2);
+        border-radius: .85rem;
+        padding: .75rem .95rem;
+    }
+    .cb-timer {
+        font-size: 1.65rem;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: .04em;
+        color: var(--ink);
+        line-height: 1.1;
+    }
+    .cb-followup-box {
+        background: rgba(37, 99, 235, .05);
+        border: 1px solid rgba(37, 99, 235, .18);
+        border-radius: .8rem;
+        padding: .85rem;
+    }
+    [data-theme="dark"] .cb-followup-box {
+        background: rgba(92, 209, 255, .07);
+        border-color: rgba(92, 209, 255, .2);
+    }
+</style>
+
+@Html.AntiForgeryToken()
+
+<div class="cb-page-head">
+    <div>
+        <h4 class="cb-title">Contact Book</h4>
+        <div class="cb-subtitle">Org-wide lead directory, one-tap calling, and connected talk-time tracking</div>
+    </div>
+    <a asp-action="Reports" class="btn btn-primary rounded-3 px-3">
+        <i class="bi bi-bar-chart-line me-1"></i>Call Reports
+    </a>
+</div>
+
+<div class="cb-kpi">
+    <div class="cb-kpi-card">
+        <div class="cb-kpi-label">Contacts</div>
+        <div class="cb-kpi-val">@Model.TotalContacts</div>
+    </div>
+    <div class="cb-kpi-card">
+        <div class="cb-kpi-label">Total Calls</div>
+        <div class="cb-kpi-val">@Model.TotalCalls</div>
+    </div>
+    <div class="cb-kpi-card">
+        <div class="cb-kpi-label">Connected Minutes</div>
+        <div class="cb-kpi-val">@Model.TotalMinutes</div>
+    </div>
+    <div class="cb-kpi-card">
+        <div class="cb-kpi-label">Connected Rate</div>
+        <div class="cb-kpi-val">@Model.ConnectedRate%</div>
+    </div>
+</div>
+
+<div class="cb-filter-card">
+    <form method="get" class="row g-2 align-items-center">
+        <div class="col-md-4">
+            <input type="text" name="q" value="@Model.Query" class="form-control" placeholder="Search name, phone, project..." />
+        </div>
+        <div class="col-md-3">
+            <select name="status" class="form-select" id="cbStatusSelect">
+                <option value="">All Statuses</option>
+                @foreach (var s in new[] { LeadStatus.FreshLead, LeadStatus.Contacted, LeadStatus.QualifiedLead, LeadStatus.VisitBooked, LeadStatus.Converted })
+                {
+                    <option value="@s" selected="@(Model.Status == s)">@s</option>
+                }
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="calledFilter" class="form-select">
+                <option value="">All Contacts</option>
+                <option value="called" selected="@(Model.CalledFilter == "called")">Called</option>
+                <option value="never" selected="@(Model.CalledFilter == "never")">Never Called</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-dark">Filter</button>
+        </div>
+    </form>
+</div>
+
+<div class="cb-table-wrap table-container">
+    <div class="table-scroll-area table-responsive">
+        <table class="table table-hover cb-table mb-0">
+            <thead>
+                <tr>
+                    <th>S.No</th>
+                    <th>Contact</th>
+                    <th>Phone</th>
+                    <th>Status</th>
+                    <th>Calls</th>
+                    <th>Talk Time</th>
+                    <th>Last Call</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Contacts.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="py-4 text-muted">No contacts found.</td>
+                    </tr>
+                }
+                else
+                {
+                    var idx = startSerial;
+                    foreach (var row in Model.Contacts)
+                    {
+                        idx++;
+                        var mins = row.TotalSeconds / 60;
+                        var secs = row.TotalSeconds % 60;
+                        <tr>
+                            <td class="fw-semibold text-muted">@idx</td>
+                            <td>
+                                <div class="fw-semibold">@row.FullName</div>
+                                @if (!string.IsNullOrWhiteSpace(row.Project))
+                                {
+                                    <div class="small text-muted">@row.Project</div>
+                                }
+                            </td>
+                            <td>
+                                <a href="tel:@row.Phone" class="cb-phone-link">
+                                    <i class="bi bi-telephone"></i>@row.Phone
+                                </a>
+                                @if (!string.IsNullOrWhiteSpace(row.AltPhone))
+                                {
+                                    <div class="small mt-1">
+                                        <a href="tel:@row.AltPhone" class="text-muted text-decoration-none">@row.AltPhone</a>
+                                    </div>
+                                }
+                            </td>
+                            <td><span class="cb-status-pill">@row.Status</span></td>
+                            <td class="fw-semibold">@row.CallCount</td>
+                            <td class="fw-semibold">@(mins)m @(secs)s</td>
+                            <td>@(row.LastCalledAtUtc.HasValue ? IstTime.ToIst(row.LastCalledAtUtc.Value).ToString("dd MMM, hh:mm tt") : "—")</td>
+                            <td>
+                                <div class="cb-actions">
+                                    <a href="tel:@row.Phone" class="btn btn-sm btn-success cb-btn-call" title="Call now">
+                                        <i class="bi bi-telephone-outbound-fill"></i>Call
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary cb-btn-icon cb-hist-btn"
+                                            data-lead-id="@row.LeadId"
+                                            data-name="@row.FullName"
+                                            title="Call History">
+                                        <i class="bi bi-clock-history"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary cb-btn-icon cb-edit-btn"
+                                            data-lead-id="@row.LeadId"
+                                            data-name="@row.FullName"
+                                            data-phone="@row.Phone"
+                                            title="Edit / Log Call">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@if (totalPages > 1)
+{
+    <div class="d-flex justify-content-between align-items-center mt-3">
+        <span class="small text-muted">Page @Model.Page of @totalPages (@Model.TotalCount results)</span>
+        <div class="btn-group">
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page <= 1 ? "disabled" : "")"
+               asp-action="Index" asp-route-q="@Model.Query" asp-route-status="@Model.Status" asp-route-calledFilter="@Model.CalledFilter" asp-route-page="@(Model.Page - 1)">Prev</a>
+            <a class="btn btn-sm btn-outline-secondary @(Model.Page >= totalPages ? "disabled" : "")"
+               asp-action="Index" asp-route-q="@Model.Query" asp-route-status="@Model.Status" asp-route-calledFilter="@Model.CalledFilter" asp-route-page="@(Model.Page + 1)">Next</a>
+        </div>
+    </div>
+}
+
+<div class="modal fade cb-modal" id="callModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="callModalTitle">Log Call</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="cbLeadId" />
+                <div class="cb-dial-box d-flex align-items-center justify-content-between mb-3">
+                    <div>
+                        <div class="small text-muted">Contact Number</div>
+                        <a id="cbDialLink" href="tel:" class="fs-5 fw-bold text-decoration-none"></a>
+                    </div>
+                    <div class="text-end">
+                        <div class="small text-muted" id="cbTimerLabel">Talk Time (Locked)</div>
+                        <div class="cb-timer" id="cbTimerDisplay">00:00</div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Outcome</label>
+                    <select class="form-select" id="cbOutcome">
+                        <option value="Connected">Connected</option>
+                        <option value="FollowUpScheduled">Follow-up Scheduled</option>
+                        <option value="NoAnswer">No Answer</option>
+                        <option value="Busy">Busy</option>
+                        <option value="Voicemail">Voicemail</option>
+                        <option value="WrongNumber">Wrong Number</option>
+                        <option value="FailedToDial">Failed to Dial</option>
+                    </select>
+                </div>
+
+                <div class="cb-followup-box mb-3 d-none" id="cbFollowUpBox">
+                    <label class="form-label small fw-semibold mb-1">Follow-up Date &amp; Time (IST)</label>
+                    <input type="text" autocomplete="off" class="form-control" id="cbFollowUpDate" placeholder="Select date & time" />
+                    <div class="small text-muted mt-1">
+                        Creates a pending Follow-up and updates Lead Remark Date.
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Call Notes / Remark</label>
+                    <textarea class="form-control" rows="3" id="cbNotes" placeholder="Summary, budget, next action..."></textarea>
+                </div>
+
+                <div class="small text-muted" id="cbPolicyHint">
+                    Talk time is auto-recorded from call timing only when Outcome is <strong>Connected</strong> (cannot be edited). Fresh Lead moves to Contacted automatically on Connected / Follow-up Scheduled.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary px-4" id="cbSaveBtn">Save Call Log</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade cb-modal" id="historyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="historyTitle">Call History</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="historyBody">Loading…</div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const IST_NOW = '@istNowIso';
+    const statusEl = document.getElementById('cbStatusSelect');
+    if (statusEl && window.TomSelect) new TomSelect(statusEl, { allowEmptyOption: true });
+
+    const callModal = new bootstrap.Modal(document.getElementById('callModal'));
+    const historyModal = new bootstrap.Modal(document.getElementById('historyModal'));
+    const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+
+    const outcomeEl = document.getElementById('cbOutcome');
+    const followUpBox = document.getElementById('cbFollowUpBox');
+    const followUpInput = document.getElementById('cbFollowUpDate');
+    const timerDisplayEl = document.getElementById('cbTimerDisplay');
+    const timerLabelEl = document.getElementById('cbTimerLabel');
+
+    const fpFollowUp = typeof window.initDt12 === 'function'
+        ? window.initDt12(followUpInput, { minDate: IST_NOW })
+        : null;
+
+    let sessionStartedAtMs = null;
+
+    function fmt(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return m + ':' + s;
+    }
+
+    function syncOutcomeUi() {
+        const outcome = outcomeEl.value;
+        const isFollowUp = outcome === 'FollowUpScheduled';
+        const isConnected = outcome === 'Connected';
+
+        followUpBox.classList.toggle('d-none', !isFollowUp);
+        if (isFollowUp && fpFollowUp && !followUpInput.value) {
+            const tomorrow = new Date(IST_NOW);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            fpFollowUp.set('minDate', IST_NOW);
+            fpFollowUp.setDate(tomorrow, true);
+        }
+
+        if (isConnected) {
+            const elapsed = sessionStartedAtMs ? Math.max(0, Math.floor((Date.now() - sessionStartedAtMs) / 1000)) : 0;
+            timerLabelEl.textContent = 'Talk Time (Locked)';
+            timerDisplayEl.textContent = fmt(elapsed);
+        } else {
+            timerLabelEl.textContent = 'Talk Time (0s)';
+            timerDisplayEl.textContent = '00:00';
+        }
+    }
+
+    outcomeEl.addEventListener('change', syncOutcomeUi);
+
+    document.querySelectorAll('.cb-edit-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const leadId = btn.dataset.leadId;
+            const name = btn.dataset.name;
+            const phone = btn.dataset.phone;
+
+            sessionStartedAtMs = Date.now();
+            document.getElementById('cbLeadId').value = leadId;
+            document.getElementById('callModalTitle').textContent = 'Log Call — ' + name;
+            const link = document.getElementById('cbDialLink');
+            link.textContent = phone;
+            link.href = 'tel:' + phone;
+
+            outcomeEl.value = 'Connected';
+            document.getElementById('cbNotes').value = '';
+            if (fpFollowUp) fpFollowUp.clear();
+            else followUpInput.value = '';
+
+            syncOutcomeUi();
+
+            const saveBtn = document.getElementById('cbSaveBtn');
+            saveBtn.disabled = false;
+            callModal.show();
+        });
+    });
+
+    document.getElementById('cbSaveBtn').addEventListener('click', async () => {
+        const outcome = outcomeEl.value;
+        const followUpAtIst = outcome === 'FollowUpScheduled' ? (followUpInput.value || '').trim() : null;
+
+        if (outcome === 'FollowUpScheduled' && !followUpAtIst) {
+            window.crmToast('Please select a follow-up date & time.', 'error');
+            return;
+        }
+
+        const saveBtn = document.getElementById('cbSaveBtn');
+        saveBtn.disabled = true;
+
+        const startedIso = sessionStartedAtMs
+            ? new Date(sessionStartedAtMs).toISOString()
+            : new Date().toISOString();
+
+        const payload = {
+            leadId: parseInt(document.getElementById('cbLeadId').value, 10),
+            phoneDialed: document.getElementById('cbDialLink').textContent,
+            direction: 'Outbound',
+            outcome: outcome,
+            durationSeconds: 0, // Ignored on server; computed from real call timing only when Connected
+            notes: document.getElementById('cbNotes').value,
+            startedAtUtc: startedIso,
+            followUpDueAtIst: followUpAtIst
+        };
+
+        try {
+            const res = await fetch('/ContactBook/LogCall', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'RequestVerificationToken': csrf
+                },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error();
+            callModal.hide();
+            window.crmToast(outcome === 'FollowUpScheduled' ? 'Call logged & follow-up created' : 'Call logged', 'success', 3000, true);
+            location.reload();
+        } catch {
+            window.crmToast('Could not save call log', 'error');
+            saveBtn.disabled = false;
+        }
+    });
+
+    document.querySelectorAll('.cb-hist-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            document.getElementById('historyTitle').textContent = 'Call History — ' + btn.dataset.name;
+            document.getElementById('historyBody').innerHTML = 'Loading…';
+            historyModal.show();
+
+            const res = await fetch('/ContactBook/History?leadId=' + btn.dataset.leadId);
+            const rows = await res.json();
+            if (!rows.length) {
+                document.getElementById('historyBody').innerHTML = '<div class="text-muted text-center py-3">No calls logged yet.</div>';
+                return;
+            }
+            document.getElementById('historyBody').innerHTML =
+                '<table class="table table-sm text-center align-middle mb-0"><thead><tr><th>When</th><th>Caller</th><th>Outcome</th><th>Duration</th><th>Notes</th></tr></thead><tbody>' +
+                rows.map(r => `<tr><td>${r.startedAtIst}</td><td>${r.callerName}</td><td>${r.outcome}</td><td>${Math.floor(r.durationSeconds/60)}m ${r.durationSeconds%60}s</td><td>${r.notes || '—'}</td></tr>`).join('') +
+                '</tbody></table>';
+        });
+    });
+})();
+</script>
+}

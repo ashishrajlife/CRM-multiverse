@@ -36,7 +36,8 @@ public class PlanFeatureService : IPlanFeatureService
                 ["Marketing"] = true,
                 ["Ads"] = true,
                 ["Attendance"] = true,
-                ["Financial"] = true
+                ["Financial"] = true,
+                ["CallBook"] = true
             };
         }
 
