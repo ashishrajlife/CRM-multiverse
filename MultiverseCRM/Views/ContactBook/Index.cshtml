@@ -5,6 +5,7 @@
     ViewData["Title"] = "Contact Book";
     var totalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)Model.PageSize));
     var startSerial = (Model.Page - 1) * Model.PageSize;
+    var istNowIso = IstTime.ToIst(DateTime.UtcNow).ToString("yyyy-MM-ddTHH:mm");
 }
 
 <style>
@@ -201,6 +202,16 @@
         color: var(--ink);
         line-height: 1.1;
     }
+    .cb-followup-box {
+        background: rgba(37, 99, 235, .05);
+        border: 1px solid rgba(37, 99, 235, .18);
+        border-radius: .8rem;
+        padding: .85rem;
+    }
+    [data-theme="dark"] .cb-followup-box {
+        background: rgba(92, 209, 255, .07);
+        border-color: rgba(92, 209, 255, .2);
+    }
 </style>
 
 @Html.AntiForgeryToken()
@@ -371,27 +382,29 @@
                         <a id="cbDialLink" href="tel:" class="fs-5 fw-bold text-decoration-none"></a>
                     </div>
                     <div class="text-end">
-                        <div class="small text-muted">Talk Time</div>
+                        <div class="small text-muted" id="cbTimerLabel">Talk Time (Locked)</div>
                         <div class="cb-timer" id="cbTimerDisplay">00:00</div>
                     </div>
                 </div>
 
-                <div class="row g-2 mb-3">
-                    <div class="col-sm-7">
-                        <label class="form-label small fw-semibold">Outcome</label>
-                        <select class="form-select" id="cbOutcome">
-                            <option value="Connected">Connected</option>
-                            <option value="NoAnswer">No Answer</option>
-                            <option value="Busy">Busy</option>
-                            <option value="Voicemail">Voicemail</option>
-                            <option value="FollowUpScheduled">Follow-up Scheduled</option>
-                            <option value="WrongNumber">Wrong Number</option>
-                            <option value="FailedToDial">Failed to Dial</option>
-                        </select>
-                    </div>
-                    <div class="col-sm-5" id="cbMinutesWrap">
-                        <label class="form-label small fw-semibold">Minutes (Connected only)</label>
-                        <input type="number" class="form-control" id="cbMinutes" min="0" max="1440" step="1" placeholder="e.g. 2" />
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Outcome</label>
+                    <select class="form-select" id="cbOutcome">
+                        <option value="Connected">Connected</option>
+                        <option value="FollowUpScheduled">Follow-up Scheduled</option>
+                        <option value="NoAnswer">No Answer</option>
+                        <option value="Busy">Busy</option>
+                        <option value="Voicemail">Voicemail</option>
+                        <option value="WrongNumber">Wrong Number</option>
+                        <option value="FailedToDial">Failed to Dial</option>
+                    </select>
+                </div>
+
+                <div class="cb-followup-box mb-3 d-none" id="cbFollowUpBox">
+                    <label class="form-label small fw-semibold mb-1">Follow-up Date &amp; Time (IST)</label>
+                    <input type="text" autocomplete="off" class="form-control" id="cbFollowUpDate" placeholder="Select date & time" />
+                    <div class="small text-muted mt-1">
+                        Creates a pending Follow-up and updates Lead Remark Date.
                     </div>
                 </div>
 
@@ -401,7 +414,7 @@
                 </div>
 
                 <div class="small text-muted" id="cbPolicyHint">
-                    Talk time is recorded only when Outcome is <strong>Connected</strong>. Fresh Lead moves to Contacted automatically on Connected / Follow-up Scheduled.
+                    Talk time is auto-recorded from call timing only when Outcome is <strong>Connected</strong> (cannot be edited). Fresh Lead moves to Contacted automatically on Connected / Follow-up Scheduled.
                 </div>
             </div>
             <div class="modal-footer">
@@ -427,6 +440,7 @@
 @section Scripts {
 <script>
 (function () {
+    const IST_NOW = '@istNowIso';
     const statusEl = document.getElementById('cbStatusSelect');
     if (statusEl && window.TomSelect) new TomSelect(statusEl, { allowEmptyOption: true });
 
@@ -435,9 +449,16 @@
     const csrf = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
 
     const outcomeEl = document.getElementById('cbOutcome');
-    const minutesEl = document.getElementById('cbMinutes');
-    const minutesWrapEl = document.getElementById('cbMinutesWrap');
+    const followUpBox = document.getElementById('cbFollowUpBox');
+    const followUpInput = document.getElementById('cbFollowUpDate');
     const timerDisplayEl = document.getElementById('cbTimerDisplay');
+    const timerLabelEl = document.getElementById('cbTimerLabel');
+
+    const fpFollowUp = typeof window.initDt12 === 'function'
+        ? window.initDt12(followUpInput, { minDate: IST_NOW })
+        : null;
+
+    let sessionStartedAtMs = null;
 
     function fmt(sec) {
         const m = String(Math.floor(sec / 60)).padStart(2, '0');
@@ -445,20 +466,30 @@
         return m + ':' + s;
     }
 
-    function syncOutcomeDurationRule() {
-        const isConnected = outcomeEl.value === 'Connected';
-        minutesWrapEl.style.display = isConnected ? '' : 'none';
-        if (!isConnected) {
-            minutesEl.value = '';
-            timerDisplayEl.textContent = '00:00';
+    function syncOutcomeUi() {
+        const outcome = outcomeEl.value;
+        const isFollowUp = outcome === 'FollowUpScheduled';
+        const isConnected = outcome === 'Connected';
+
+        followUpBox.classList.toggle('d-none', !isFollowUp);
+        if (isFollowUp && fpFollowUp && !followUpInput.value) {
+            const tomorrow = new Date(IST_NOW);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            fpFollowUp.set('minDate', IST_NOW);
+            fpFollowUp.setDate(tomorrow, true);
+        }
+
+        if (isConnected) {
+            const elapsed = sessionStartedAtMs ? Math.max(0, Math.floor((Date.now() - sessionStartedAtMs) / 1000)) : 0;
+            timerLabelEl.textContent = 'Talk Time (Locked)';
+            timerDisplayEl.textContent = fmt(elapsed);
         } else {
-            const mins = Math.max(0, parseInt(minutesEl.value || '0', 10) || 0);
-            timerDisplayEl.textContent = fmt(mins * 60);
+            timerLabelEl.textContent = 'Talk Time (0s)';
+            timerDisplayEl.textContent = '00:00';
         }
     }
 
-    outcomeEl.addEventListener('change', syncOutcomeDurationRule);
-    minutesEl.addEventListener('input', syncOutcomeDurationRule);
+    outcomeEl.addEventListener('change', syncOutcomeUi);
 
     document.querySelectorAll('.cb-edit-btn').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -466,6 +497,7 @@
             const name = btn.dataset.name;
             const phone = btn.dataset.phone;
 
+            sessionStartedAtMs = Date.now();
             document.getElementById('cbLeadId').value = leadId;
             document.getElementById('callModalTitle').textContent = 'Log Call — ' + name;
             const link = document.getElementById('cbDialLink');
@@ -473,9 +505,11 @@
             link.href = 'tel:' + phone;
 
             outcomeEl.value = 'Connected';
-            minutesEl.value = '';
             document.getElementById('cbNotes').value = '';
-            syncOutcomeDurationRule();
+            if (fpFollowUp) fpFollowUp.clear();
+            else followUpInput.value = '';
+
+            syncOutcomeUi();
 
             const saveBtn = document.getElementById('cbSaveBtn');
             saveBtn.disabled = false;
@@ -484,22 +518,30 @@
     });
 
     document.getElementById('cbSaveBtn').addEventListener('click', async () => {
+        const outcome = outcomeEl.value;
+        const followUpAtIst = outcome === 'FollowUpScheduled' ? (followUpInput.value || '').trim() : null;
+
+        if (outcome === 'FollowUpScheduled' && !followUpAtIst) {
+            window.crmToast('Please select a follow-up date & time.', 'error');
+            return;
+        }
+
         const saveBtn = document.getElementById('cbSaveBtn');
         saveBtn.disabled = true;
 
-        const outcome = outcomeEl.value;
-        const mins = outcome === 'Connected'
-            ? Math.max(0, Math.min(1440, parseInt(minutesEl.value || '0', 10) || 0))
-            : 0;
+        const startedIso = sessionStartedAtMs
+            ? new Date(sessionStartedAtMs).toISOString()
+            : new Date().toISOString();
 
         const payload = {
             leadId: parseInt(document.getElementById('cbLeadId').value, 10),
             phoneDialed: document.getElementById('cbDialLink').textContent,
             direction: 'Outbound',
             outcome: outcome,
-            durationSeconds: mins * 60,
+            durationSeconds: 0, // Ignored on server; computed from real call timing only when Connected
             notes: document.getElementById('cbNotes').value,
-            startedAtUtc: new Date().toISOString()
+            startedAtUtc: startedIso,
+            followUpDueAtIst: followUpAtIst
         };
 
         try {
@@ -513,7 +555,7 @@
             });
             if (!res.ok) throw new Error();
             callModal.hide();
-            window.crmToast('Call logged', 'success', 3000, true);
+            window.crmToast(outcome === 'FollowUpScheduled' ? 'Call logged & follow-up created' : 'Call logged', 'success', 3000, true);
             location.reload();
         } catch {
             window.crmToast('Could not save call log', 'error');

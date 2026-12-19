@@ -211,6 +211,17 @@ public class ContactBookController : Controller
             ? NormalizeOutcome(req.Outcome.Trim())
             : "Connected";
 
+        DateTime? followUpDueIst = null;
+        if (string.Equals(outcome, "FollowUpScheduled", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(req.FollowUpDueAtIst) ||
+                !DateTime.TryParse(req.FollowUpDueAtIst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedIst))
+            {
+                return BadRequest(new { message = "Follow-up date & time is required." });
+            }
+            followUpDueIst = parsedIst;
+        }
+
         var nowUtc = DateTime.UtcNow;
 
         DateTime startedUtc;
@@ -226,23 +237,13 @@ public class ContactBookController : Controller
             startedUtc = nowUtc;
         }
 
-        // Compute duration on server from elapsed window, clamped to client hint & max cap
-        var serverElapsed = Math.Max(0, (int)(nowUtc - startedUtc).TotalSeconds);
-        var clientDuration = Math.Clamp(req.DurationSeconds, 0, 86400);
-      // Talk time is strictly recorded only for Connected calls
+        // Server-derived talk time only when Connected; never editable/trusted from client
         var duration = string.Equals(outcome, "Connected", StringComparison.OrdinalIgnoreCase)
-            ? Math.Clamp(req.DurationSeconds, 0, 86400)
+            ? Math.Clamp((int)(nowUtc - startedUtc).TotalSeconds, 0, 86400)
             : 0;
 
         var notes = string.IsNullOrWhiteSpace(req.Notes) ? null : req.Notes.Trim();
         if (notes is { Length: > 1000 }) notes = notes[..1000];
-
-        DateTime? nextFollowUpUtc = null;
-        if (req.NextFollowUpAt.HasValue)
-        {
-            var fu = req.NextFollowUpAt.Value;
-            nextFollowUpUtc = fu.Kind == DateTimeKind.Utc ? fu : fu.ToUniversalTime();
-        }
 
         var log = new CallLog
         {
@@ -255,7 +256,7 @@ public class ContactBookController : Controller
             Outcome = outcome,
             DurationSeconds = duration,
             Notes = notes,
-            NextFollowUpAt = nextFollowUpUtc,
+            NextFollowUpAt = followUpDueIst.HasValue ? IstTime.IstToUtc(followUpDueIst.Value) : null,
             StartedAtUtc = startedUtc,
             CreatedAtUtc = nowUtc
         };
@@ -270,6 +271,40 @@ public class ContactBookController : Controller
             lead.LatestRemark = notes;
             lead.RemarkDate = nowUtc;
             lead.RemarkAssignedTo = callerName;
+        }
+
+       if (string.Equals(outcome, "FollowUpScheduled", StringComparison.OrdinalIgnoreCase) && followUpDueIst.HasValue)
+        {
+            var fuRemark = notes ?? $"Follow-up scheduled on {followUpDueIst.Value:dd MMM yyyy, hh:mm tt}";
+            var assignedTo = lead.Staff ?? callerName;
+
+            var existingPending = await _db.FollowUps
+                .FirstOrDefaultAsync(f => f.LeadId == lead.Id && f.Status == FollowUpStatus.Pending);
+
+            if (existingPending != null)
+            {
+                existingPending.DueDate = followUpDueIst.Value;
+                existingPending.Remark = fuRemark;
+                existingPending.AssignedTo = assignedTo;
+                existingPending.UpdatedAt = nowUtc;
+            }
+            else
+            {
+                _db.FollowUps.Add(new FollowUp
+                {
+                    LeadId = lead.Id,
+                    DueDate = followUpDueIst.Value,
+                    Remark = fuRemark,
+                    AssignedTo = assignedTo,
+                    Status = FollowUpStatus.Pending,
+                    CreatedAt = nowUtc,
+                    CreatedBy = callerName
+                });
+            }
+
+            lead.RemarkDate = followUpDueIst.Value;
+            lead.LatestRemark = fuRemark;
+            lead.RemarkAssignedTo = assignedTo;
         }
 
         if (string.Equals(lead.Status, LeadStatus.FreshLead, StringComparison.OrdinalIgnoreCase)
@@ -520,9 +555,8 @@ public sealed class LogCallRequest
     public string? Outcome { get; set; }
     public int DurationSeconds { get; set; }
     public string? Notes { get; set; }
-    public DateTime? NextFollowUpAt { get; set; }
     public DateTime? StartedAtUtc { get; set; }
-    public bool MarkContacted { get; set; } = true;
+    public string? FollowUpDueAtIst { get; set; }
 }
 
 public sealed class CallReportVm
