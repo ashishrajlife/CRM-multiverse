@@ -1,0 +1,66 @@
+@model MultiverseCRM.Controllers.CallReportVm
+@{
+    ViewData["Title"] = "Call Reports";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h4 class="mb-0 fw-bold">Call Reports</h4>
+        <small class="text-muted">Org-wide call minutes and user leaderboard (IST)</small>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="ExportCsv"
+           asp-route-fromDate="@Model.FromDate.ToString("yyyy-MM-dd")"
+           asp-route-toDate="@Model.ToDate.ToString("yyyy-MM-dd")"
+           class="btn btn-outline-success">
+            <i class="bi bi-download me-1"></i>Export CSV
+        </a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to Contact Book</a>
+    </div>
+</div>
+
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3">
+        <input type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-3">
+        <input type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-primary">Apply</button>
+    </div>
+</form>
+
+<div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">Total Calls</div><div class="fs-4 fw-bold">@Model.TotalCalls</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">Total Minutes</div><div class="fs-4 fw-bold">@Model.TotalMinutes</div></div></div></div>
+    <div class="col-md-4"><div class="card"><div class="card-body"><div class="text-muted small">Connected Rate</div><div class="fs-4 fw-bold">@Model.ConnectedRate%</div></div></div></div>
+</div>
+
+<div class="table-container">
+    <div class="table-scroll-area table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Calls</th>
+                    <th>Connected</th>
+                    <th>Talk Time</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model.ByUser)
+                {
+                    var m = u.TotalSeconds / 60;
+                    var s = u.TotalSeconds % 60;
+                    <tr>
+                        <td class="fw-semibold">@u.CallerName</td>
+                        <td>@u.TotalCalls</td>
+                        <td>@u.ConnectedCalls</td>
+                        <td>@(m)m @(s)s</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
