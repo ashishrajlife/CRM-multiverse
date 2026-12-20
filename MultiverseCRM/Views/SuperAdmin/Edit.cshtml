@@ -105,21 +105,11 @@
 
             <div class="sa-side">
                 <div class="sa-card">
-                    <div class="sa-card-head"><i class="bi bi-shield-check"></i> Configure Tenant Roles</div>
+                    <div class="sa-card-head"><i class="bi bi-shield-check"></i> Roles</div>
                     <div class="sa-card-body">
-                        <div class="sa-alert info small mb-3">Admin is mandatory. A role assigned to existing users cannot be disabled until those users are reassigned.</div>
-                        <div class="sa-roles">
-                            @foreach (var role in Model.AvailableRoles)
-                            {
-                                var isAdmin = role.Name == "Admin";
-                                var isChecked = Model.SelectedRoles.Contains(role.Name);
-                                var roleId = "edit_role_" + role.Name.Replace(" ", "");
-                                <label class="sa-role" for="@roleId">
-                                    <input class="form-check-input" type="checkbox" name="SelectedRoles" value="@role.Name" id="@roleId" @(isChecked || isAdmin ? "checked" : null) @(isAdmin ? "disabled" : null) />
-                                    @if (isAdmin) { <input type="hidden" name="SelectedRoles" value="Admin" /> }
-                                    <span><strong>@role.Name</strong><small>@role.Description</small></span>
-                                </label>
-                            }
+                        <div class="sa-alert info small mb-0">
+                            <i class="bi bi-info-circle"></i>
+                            Roles and permissions are managed by the <strong>Tenant Admin</strong> from within the tenant. The Admin role is always present with full access.
                         </div>
                     </div>
                 </div>
@@ -165,14 +155,6 @@
     .sa-alert.danger ul { margin: 0; padding-left: 1.1rem; }
     .sa-alert.info { background: rgba(47, 91, 234, .08); border: 1px solid rgba(47, 91, 234, .22); color: var(--ink); }
     [data-theme="dark"] .sa-alert.danger { color: #FCA5A5; }
-
-    .sa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .65rem; }
-    .sa-role { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem .9rem; border: 1px solid var(--glass-border); border-radius: .9rem; cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease); }
-    .sa-role:hover { border-color: rgba(47, 91, 234, .45); }
-    .sa-role:has(input:checked) { border-color: var(--aqua); background: rgba(47, 91, 234, .07); box-shadow: 0 0 0 .18rem rgba(47, 91, 234, .12); }
-    .sa-role input { margin-top: .2rem; flex: none; }
-    .sa-role strong { display: block; font-size: .9rem; color: var(--ink); }
-    .sa-role small { display: block; color: var(--ink-soft); font-size: .76rem; line-height: 1.35; }
 
     .sa-submit { display: flex; gap: .6rem; }
     .sa-submit .btn { min-height: 2.9rem; border-radius: .85rem; display: inline-flex; align-items: center; justify-content: center; gap: .45rem; }

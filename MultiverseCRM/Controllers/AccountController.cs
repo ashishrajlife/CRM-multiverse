@@ -92,7 +92,7 @@ public class AccountController : Controller
         claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
         claims.Add(new Claim("DataScope", dataScope));
 
-        // ═══ Permissions claims: role permissions ∪ user extra permissions ═══
+        // ═══ Permissions claims — role-based only ═══
         if (!user.IsSuperAdmin)
         {
             var rolePermissions = await _context.RolePermissions
@@ -101,17 +101,7 @@ public class AccountController : Controller
                 .Select(rp => rp.Permission.Key)
                 .ToListAsync();
 
-            var userPermissions = await _context.UserPermissions
-                .Where(up => up.UserId == user.Id)
-                .Include(up => up.Permission)
-                .Select(up => up.Permission.Key)
-                .ToListAsync();
-
-            var allPermissions = rolePermissions
-                .Concat(userPermissions)
-                .Distinct(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var perm in allPermissions)
+            foreach (var perm in rolePermissions)
                 claims.Add(new Claim("permission", perm));
         }
 

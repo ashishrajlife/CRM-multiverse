@@ -3,9 +3,6 @@
     ViewData["Title"] = "Edit User";
     var user = ViewBag.User as MultiverseCRM.Models.User;
     var roles = ViewBag.AvailableRoles as List<MultiverseCRM.Models.Role> ?? new();
-    var groups = ViewBag.PermissionGroups as List<MultiverseCRM.ViewModels.PermissionGroup> ?? new();
-    var userPerms = (ViewBag.UserPermissions as List<string>) ?? new List<string>();
-
     var initials = string.Concat((user.FullName ?? "")
         .Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Take(2).Select(w => char.ToUpper(w[0])));
@@ -62,6 +59,9 @@
                             <option value="@r.Id" selected="@(user.RoleId == r.Id)">@r.Name</option>
                         }
                     </select>
+                    <small class="text-muted d-block mt-1">
+                        Permissions are determined by the selected role. To change access, edit the role.
+                    </small>
                 </div>
 
                 <div class="col-md-6">
@@ -72,33 +72,6 @@
                                    id="isActive" @(user.IsActive ? "checked" : "") />
                             <label class="form-check-label" for="isActive">Active</label>
                         </div>
-                    </div>
-                </div>
-
-                <div class="col-12 mt-3">
-                    <label class="form-label">Extra Permissions <small class="text-muted">(role ke upar extra access)</small></label>
-                    <div class="rb-perms">
-                        @foreach (var g in groups)
-                        {
-                            <div class="rb-group" data-module="@g.Module">
-                                <div class="rb-group-head">
-                                    <span class="rb-group-title">@g.Label</span>
-                                    <span class="rb-group-toggle">select all</span>
-                                </div>
-                                <div class="rb-perm-list">
-                                    @foreach (var p in g.Permissions)
-                                    {
-                                        var isChecked = userPerms.Contains(p.Key, StringComparer.OrdinalIgnoreCase);
-                                        <label class="rb-perm">
-                                            <input type="checkbox" class="form-check-input"
-                                                   name="extraPermissions" value="@p.Key"
-                                                   @(isChecked ? "checked" : null) />
-                                            <span><code>@p.Key</code>@(string.IsNullOrWhiteSpace(p.Description) ? "" : " — " + p.Description)</span>
-                                        </label>
-                                    }
-                                </div>
-                            </div>
-                        }
                     </div>
                 </div>
             </div>
@@ -112,30 +85,3 @@
         </div>
     </form>
 </div>
-
-<style>
-    .rb-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
-    .rb-group { border: 1px solid #e5e7eb; border-radius: .75rem; padding: .65rem .8rem; }
-    .rb-group-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .45rem; padding-bottom: .45rem; border-bottom: 1px dashed #e5e7eb; }
-    .rb-group-title { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6b7280; }
-    .rb-group-toggle { font-size: .7rem; color: #2F5BEA; cursor: pointer; user-select: none; }
-    .rb-perm-list { display: grid; gap: .3rem; }
-    .rb-perm { display: flex; align-items: flex-start; gap: .45rem; font-size: .82rem; cursor: pointer; }
-    .rb-perm input { margin-top: .15rem; flex: none; }
-    .rb-perm code { font-size: .76rem; color: #6b7280; }
-</style>
-
-@section Scripts {
-    <script>
-        document.querySelectorAll('.rb-group').forEach(grp => {
-            const toggle = grp.querySelector('.rb-group-toggle');
-            const cbs = grp.querySelectorAll('input[type=checkbox]');
-            if (!toggle || !cbs.length) return;
-            toggle.addEventListener('click', () => {
-                const allChecked = [...cbs].every(cb => cb.checked);
-                cbs.forEach(cb => cb.checked = !allChecked);
-                toggle.textContent = allChecked ? 'select all' : 'clear all';
-            });
-        });
-    </script>
-}

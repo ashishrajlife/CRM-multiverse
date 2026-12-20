@@ -51,11 +51,9 @@
                         }
                     </select>
                     <span asp-validation-for="RoleId" class="text-danger small"></span>
-                </div>
-
-                <div class="col-12 mt-3">
-                    <label class="form-label">Extra Permissions <small class="text-muted">(role ke upar extra access)</small></label>
-                    <partial name="_UserPermissionGrid" model="Model" />
+                    <small class="text-muted d-block mt-1">
+                        Permissions are determined by the selected role. To change access, edit the role.
+                    </small>
                 </div>
             </div>
         </div>

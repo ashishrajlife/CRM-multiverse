@@ -31,7 +31,5 @@ public class EditTenantViewModel
     [Required, EmailAddress, MaxLength(256)]
     public string AdminEmail { get; set; } = "";
 
-    public List<string> SelectedRoles { get; set; } = new() { "Admin" };
-    public List<RoleTemplateOption> AvailableRoles { get; set; } = new();
     public List<PlanOption> AvailablePlans { get; set; } = new();
 }

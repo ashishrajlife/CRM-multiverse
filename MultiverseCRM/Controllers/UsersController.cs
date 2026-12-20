@@ -29,53 +29,6 @@ public class UsersController : Controller
         User.FindFirst("IsSuperAdmin")?.Value == "true"
         || User.FindAll("permission").Any(c => c.Value == "users.manage");
 
-    private async Task<List<PermissionGroup>> GetPermissionGroupsAsync()
-    {
-        var perms = await _context.Permissions
-            .OrderBy(p => p.Id)
-            .Select(p => new PermissionOption { Key = p.Key, Description = p.Description })
-            .ToListAsync();
-
-        var moduleOrder = new (string Prefix, string Module, string Label)[]
-        {
-            ("leads.",      "leads",      "Leads"),
-            ("deals.",      "deals",      "Deals"),
-            ("projects.",   "projects",   "Projects"),
-            ("quotations.", "quotations", "Quotations"),
-            ("financial.",  "financial",  "Financial"),
-            ("ads.",        "ads",        "Ads"),
-        };
-
-        var adminKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "users.manage", "settings.manage", "reports.view"
-        };
-
-        var groups = new List<PermissionGroup>();
-        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (prefix, module, label) in moduleOrder)
-        {
-            var items = perms.Where(p => p.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (items.Count == 0) continue;
-            groups.Add(new PermissionGroup { Module = module, Label = label, Permissions = items });
-            foreach (var i in items) used.Add(i.Key);
-        }
-
-        var adminItems = perms.Where(p => adminKeys.Contains(p.Key)).ToList();
-        if (adminItems.Count > 0)
-        {
-            groups.Add(new PermissionGroup { Module = "admin", Label = "Admin & Settings", Permissions = adminItems });
-            foreach (var i in adminItems) used.Add(i.Key);
-        }
-
-        var others = perms.Where(p => !used.Contains(p.Key)).ToList();
-        if (others.Count > 0)
-            groups.Add(new PermissionGroup { Module = "other", Label = "Other", Permissions = others });
-
-        return groups;
-    }
-
     // ─── Index ──────────────────────────────────────────
     public async Task<IActionResult> Index()
     {
@@ -154,10 +107,9 @@ public class UsersController : Controller
                 {
                     Id = r.Id,
                     Name = r.Name,
-                    Description = r.Description ?? ""
+                    Description = r.Description
                 })
-                .ToList(),
-            PermissionGroups = await GetPermissionGroupsAsync()
+                .ToList()
         };
 
         return View(vm);
@@ -188,10 +140,9 @@ public class UsersController : Controller
             {
                 Id = r.Id,
                 Name = r.Name,
-                Description = r.Description ?? ""
+                Description = r.Description
             })
             .ToList();
-        vm.PermissionGroups = await GetPermissionGroupsAsync();
 
         if (await _context.Users.AnyAsync(u => u.Username == vm.Username))
             ModelState.AddModelError(nameof(vm.Username), "Username already taken.");
@@ -244,34 +195,6 @@ public class UsersController : Controller
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
-        // Per-user extra permissions
-        var extraKeys = (vm.ExtraPermissions ?? new List<string>())
-            .Where(k => !string.IsNullOrWhiteSpace(k))
-            .Select(k => k.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        if (extraKeys.Count > 0)
-        {
-            var permMap = await _context.Permissions
-                .Where(p => extraKeys.Contains(p.Key))
-                .ToDictionaryAsync(p => p.Key, p => p.Id);
-
-            foreach (var key in extraKeys)
-            {
-                if (permMap.TryGetValue(key, out var pid))
-                {
-                    _context.UserPermissions.Add(new UserPermission
-                    {
-                        TenantId = _tenant.TenantId,
-                        UserId = user.Id,
-                        PermissionId = pid
-                    });
-                }
-            }
-            await _context.SaveChangesAsync();
-        }
-
         TempData["Toast"] = $"User '{user.Username}' created successfully.";
         TempData["ToastTone"] = "success";
         return RedirectToAction(nameof(Index));
@@ -297,12 +220,6 @@ public class UsersController : Controller
             .OrderBy(r => r.Id)
             .ToListAsync();
 
-        ViewBag.PermissionGroups = await GetPermissionGroupsAsync();
-        ViewBag.UserPermissions = await _context.UserPermissions
-            .Where(up => up.UserId == user.Id)
-            .Select(up => up.Permission.Key)
-            .ToListAsync();
-
         return View();
     }
 
@@ -310,7 +227,7 @@ public class UsersController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, string fullName, string email,
-        int roleId, string? newPassword, bool isActive, List<string>? extraPermissions)
+        int roleId, string? newPassword, bool isActive)
     {
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
@@ -342,41 +259,6 @@ public class UsersController : Controller
 
         if (!string.IsNullOrWhiteSpace(newPassword) && newPassword.Length >= 6)
             user.PasswordHash = newPassword;
-
-        await _context.SaveChangesAsync();
-
-        // Replace per-user extra permissions
-        var extraKeys = (extraPermissions ?? new List<string>())
-            .Where(k => !string.IsNullOrWhiteSpace(k))
-            .Select(k => k.Trim())
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        var existing = await _context.UserPermissions
-            .Where(up => up.UserId == user.Id)
-            .ToListAsync();
-
-        var permMap = await _context.Permissions
-            .Where(p => extraKeys.Contains(p.Key))
-            .ToDictionaryAsync(p => p.Key, p => p.Id);
-        var desiredIds = extraKeys
-            .Where(k => permMap.ContainsKey(k))
-            .Select(k => permMap[k])
-            .ToHashSet();
-
-        foreach (var up in existing.Where(up => !desiredIds.Contains(up.PermissionId)).ToList())
-            _context.UserPermissions.Remove(up);
-
-        var existingIds = existing.Select(up => up.PermissionId).ToHashSet();
-        foreach (var pid in desiredIds.Where(pid => !existingIds.Contains(pid)))
-        {
-            _context.UserPermissions.Add(new UserPermission
-            {
-                TenantId = _tenant.TenantId,
-                UserId = user.Id,
-                PermissionId = pid
-            });
-        }
 
         await _context.SaveChangesAsync();
 

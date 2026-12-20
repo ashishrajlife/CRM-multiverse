@@ -19,12 +19,6 @@ public class SuperAdminController : Controller
     private bool IsSuperAdmin() =>
         User.FindFirst("IsSuperAdmin")?.Value == "true";
 
-    private static List<RoleTemplateOption> GetRoleOptions() => RoleTemplates.Templates
-        .Select(x => new RoleTemplateOption { Name = x.Key, Description = x.Value.Description })
-        .OrderBy(x => x.Name == "Admin" ? 0 : 1)
-        .ThenBy(x => x.Name)
-        .ToList();
-
     private async Task<List<PlanOption>> GetPlanOptionsAsync() =>
         await _context.Plans
             .Where(p => p.Id != 1005 && p.IsActive)
@@ -138,7 +132,6 @@ public class SuperAdminController : Controller
 
         var vm = new AddTenantViewModel
         {
-            AvailableRoles = GetRoleOptions(),
             AvailablePlans = await GetPlanOptionsAsync()
         };
 
@@ -151,13 +144,6 @@ public class SuperAdminController : Controller
     public async Task<IActionResult> AddTenant(AddTenantViewModel vm)
     {
         if (!IsSuperAdmin()) return Forbid();
-
-        vm.AvailableRoles = GetRoleOptions();
-        vm.SelectedRoles = (vm.SelectedRoles ?? new List<string>())
-            .Where(name => RoleTemplates.Templates.ContainsKey(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (!vm.SelectedRoles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
-            vm.SelectedRoles.Insert(0, "Admin");
 
         vm.AvailablePlans = await GetPlanOptionsAsync();
 
@@ -196,41 +182,32 @@ public class SuperAdminController : Controller
 
             LookupSeeder.Seed(_context, tenant.Id);
 
-            var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
-            var createdRoles = new Dictionary<string, Role>();
-
-            foreach (var roleName in vm.SelectedRoles.Distinct(StringComparer.OrdinalIgnoreCase))
+            // ═══ Sirf ek role: Admin (full permissions) ═══
+            var adminRole = new Role
             {
-                if (!RoleTemplates.Templates.TryGetValue(roleName, out var template))
-                    continue;
+                TenantId = tenant.Id,
+                Name = "Admin",
+                Description = "Full access to everything",
+                Level = 1,
+                DataScope = "All",
+                IsSystem = true
+            };
+            _context.Roles.Add(adminRole);
+            await _context.SaveChangesAsync();
 
-                // ═══ FIX: Level aur DataScope template se set karein ═══
-                var role = new Role
+            // Admin ko saare permissions assign karo
+            var allPerms = await _context.Permissions.ToListAsync();
+            foreach (var p in allPerms)
+            {
+                _context.RolePermissions.Add(new RolePermission
                 {
-                    TenantId = tenant.Id,
-                    Name = roleName,
-                    Description = template.Description,
-                    Level = template.Level,          // ← YAHAN fix (Admin=1, Manager=2, etc.)
-                    DataScope = template.DataScope,  // ← YAHAN fix (Admin="All", etc.)
-                    IsSystem = roleName == "Admin"
-                };
-                _context.Roles.Add(role);
-                await _context.SaveChangesAsync();
-
-                foreach (var permKey in template.Permissions)
-                {
-                    if (permMap.TryGetValue(permKey, out var permId))
-                        _context.RolePermissions.Add(new RolePermission
-                        {
-                            RoleId = role.Id,
-                            PermissionId = permId
-                        });
-                }
-                createdRoles[roleName] = role;
+                    RoleId = adminRole.Id,
+                    PermissionId = p.Id
+                });
             }
             await _context.SaveChangesAsync();
 
-            var adminRole = createdRoles["Admin"];
+            // Admin user banao
             _context.Users.Add(new User
             {
                 TenantId = tenant.Id,
@@ -258,6 +235,7 @@ public class SuperAdminController : Controller
             return View(vm);
         }
     }
+
     // ─── View Details ──────────────────────────────────
     [HttpGet]
     public async Task<IActionResult> Details(int id)
@@ -272,18 +250,18 @@ public class SuperAdminController : Controller
         if (tenant == null) return NotFound();
 
         var roles = await _context.Roles.IgnoreQueryFilters()
-        .Where(r => r.TenantId == id)
-        .Select(r => new
-        {
-            r.Id,
-            r.Name,
-            r.Description,
-            r.IsSystem,
-            r.Level,
-            r.DataScope,
-            PermissionCount = r.Permissions.Count
-        })
-        .ToListAsync();
+            .Where(r => r.TenantId == id)
+            .Select(r => new
+            {
+                r.Id,
+                r.Name,
+                r.Description,
+                r.IsSystem,
+                r.Level,
+                r.DataScope,
+                PermissionCount = r.Permissions.Count
+            })
+            .ToListAsync();
 
         var users = await _context.Users.IgnoreQueryFilters()
             .Where(u => u.TenantId == id)
@@ -322,11 +300,6 @@ public class SuperAdminController : Controller
             .FirstOrDefaultAsync(t => t.Id == id);
         if (tenant == null) return NotFound();
 
-        var roles = await _context.Roles.IgnoreQueryFilters()
-            .Where(r => r.TenantId == id)
-            .OrderBy(r => r.Id)
-            .ToListAsync();
-
         var adminUser = await _context.Users.IgnoreQueryFilters()
             .Where(u => u.TenantId == id && u.Role.Name == "Admin" && !u.IsSuperAdmin)
             .OrderBy(u => u.Id)
@@ -344,8 +317,6 @@ public class SuperAdminController : Controller
             AdminFullName = adminUser?.FullName ?? "",
             AdminUsername = adminUser?.Username ?? "",
             AdminEmail = adminUser?.Email ?? tenant.ContactEmail ?? "",
-            SelectedRoles = roles.Select(r => r.Name).ToList(),
-            AvailableRoles = GetRoleOptions(),
             AvailablePlans = await GetPlanOptionsAsync()
         };
 
@@ -359,7 +330,6 @@ public class SuperAdminController : Controller
     {
         if (!IsSuperAdmin()) return Forbid();
 
-        vm.AvailableRoles = GetRoleOptions();
         vm.AvailablePlans = await GetPlanOptionsAsync();
 
         var tenant = await _context.Tenants.IgnoreQueryFilters()
@@ -372,11 +342,6 @@ public class SuperAdminController : Controller
         vm.AdminFullName = (vm.AdminFullName ?? "").Trim();
         vm.AdminUsername = (vm.AdminUsername ?? "").Trim();
         vm.AdminEmail = (vm.AdminEmail ?? "").Trim();
-        vm.SelectedRoles = (vm.SelectedRoles ?? new List<string>())
-            .Where(name => RoleTemplates.Templates.ContainsKey(name))
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (!vm.SelectedRoles.Contains("Admin", StringComparer.OrdinalIgnoreCase))
-            vm.SelectedRoles.Insert(0, "Admin");
 
         if (await _context.Tenants.IgnoreQueryFilters()
             .AnyAsync(t => t.Id != vm.Id && t.Subdomain == vm.Subdomain))
@@ -414,27 +379,11 @@ public class SuperAdminController : Controller
             return View(vm);
         }
 
-        var currentRoles = await _context.Roles.IgnoreQueryFilters()
-            .Where(r => r.TenantId == vm.Id).ToListAsync();
-        var selectedSet = vm.SelectedRoles.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var rolesToRemove = currentRoles.Where(r => !selectedSet.Contains(r.Name)).ToList();
-
-        foreach (var role in rolesToRemove)
-        {
-            var assignedCount = await _context.Users.IgnoreQueryFilters()
-                .CountAsync(u => u.TenantId == vm.Id && u.RoleId == role.Id);
-            if (assignedCount > 0)
-            {
-                ModelState.AddModelError(nameof(vm.SelectedRoles),
-                    $"Cannot disable '{role.Name}' because {assignedCount} user(s) are assigned to it. Reassign those users first.");
-            }
-        }
-        if (!ModelState.IsValid) return View(vm);
-
-        var adminRole = currentRoles.FirstOrDefault(r => r.Name == "Admin");
+        var adminRole = await _context.Roles.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(r => r.TenantId == vm.Id && r.Name == "Admin");
         if (adminRole == null)
         {
-            ModelState.AddModelError(nameof(vm.SelectedRoles), "The mandatory Admin role is missing for this tenant.");
+            ModelState.AddModelError("", "The mandatory Admin role is missing for this tenant.");
             return View(vm);
         }
 
@@ -471,32 +420,9 @@ public class SuperAdminController : Controller
             adminUser.Username = vm.AdminUsername;
             adminUser.Email = vm.AdminEmail;
 
-            foreach (var role in rolesToRemove) _context.Roles.Remove(role);
-
-            var permissions = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
-            foreach (var roleName in vm.SelectedRoles.Where(name => currentRoles.All(r => !r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))))
-            {
-                var template = RoleTemplates.Templates[roleName];
-               var newRole = new Role
-                {
-                    TenantId = vm.Id,
-                    Name = roleName,
-                    Description = template.Description,
-                    Level = template.Level,
-                    DataScope = template.DataScope,
-                    IsSystem = roleName == "Admin"
-                };
-                _context.Roles.Add(newRole);
-                await _context.SaveChangesAsync();
-                foreach (var permissionKey in template.Permissions)
-                {
-                    if (permissions.TryGetValue(permissionKey, out var permissionId))
-                        _context.RolePermissions.Add(new RolePermission { RoleId = newRole.Id, PermissionId = permissionId });
-                }
-            }
-
             await _context.SaveChangesAsync();
             await tx.CommitAsync();
+
             TempData["Toast"] = $"Tenant '{tenant.Name}' updated successfully.";
             TempData["ToastTone"] = "success";
             return RedirectToAction(nameof(Details), new { id = vm.Id });
@@ -592,69 +518,67 @@ public class SuperAdminController : Controller
         }
     }
 
-       // ─── Sync Role Templates (One-time fix) ───────
-        [HttpGet]
-        public async Task<IActionResult> SyncRolePermissions()
+    // ─── Sync Role Templates (legacy — only preset roles) ────
+    [HttpGet]
+    public async Task<IActionResult> SyncRolePermissions()
+    {
+        if (!IsSuperAdmin()) return Forbid();
+
+        int addedCount = 0;
+        int rolesUpdated = 0;
+        int levelFixedCount = 0;
+
+        var allRoles = await _context.Roles.IgnoreQueryFilters().ToListAsync();
+        var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
+
+        foreach (var role in allRoles)
         {
-            if (!IsSuperAdmin()) return Forbid();
+            if (!RoleTemplates.Templates.TryGetValue(role.Name, out var template))
+                continue;
 
-            int addedCount = 0;
-            int rolesUpdated = 0;
-            int levelFixedCount = 0;
+            bool roleModified = false;
 
-            var allRoles = await _context.Roles.IgnoreQueryFilters().ToListAsync();
-            var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
-
-            foreach (var role in allRoles)
+            if (role.Level != template.Level)
             {
-                if (!RoleTemplates.Templates.TryGetValue(role.Name, out var template))
-                    continue;
-
-                bool roleModified = false;
-
-                // ═══ FIX: Level aur DataScope template se sync karein ═══
-                if (role.Level != template.Level)
-                {
-                    role.Level = template.Level;
-                    levelFixedCount++;
-                    roleModified = true;
-                }
-                if (role.DataScope != template.DataScope)
-                {
-                    role.DataScope = template.DataScope;
-                    roleModified = true;
-                }
-
-                // Permissions sync
-                var existingPerms = await _context.RolePermissions
-                    .Where(rp => rp.RoleId == role.Id)
-                    .Select(rp => rp.PermissionId)
-                    .ToListAsync();
-
-                foreach (var permKey in template.Permissions)
-                {
-                    if (permMap.TryGetValue(permKey, out var permId) && !existingPerms.Contains(permId))
-                    {
-                        _context.RolePermissions.Add(new RolePermission
-                        {
-                            RoleId = role.Id,
-                            PermissionId = permId
-                        });
-                        addedCount++;
-                        roleModified = true;
-                    }
-                }
-
-                if (roleModified) rolesUpdated++;
+                role.Level = template.Level;
+                levelFixedCount++;
+                roleModified = true;
+            }
+            if (role.DataScope != template.DataScope)
+            {
+                role.DataScope = template.DataScope;
+                roleModified = true;
             }
 
-            if (rolesUpdated > 0)
-                await _context.SaveChangesAsync();
+            var existingPerms = await _context.RolePermissions
+                .Where(rp => rp.RoleId == role.Id)
+                .Select(rp => rp.PermissionId)
+                .ToListAsync();
 
-            return Json(new
+            foreach (var permKey in template.Permissions)
             {
-                success = true,
-                message = $"Fixed! {levelFixedCount} role levels updated, {addedCount} new permissions added across {rolesUpdated} roles."
-            });
+                if (permMap.TryGetValue(permKey, out var permId) && !existingPerms.Contains(permId))
+                {
+                    _context.RolePermissions.Add(new RolePermission
+                    {
+                        RoleId = role.Id,
+                        PermissionId = permId
+                    });
+                    addedCount++;
+                    roleModified = true;
+                }
+            }
+
+            if (roleModified) rolesUpdated++;
         }
+
+        if (rolesUpdated > 0)
+            await _context.SaveChangesAsync();
+
+        return Json(new
+        {
+            success = true,
+            message = $"Fixed! {levelFixedCount} role levels updated, {addedCount} new permissions added across {rolesUpdated} roles."
+        });
+    }
 }

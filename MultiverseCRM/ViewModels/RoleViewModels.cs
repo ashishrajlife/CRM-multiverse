@@ -15,7 +15,6 @@ public class RoleEditViewModel
     public bool IsSystem { get; set; }
 
     public List<string> Permissions { get; set; } = new();
-
     public List<PermissionGroup> PermissionGroups { get; set; } = new();
 }
 
