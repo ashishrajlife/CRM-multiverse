@@ -35,9 +35,23 @@ public sealed class AccessContext
         feature == null || _hasFeature(feature);
 
     /// <summary>The 3 gates: plan feature -> permission -> hierarchy level.</summary>
-    public bool Can(ModuleDef m) =>
-        IsSuperAdmin ||
-        (HasFeature(m.Feature) && HasPermission(m.Permission) && Level <= m.MaxLevel);
+        /// <summary>
+    /// 3 gates — but if a Permission is explicitly configured, the Level gate is
+    /// bypassed. Rationale: when a role has been granted an explicit permission
+    /// claim, the hierarchy-level restriction is redundant and blocks custom roles
+    /// (whose default Level=3) from ever seeing Addon modules that declare MaxLevel=2.
+    /// </summary>
+    public bool Can(ModuleDef m)
+    {
+        if (IsSuperAdmin) return true;
+
+        // Permission explicitly configured → feature + permission only, skip Level
+        if (!string.IsNullOrWhiteSpace(m.Permission))
+            return HasFeature(m.Feature) && HasPermission(m.Permission);
+
+        // Legacy (permission == null) → 3-gate check
+        return HasFeature(m.Feature) && Level <= m.MaxLevel;
+    }
 
     public bool Can(string moduleKey)
     {

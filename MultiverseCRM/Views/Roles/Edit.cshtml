@@ -1,0 +1,235 @@
+@model MultiverseCRM.ViewModels.RoleEditViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Edit Role";
+}
+
+<div class="page-wrap">
+
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">✏️ Edit Role</h1>
+            <p class="page-sub">Update role name, description and module permissions.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Roles
+        </a>
+    </div>
+
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        @Html.AntiForgeryToken()
+        <input asp-for="Id" type="hidden" />
+
+        <div asp-validation-summary="All" class="alert alert-danger validation-summary"></div>
+
+        <div class="form-grid">
+
+            <!-- LEFT — Form -->
+            <div class="form-main">
+
+                <div class="role-hero">
+                    <span class="role-hero-icon"><i class="bi bi-shield-check"></i></span>
+                    <div class="min-w-0">
+                        <div class="role-hero-name">@Model.Name</div>
+                        <div class="role-hero-meta">@(string.IsNullOrWhiteSpace(Model.Description) ? "No description" : Model.Description)</div>
+                    </div>
+                </div>
+
+                <div class="form-card">
+                    <div class="card-head">
+                        <span class="card-icon"><i class="bi bi-tag"></i></span>
+                        <div>
+                            <h3 class="card-title">Role Identity</h3>
+                            <p class="card-sub">Change the display name or description for this role.</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="Name" class="form-label">Role Name <span class="req">*</span></label>
+                                <input asp-for="Name" class="form-control" />
+                                <span asp-validation-for="Name" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Description" class="form-label">Description</label>
+                                <input asp-for="Description" class="form-control" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-card">
+                    <div class="card-head">
+                        <span class="card-icon"><i class="bi bi-shield-check"></i></span>
+                        <div>
+                            <h3 class="card-title">Permissions</h3>
+                            <p class="card-sub">Tick what this role can access. Use "select all" per module for speed.</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <partial name="_RolePermissionGrid" model="Model" />
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT — Help / Actions -->
+            <aside class="form-side">
+
+                <div class="side-card">
+                    <div class="side-head">
+                        <i class="bi bi-info-circle"></i> How Permissions Work
+                    </div>
+                    <ul class="side-list">
+                        <li><strong>Module visibility</strong> — modules appear in the sidebar only if their permission is granted.</li>
+                        <li><strong>Page actions</strong> — creating, editing, deleting, approving — each is gated by its permission.</li>
+                        <li><strong>Select all</strong> — toggles all permissions in that module group.</li>
+                    </ul>
+                </div>
+
+                <div class="side-card">
+                    <div class="side-head">
+                        <i class="bi bi-lightbulb"></i> Tip
+                    </div>
+                    <p class="side-text">
+                        Start with a minimal set — tick only what this role actually needs.
+                        Users with this role will see the changes on their next login.
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg"></i> Save Changes
+                    </button>
+                </div>
+
+            </aside>
+
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.querySelectorAll('.rb-group').forEach(grp => {
+            const toggle = grp.querySelector('.rb-group-toggle');
+            const cbs = grp.querySelectorAll('input[type=checkbox]');
+            if (!toggle || !cbs.length) return;
+            toggle.addEventListener('click', () => {
+                const allChecked = [...cbs].every(cb => cb.checked);
+                cbs.forEach(cb => cb.checked = !allChecked);
+                toggle.textContent = allChecked ? 'select all' : 'clear all';
+            });
+        });
+    </script>
+}
+
+<style>
+    .page-wrap { width: 100%; padding: clamp(1rem, 1.6vw, 1.75rem); }
+    .min-w-0 { min-width: 0; }
+
+    .page-head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+    }
+    .page-title { margin: 0; font-weight: 700; font-size: clamp(1.3rem, 1.1rem + .6vw, 1.7rem); letter-spacing: -.02em; color: var(--ink); }
+    .page-sub { margin: .25rem 0 0; color: var(--ink-soft); font-size: .9rem; }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+        gap: 1.1rem;
+        align-items: start;
+    }
+    .form-main { display: grid; gap: 1.1rem; min-width: 0; }
+    .form-side { display: grid; gap: 1.1rem; min-width: 0; position: sticky; top: 1rem; }
+
+    .role-hero {
+        display: flex; align-items: center; gap: 1rem;
+        padding: 1rem 1.25rem;
+        background: var(--glass, #fff);
+        border: 1px solid var(--glass-border, #e5e7eb);
+        border-radius: 1.05rem;
+        box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .22);
+    }
+    .role-hero-icon {
+        width: 3rem; height: 3rem; flex: none; display: grid; place-items: center;
+        border-radius: .9rem; font-size: 1.2rem; color: #fff;
+        background: linear-gradient(135deg, #1E3A8A, #2F5BEA);
+    }
+    .role-hero-name { font-weight: 700; font-size: 1.05rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .role-hero-meta { font-size: .8rem; color: var(--ink-soft); margin-top: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .form-card, .side-card {
+        background: var(--glass, #fff);
+        border: 1px solid var(--glass-border, #e5e7eb);
+        border-radius: 1.05rem;
+        box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .22);
+        overflow: hidden;
+    }
+    .card-head {
+        display: flex; gap: .8rem; align-items: flex-start;
+        padding: 1.05rem 1.25rem;
+        border-bottom: 1px solid var(--glass-line, #eef1f6);
+    }
+    .card-icon {
+        width: 2.4rem; height: 2.4rem; flex: none; display: grid; place-items: center;
+        border-radius: .75rem; font-size: 1rem;
+        background: rgba(47, 91, 234, .12); color: #2F5BEA;
+    }
+    .card-title { margin: 0; font-size: .98rem; font-weight: 700; color: var(--ink); }
+    .card-sub { margin: .2rem 0 0; font-size: .8rem; color: var(--ink-soft); }
+    .card-body { padding: 1.25rem; }
+
+    .form-label { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
+    .form-label .req { color: #dc2626; }
+    .form-control, .form-select {
+        min-height: 2.75rem; border-radius: .7rem;
+        border: 1px solid var(--glass-border, #e5e7eb);
+        background-color: var(--glass, #fff); color: var(--ink); font-size: .92rem;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #2F5BEA; box-shadow: 0 0 0 .22rem rgba(47, 91, 234, .16);
+    }
+
+    .side-head {
+        display: flex; align-items: center; gap: .5rem;
+        padding: .85rem 1rem; border-bottom: 1px solid var(--glass-line, #eef1f6);
+        font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
+    }
+    .side-head i { color: #2F5BEA; }
+    .side-list { list-style: none; margin: 0; padding: .9rem 1rem; display: grid; gap: .55rem; font-size: .82rem; color: var(--ink-soft); }
+    .side-list li { padding-left: 1.15rem; position: relative; line-height: 1.45; }
+    .side-list li::before {
+        content: ""; position: absolute; left: .25rem; top: .55rem;
+        width: .4rem; height: .4rem; border-radius: 50%; background: #2F5BEA;
+    }
+    .side-list strong { color: var(--ink); }
+    .side-text { margin: 0; padding: .9rem 1rem; font-size: .82rem; color: var(--ink-soft); line-height: 1.5; }
+    .side-text a { color: #2F5BEA; text-decoration: none; font-weight: 600; }
+    .side-text a:hover { text-decoration: underline; }
+
+    .form-actions { display: flex; gap: .6rem; justify-content: flex-end; padding: 0; }
+    .form-actions .btn { min-height: 2.7rem; padding: 0 1.25rem; border-radius: .7rem; font-weight: 600; flex: 1; }
+
+    .validation-summary { border-radius: .8rem; font-size: .86rem; margin-bottom: 1rem; }
+    .validation-summary ul { margin: 0; padding-left: 1.1rem; }
+    .validation-summary-valid { display: none !important; }
+
+    [data-theme="dark"] .card-icon { background: rgba(92, 209, 255, .15); color: #7DD3FC; }
+
+    @@media (max-width: 1199.98px) {
+        .form-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); }
+    }
+    @@media (max-width: 991.98px) {
+        .form-grid { grid-template-columns: minmax(0, 1fr); }
+        .form-side { position: static; }
+    }
+    @@media (max-width: 575.98px) {
+        .page-head { flex-direction: column; align-items: stretch; }
+        .page-head .btn { width: 100%; }
+        .card-head, .card-body, .side-head, .side-list, .side-text { padding-left: 1rem; padding-right: 1rem; }
+    }
+</style>

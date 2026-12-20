@@ -4,81 +4,269 @@
     var user = ViewBag.User as MultiverseCRM.Models.User;
     var roles = ViewBag.AvailableRoles as List<MultiverseCRM.Models.Role> ?? new();
     var initials = string.Concat((user.FullName ?? "")
-    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-    .Take(2).Select(w => char.ToUpper(w[0])));
-if (initials == "") initials = string.IsNullOrEmpty(user.Username) ? "?" : user.Username.Substring(0, 1).ToUpper();
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .Take(2).Select(w => char.ToUpper(w[0])));
+    if (initials == "") initials = string.IsNullOrEmpty(user.Username) ? "?" : user.Username.Substring(0, 1).ToUpper();
 }
 
-<div class="container py-4 usr-form-wrap">
-    <div class="usr-form-head">
-        <h2 class="mb-0">✏️ Edit User — @user.Username</h2>
-        <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
+<div class="page-wrap">
+
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">✏️ Edit User</h1>
+            <p class="page-sub">Update profile details, role and account status.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Users
+        </a>
     </div>
 
-    <form asp-action="Edit" asp-route-id="@user.Id" method="post" class="card border-0 shadow-sm usr-form-card">
+    <form asp-action="Edit" asp-route-id="@user.Id" method="post">
         @Html.AntiForgeryToken()
-        <div class="card-body p-4">
 
-            <div class="usr-id-strip">
-                <span class="usr-avatar">@initials</span>
-                <div>
-                    <div class="fw-semibold">@user.FullName</div>
-                    <div class="text-muted small">@user.Email</div>
-                </div>
-            </div>
+        <div class="form-grid">
 
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label class="form-label">Username</label>
-                    <input class="form-control" value="@user.Username" disabled />
-                    <small class="text-muted">Cannot be changed.</small>
-                </div>
+            <!-- LEFT — Form -->
+            <div class="form-main">
 
-                <div class="col-md-6">
-                    <label class="form-label">Full Name *</label>
-                    <input name="fullName" class="form-control" value="@user.FullName" required />
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Email *</label>
-                    <input name="email" type="email" class="form-control" value="@user.Email" required />
+                <div class="user-hero">
+                    <span class="user-hero-avatar">@initials</span>
+                    <div class="min-w-0">
+                        <div class="user-hero-name">@user.FullName</div>
+                        <div class="user-hero-meta">
+                            <span><i class="bi bi-at"></i> @user.Username</span>
+                            <span class="dot">·</span>
+                            <span><i class="bi bi-envelope"></i> @user.Email</span>
+                        </div>
+                    </div>
+                    <span class="user-hero-pill @(user.IsActive ? "on" : "off")">
+                        @(user.IsActive ? "Active" : "Inactive")
+                    </span>
                 </div>
 
-                <div class="col-md-6">
-                    <label class="form-label">New Password</label>
-                    <input name="newPassword" type="text" class="form-control"
-                           placeholder="Leave blank to keep current" />
-                    <small class="text-muted">Min 6 chars if changing.</small>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label">Role *</label>
-                    <select name="roleId" class="form-select" required>
-                        @foreach (var r in roles)
-                        {
-                            <option value="@r.Id" selected="@(user.RoleId == r.Id)">@r.Name</option>
-                        }
-                    </select>
-                </div>
-
-                <div class="col-md-6">
-                    <label class="form-label d-none d-md-block">&nbsp;</label>
-                    <div class="usr-switch-box">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" name="isActive" value="true"
-                                   id="isActive" @(user.IsActive ? "checked" : "") />
-                            <label class="form-check-label" for="isActive">Active</label>
+                <div class="form-card">
+                    <div class="card-head">
+                        <span class="card-icon"><i class="bi bi-person-vcard"></i></span>
+                        <div>
+                            <h3 class="card-title">Profile</h3>
+                            <p class="card-sub">Basic profile details for this user.</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Username</label>
+                                <input class="form-control" value="@user.Username" disabled />
+                                <small class="text-muted d-block mt-1"><i class="bi bi-lock me-1"></i>Cannot be changed</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Full Name <span class="req">*</span></label>
+                                <input name="fullName" class="form-control" value="@user.FullName" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Email <span class="req">*</span></label>
+                                <input name="email" type="email" class="form-control" value="@user.Email" required />
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">New Password</label>
+                                <input name="newPassword" type="text" class="form-control"
+                                       placeholder="Leave blank to keep current" />
+                                <small class="text-muted d-block mt-1"><i class="bi bi-key me-1"></i>Min 6 characters if changing</small>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
 
-        <div class="usr-form-footer">
-            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-check-lg"></i> Save Changes
-            </button>
+                <div class="form-card">
+                    <div class="card-head">
+                        <span class="card-icon"><i class="bi bi-shield-check"></i></span>
+                        <div>
+                            <h3 class="card-title">Role &amp; Status</h3>
+                            <p class="card-sub">Permissions are determined by the selected role.</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-8">
+                                <label class="form-label">Role <span class="req">*</span></label>
+                                <select name="roleId" class="form-select" required>
+                                    @foreach (var r in roles)
+                                    {
+                                        <option value="@r.Id" selected="@(user.RoleId == r.Id)">@r.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Status</label>
+                                <div class="status-toggle">
+                                    <div class="form-check form-switch">
+                                        <input class="form-check-input" type="checkbox" name="isActive" value="true"
+                                               id="isActive" @(user.IsActive ? "checked" : "") />
+                                        <label class="form-check-label" for="isActive">Active</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT — Help / Summary -->
+            <aside class="form-side">
+
+                <div class="side-card">
+                    <div class="side-head">
+                        <i class="bi bi-info-circle"></i> Quick Guide
+                    </div>
+                    <ul class="side-list">
+                        <li><strong>Username</strong> — cannot be changed after creation.</li>
+                        <li><strong>Password</strong> — leave blank to keep current password.</li>
+                        <li><strong>Role</strong> — permissions come from the role.</li>
+                        <li><strong>Status</strong> — deactivate to block sign-in.</li>
+                    </ul>
+                </div>
+
+                <div class="side-card">
+                    <div class="side-head">
+                        <i class="bi bi-shield-lock"></i> Permissions Model
+                    </div>
+                    <p class="side-text">
+                        A user's permissions come from their <strong>Role</strong>.
+                        To change what a role can do, edit that role from the
+                        <a asp-controller="Roles" asp-action="Index">Roles page</a>.
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg"></i> Save Changes
+                    </button>
+                </div>
+
+            </aside>
+
         </div>
     </form>
 </div>
+
+<style>
+    .page-wrap { width: 100%; padding: clamp(1rem, 1.6vw, 1.75rem); }
+    .min-w-0 { min-width: 0; }
+
+    .page-head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+    }
+    .page-title { margin: 0; font-weight: 700; font-size: clamp(1.3rem, 1.1rem + .6vw, 1.7rem); letter-spacing: -.02em; color: var(--ink); }
+    .page-sub { margin: .25rem 0 0; color: var(--ink-soft); font-size: .9rem; }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+        gap: 1.1rem;
+        align-items: start;
+    }
+    .form-main { display: grid; gap: 1.1rem; min-width: 0; }
+    .form-side { display: grid; gap: 1.1rem; min-width: 0; position: sticky; top: 1rem; }
+
+    .user-hero {
+        display: flex; align-items: center; gap: 1rem;
+        padding: 1rem 1.25rem;
+        background: var(--glass, #fff);
+        border: 1px solid var(--glass-border, #e5e7eb);
+        border-radius: 1.05rem;
+        box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .22);
+    }
+    .user-hero-avatar {
+        width: 3rem; height: 3rem; flex: none; display: grid; place-items: center;
+        border-radius: .9rem; font-weight: 700; font-size: 1.05rem; color: #fff;
+        background: linear-gradient(135deg, #1E3A8A, #2F5BEA);
+    }
+    .user-hero-name { font-weight: 700; font-size: 1rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .user-hero-meta { display: flex; gap: .4rem; flex-wrap: wrap; font-size: .78rem; color: var(--ink-soft); margin-top: .2rem; }
+    .user-hero-meta .dot { opacity: .45; }
+    .user-hero-pill { margin-left: auto; flex: none; padding: .3rem .7rem; border-radius: 999px; font-size: .72rem; font-weight: 700; }
+    .user-hero-pill.on { color: #15803D; background: rgba(22, 163, 74, .13); }
+    .user-hero-pill.off { color: #DC2626; background: rgba(220, 38, 38, .12); }
+    [data-theme="dark"] .user-hero-pill.on { color: #4ADE80; }
+    [data-theme="dark"] .user-hero-pill.off { color: #F87171; }
+
+    .form-card, .side-card {
+        background: var(--glass, #fff);
+        border: 1px solid var(--glass-border, #e5e7eb);
+        border-radius: 1.05rem;
+        box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .22);
+        overflow: hidden;
+    }
+    .card-head {
+        display: flex; gap: .8rem; align-items: flex-start;
+        padding: 1.05rem 1.25rem;
+        border-bottom: 1px solid var(--glass-line, #eef1f6);
+    }
+    .card-icon {
+        width: 2.4rem; height: 2.4rem; flex: none; display: grid; place-items: center;
+        border-radius: .75rem; font-size: 1rem;
+        background: rgba(47, 91, 234, .12); color: #2F5BEA;
+    }
+    .card-title { margin: 0; font-size: .98rem; font-weight: 700; color: var(--ink); }
+    .card-sub { margin: .2rem 0 0; font-size: .8rem; color: var(--ink-soft); }
+    .card-body { padding: 1.25rem; }
+
+    .form-label { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
+    .form-label .req { color: #dc2626; }
+    .form-control, .form-select {
+        min-height: 2.75rem; border-radius: .7rem;
+        border: 1px solid var(--glass-border, #e5e7eb);
+        background-color: var(--glass, #fff); color: var(--ink); font-size: .92rem;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #2F5BEA; box-shadow: 0 0 0 .22rem rgba(47, 91, 234, .16);
+    }
+    .form-control:disabled { background: var(--glass-faint, #f8fafc); }
+
+    .status-toggle {
+        display: flex; align-items: center; min-height: 2.75rem; padding: 0 .9rem;
+        border: 1px solid var(--glass-border, #e5e7eb); border-radius: .7rem;
+    }
+    .status-toggle .form-check-input { margin: 0; width: 2.4rem; height: 1.3rem; cursor: pointer; }
+    .status-toggle .form-check-label { margin-left: .5rem; font-size: .9rem; color: var(--ink); }
+
+    .side-head {
+        display: flex; align-items: center; gap: .5rem;
+        padding: .85rem 1rem; border-bottom: 1px solid var(--glass-line, #eef1f6);
+        font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
+    }
+    .side-head i { color: #2F5BEA; }
+    .side-list { list-style: none; margin: 0; padding: .9rem 1rem; display: grid; gap: .55rem; font-size: .82rem; color: var(--ink-soft); }
+    .side-list li { padding-left: 1.15rem; position: relative; line-height: 1.45; }
+    .side-list li::before {
+        content: ""; position: absolute; left: .25rem; top: .55rem;
+        width: .4rem; height: .4rem; border-radius: 50%; background: #2F5BEA;
+    }
+    .side-list strong { color: var(--ink); }
+    .side-text { margin: 0; padding: .9rem 1rem; font-size: .82rem; color: var(--ink-soft); line-height: 1.5; }
+    .side-text a { color: #2F5BEA; text-decoration: none; font-weight: 600; }
+    .side-text a:hover { text-decoration: underline; }
+
+    .form-actions { display: flex; gap: .6rem; justify-content: flex-end; padding: 0; }
+    .form-actions .btn { min-height: 2.7rem; padding: 0 1.25rem; border-radius: .7rem; font-weight: 600; flex: 1; }
+
+    [data-theme="dark"] .card-icon { background: rgba(92, 209, 255, .15); color: #7DD3FC; }
+
+    @@media (max-width: 1199.98px) {
+        .form-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); }
+    }
+    @@media (max-width: 991.98px) {
+        .form-grid { grid-template-columns: minmax(0, 1fr); }
+        .form-side { position: static; }
+    }
+    @@media (max-width: 575.98px) {
+        .page-head { flex-direction: column; align-items: stretch; }
+        .page-head .btn { width: 100%; }
+        .card-head, .card-body, .side-head, .side-list, .side-text { padding-left: 1rem; padding-right: 1rem; }
+        .user-hero { flex-wrap: wrap; }
+        .user-hero-pill { margin-left: 0; }
+    }
+</style>

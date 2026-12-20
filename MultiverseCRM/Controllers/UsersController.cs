@@ -24,9 +24,10 @@ public class UsersController : Controller
         _tenant = tenant;
         _limits = limits;
     }
+
     private bool IsAdmin() =>
-    User.FindFirst("IsSuperAdmin")?.Value == "true"
-    || User.FindAll("permission").Any(c => c.Value == "users.manage");
+        User.FindFirst("IsSuperAdmin")?.Value == "true"
+        || User.FindAll("permission").Any(c => c.Value == "users.manage");
 
     // ─── Index ──────────────────────────────────────────
     public async Task<IActionResult> Index()
@@ -65,14 +66,12 @@ public class UsersController : Controller
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
 
-        // Plan limit check
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .Include(t => t.Plan)
             .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
 
         if (tenant == null) return NotFound();
 
-        // Plan validation
         if (tenant.Plan == null)
         {
             TempData["Toast"] = "Tenant plan not configured. Contact administrator.";
@@ -80,7 +79,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var currentCount = await _context.Users.CountAsync();
         var limit = await _limits.CheckUsersAsync();
         if (limit.Reached)
         {
@@ -88,7 +86,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // Defensive: Admin role ka level 1 aur scope All ensure karein
         var roles = await _context.Roles
             .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
@@ -126,7 +123,6 @@ public class UsersController : Controller
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
 
-        // Plan limit check
         var limit = await _limits.CheckUsersAsync();
         if (limit.Reached)
         {
@@ -134,7 +130,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // Reload roles (tenant-specific)
         var roles = await _context.Roles
             .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
@@ -149,19 +144,16 @@ public class UsersController : Controller
             })
             .ToList();
 
-        // Duplicate username/email within tenant
         if (await _context.Users.AnyAsync(u => u.Username == vm.Username))
             ModelState.AddModelError(nameof(vm.Username), "Username already taken.");
 
         if (await _context.Users.AnyAsync(u => u.Email == vm.Email))
             ModelState.AddModelError(nameof(vm.Email), "Email already registered.");
 
-        // Role validation
         var role = roles.FirstOrDefault(r => r.Id == vm.RoleId);
         if (role == null)
             ModelState.AddModelError(nameof(vm.RoleId), "Invalid role.");
 
-        // Plan validation
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .Include(t => t.Plan)
             .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
@@ -179,7 +171,6 @@ public class UsersController : Controller
         if (!ModelState.IsValid)
             return View(vm);
 
-        // Defensive: Admin role ka level 1 aur scope All ensure karein
         if (role != null && string.Equals(role.Name, "Admin", StringComparison.OrdinalIgnoreCase)
             && (role.Level != 1 || role.DataScope != "All"))
         {
@@ -221,7 +212,7 @@ public class UsersController : Controller
             .FirstOrDefaultAsync(u => u.Id == id);
 
         if (user == null) return NotFound();
-        if (user.IsSuperAdmin) return Forbid();   // Super admin ko tenant admin edit nahi kar sakta
+        if (user.IsSuperAdmin) return Forbid();
 
         ViewBag.User = user;
         ViewBag.AvailableRoles = await _context.Roles
@@ -235,7 +226,7 @@ public class UsersController : Controller
     // ─── Edit (POST) ────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, string fullName, string email, 
+    public async Task<IActionResult> Edit(int id, string fullName, string email,
         int roleId, string? newPassword, bool isActive)
     {
         if (!IsAdmin()) return Forbid();
@@ -245,7 +236,6 @@ public class UsersController : Controller
         if (user == null) return NotFound();
         if (user.IsSuperAdmin) return Forbid();
 
-        // Duplicate email check
         if (await _context.Users.AnyAsync(u => u.Email == email && u.Id != id))
         {
             TempData["Toast"] = "Email already registered.";
@@ -253,7 +243,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        // Role validation
         var role = await _context.Roles.FirstOrDefaultAsync(r =>
             r.Id == roleId && r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin");
         if (role == null)
@@ -269,7 +258,7 @@ public class UsersController : Controller
         user.IsActive = isActive;
 
         if (!string.IsNullOrWhiteSpace(newPassword) && newPassword.Length >= 6)
-            user.PasswordHash = newPassword;   // plain text (temporary)
+            user.PasswordHash = newPassword;
 
         await _context.SaveChangesAsync();
 
@@ -288,7 +277,6 @@ public class UsersController : Controller
         if (user == null) return NotFound();
         if (user.IsSuperAdmin) return Json(new { success = false, message = "Cannot deactivate Super Admin." });
 
-        // Prevent self-deactivation
         var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (currentUserId == id.ToString())
             return Json(new { success = false, message = "Cannot deactivate yourself." });

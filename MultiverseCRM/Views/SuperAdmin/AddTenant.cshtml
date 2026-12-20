@@ -30,7 +30,7 @@
                             </div>
                             <div>
                                 <label asp-for="Subdomain" class="form-label">Company Code *</label>
-                                <input asp-for="Subdomain" class="form-control" placeholder="AshishRaj&Co"
+                                <input asp-for="Subdomain" class="form-control" placeholder="ashishraj"
                                        pattern="[a-z0-9-]+" style="text-transform:lowercase;" />
                                 <small class="sa-hint">Only lowercase, numbers, hyphens. Used for login.</small>
                                 <span asp-validation-for="Subdomain" class="text-danger"></span>
@@ -72,7 +72,7 @@
                             </div>
                             <div>
                                 <label asp-for="AdminEmail" class="form-label">Email *</label>
-                                <input asp-for="AdminEmail" type="email" class="form-control" placeholder="admin@AshishRaj&Co.com" />
+                                <input asp-for="AdminEmail" type="email" class="form-control" placeholder="admin@company.com" />
                                 <span asp-validation-for="AdminEmail" class="text-danger"></span>
                             </div>
                             <div>
@@ -92,38 +92,6 @@
 
             <div class="sa-side">
                 <div class="sa-card">
-                    <div class="sa-card-head"><i class="bi bi-shield-check"></i> Roles to Create</div>
-                    <div class="sa-card-body">
-                        <div class="sa-alert info small mb-3">
-                            <i class="bi bi-info-circle"></i> Admin is mandatory. Tick the roles you want this tenant to have.
-                        </div>
-                        <div class="sa-roles">
-                            @foreach (var role in Model.AvailableRoles)
-                            {
-                                var isAdmin = role.Name == "Admin";
-                                var isChecked = Model.SelectedRoles.Contains(role.Name);
-                                var roleId = "role_" + role.Name.Replace(" ", "");
-                                <label class="sa-role" for="@roleId">
-                                    <input class="form-check-input" type="checkbox"
-                                           name="SelectedRoles" value="@role.Name"
-                                           id="@roleId"
-                                           @(isChecked || isAdmin ? "checked" : null)
-                                           @(isAdmin ? "disabled" : null) />
-                                    @if (isAdmin)
-                                    {
-                                        <input type="hidden" name="SelectedRoles" value="Admin" />
-                                    }
-                                    <span>
-                                        <strong>@role.Name</strong>
-                                        <small>@role.Description</small>
-                                    </span>
-                                </label>
-                            }
-                        </div>
-                    </div>
-                </div>
-
-                <div class="sa-card">
                     <div class="sa-card-head"><i class="bi bi-receipt"></i> Plan</div>
                     <div class="sa-card-body">
                         <div class="sa-summary" id="planSummary">
@@ -131,6 +99,16 @@
                             <div class="sa-summary-row"><span>Price</span><span id="sumPrice">—</span></div>
                             <div class="sa-summary-row"><span>Max users</span><span id="sumUsers">—</span></div>
                             <div class="sa-summary-row"><span>Max leads</span><span id="sumLeads">—</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sa-card">
+                    <div class="sa-card-head"><i class="bi bi-shield-check"></i> Admin Role</div>
+                    <div class="sa-card-body">
+                        <div class="sa-alert info small mb-0">
+                            <i class="bi bi-info-circle"></i>
+                            An <strong>Admin</strong> role will be created automatically with full access to all modules. The tenant Admin can create additional roles and manage permissions from within the tenant.
                         </div>
                     </div>
                 </div>
@@ -174,14 +152,6 @@
     .sa-alert.danger ul { margin: 0; padding-left: 1.1rem; }
     .sa-alert.info { background: rgba(47, 91, 234, .08); border: 1px solid rgba(47, 91, 234, .22); color: var(--ink); }
     [data-theme="dark"] .sa-alert.danger { color: #FCA5A5; }
-
-    .sa-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: .65rem; }
-    .sa-role { display: flex; gap: .7rem; align-items: flex-start; padding: .8rem .9rem; border: 1px solid var(--glass-border); border-radius: .9rem; cursor: pointer; transition: border-color .2s var(--ease), background .2s var(--ease), box-shadow .2s var(--ease); }
-    .sa-role:hover { border-color: rgba(47, 91, 234, .45); }
-    .sa-role:has(input:checked) { border-color: var(--aqua); background: rgba(47, 91, 234, .07); box-shadow: 0 0 0 .18rem rgba(47, 91, 234, .12); }
-    .sa-role input { margin-top: .2rem; flex: none; }
-    .sa-role strong { display: block; font-size: .9rem; color: var(--ink); }
-    .sa-role small { display: block; color: var(--ink-soft); font-size: .76rem; line-height: 1.35; }
 
     .sa-summary { display: grid; gap: .55rem; }
     .sa-summary-row { display: flex; justify-content: space-between; gap: 1rem; font-size: .88rem; }
