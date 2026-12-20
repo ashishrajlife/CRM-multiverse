@@ -4,65 +4,124 @@
     ViewData["Title"] = "Add User";
 }
 
-<div class="container py-4 usr-form-wrap">
-    <div class="usr-form-head">
-        <h2 class="mb-0">➕ Add User</h2>
-        <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
+<div class="page-wrap">
+
+    <div class="page-head">
+        <div>
+            <h1 class="page-title">➕ Add User</h1>
+            <p class="page-sub">Create a new team member and assign their role.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to Users
+        </a>
     </div>
 
-    <form asp-action="Add" method="post" class="card border-0 shadow-sm usr-form-card">
+    <form asp-action="Add" method="post" class="form-layout">
         @Html.AntiForgeryToken()
-        <div class="card-body p-4">
 
-            <div asp-validation-summary="All" class="alert alert-danger"></div>
+        <div asp-validation-summary="All" class="alert alert-danger validation-summary"></div>
 
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <label asp-for="FullName" class="form-label">Full Name *</label>
-                    <input asp-for="FullName" class="form-control" placeholder="Priya Sharma" />
-                    <span asp-validation-for="FullName" class="text-danger small"></span>
+        <div class="form-grid">
+
+            <!-- LEFT — Form -->
+            <div class="form-main">
+
+                <div class="form-card">
+                    <div class="card-head">
+                        <span class="card-icon"><i class="bi bi-person-vcard"></i></span>
+                        <div>
+                            <h3 class="card-title">User Details</h3>
+                            <p class="card-sub">Basic information for the new user account.</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="FullName" class="form-label">Full Name <span class="req">*</span></label>
+                                <input asp-for="FullName" class="form-control" placeholder="Priya Sharma" />
+                                <span asp-validation-for="FullName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Username" class="form-label">Username <span class="req">*</span></label>
+                                <input asp-for="Username" class="form-control" placeholder="priya.sharma" />
+                                <span asp-validation-for="Username" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Email" class="form-label">Email <span class="req">*</span></label>
+                                <input asp-for="Email" type="email" class="form-control" placeholder="priya@company.com" />
+                                <span asp-validation-for="Email" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="Password" class="form-label">Password <span class="req">*</span></label>
+                                <input asp-for="Password" type="text" class="form-control" placeholder="Min 6 characters" />
+                                <span asp-validation-for="Password" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="col-md-6">
-                    <label asp-for="Username" class="form-label">Username *</label>
-                    <input asp-for="Username" class="form-control" placeholder="priya.sharma" />
-                    <span asp-validation-for="Username" class="text-danger small"></span>
+                <div class="form-card">
+                    <div class="card-head">
+                        <span class="card-icon"><i class="bi bi-shield-check"></i></span>
+                        <div>
+                            <h3 class="card-title">Role &amp; Access</h3>
+                            <p class="card-sub">Choose the role that defines this user's permissions.</p>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3">
+                            <div class="col-12">
+                                <label asp-for="RoleId" class="form-label">Select Role <span class="req">*</span></label>
+                                <select asp-for="RoleId" class="form-select" required>
+                                    <option value="">-- Select Role --</option>
+                                    @foreach (var r in Model.AvailableRoles)
+                                    {
+                                        <option value="@r.Id">@r.Name@(string.IsNullOrWhiteSpace(r.Description) ? "" : " — " + r.Description)</option>
+                                    }
+                                </select>
+                                <span asp-validation-for="RoleId" class="text-danger small"></span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <div class="col-md-6">
-                    <label asp-for="Email" class="form-label">Email *</label>
-                    <input asp-for="Email" type="email" class="form-control" placeholder="priya@company.com" />
-                    <span asp-validation-for="Email" class="text-danger small"></span>
-                </div>
-
-                <div class="col-md-6">
-                    <label asp-for="Password" class="form-label">Password *</label>
-                    <input asp-for="Password" type="text" class="form-control" placeholder="min 6 characters" />
-                    <span asp-validation-for="Password" class="text-danger small"></span>
-                </div>
-
-                <div class="col-12">
-                    <label asp-for="RoleId" class="form-label">Role *</label>
-                    <select asp-for="RoleId" class="form-select" required>
-                        <option value="">-- Select Role --</option>
-                        @foreach (var r in Model.AvailableRoles)
-                        {
-                            <option value="@r.Id">@r.Name@(string.IsNullOrWhiteSpace(r.Description) ? "" : " — " + r.Description)</option>
-                        }
-                    </select>
-                    <span asp-validation-for="RoleId" class="text-danger small"></span>
-                    <small class="text-muted d-block mt-1">
-                        Permissions are determined by the selected role. To change access, edit the role.
-                    </small>
-                </div>
             </div>
-        </div>
 
-        <div class="usr-form-footer">
-            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
-            <button type="submit" class="btn btn-primary">
-                <i class="bi bi-check-lg"></i> Create User
-            </button>
+            <!-- RIGHT — Help / Summary -->
+            <aside class="form-side">
+
+                <div class="side-card">
+                    <div class="side-head">
+                        <i class="bi bi-info-circle"></i> Quick Guide
+                    </div>
+                    <ul class="side-list">
+                        <li><strong>Full Name</strong> — shown in the header and notifications.</li>
+                        <li><strong>Username</strong> — used for sign-in. Must be unique.</li>
+                        <li><strong>Password</strong> — minimum 6 characters.</li>
+                        <li><strong>Role</strong> — grants permissions for modules &amp; pages.</li>
+                    </ul>
+                </div>
+
+                <div class="side-card">
+                    <div class="side-head">
+                        <i class="bi bi-shield-lock"></i> Permissions Model
+                    </div>
+                    <p class="side-text">
+                        A user's permissions come from their <strong>Role</strong>.
+                        To change what a role can do, edit that role from the
+                        <a asp-controller="Roles" asp-action="Index">Roles page</a>.
+                    </p>
+                </div>
+
+                <div class="form-actions">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-check-lg"></i> Create User
+                    </button>
+                </div>
+
+            </aside>
+
         </div>
     </form>
 </div>
@@ -70,3 +129,98 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 }
+
+<style>
+    .page-wrap { width: 100%; padding: clamp(1rem, 1.6vw, 1.75rem); }
+
+    .page-head {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;
+    }
+    .page-title { margin: 0; font-weight: 700; font-size: clamp(1.3rem, 1.1rem + .6vw, 1.7rem); letter-spacing: -.02em; color: var(--ink); }
+    .page-sub { margin: .25rem 0 0; color: var(--ink-soft); font-size: .9rem; }
+
+    .form-layout { width: 100%; }
+    .form-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+        gap: 1.1rem;
+        align-items: start;
+    }
+    .form-main { display: grid; gap: 1.1rem; min-width: 0; }
+    .form-side { display: grid; gap: 1.1rem; min-width: 0; position: sticky; top: 1rem; }
+
+    .form-card, .side-card {
+        background: var(--glass, #fff);
+        border: 1px solid var(--glass-border, #e5e7eb);
+        border-radius: 1.05rem;
+        box-shadow: 0 10px 30px -18px rgba(15, 23, 42, .22);
+        overflow: hidden;
+    }
+    .card-head {
+        display: flex; gap: .8rem; align-items: flex-start;
+        padding: 1.05rem 1.25rem;
+        border-bottom: 1px solid var(--glass-line, #eef1f6);
+    }
+    .card-icon {
+        width: 2.4rem; height: 2.4rem; flex: none; display: grid; place-items: center;
+        border-radius: .75rem; font-size: 1rem;
+        background: rgba(47, 91, 234, .12); color: #2F5BEA;
+    }
+    .card-title { margin: 0; font-size: .98rem; font-weight: 700; color: var(--ink); }
+    .card-sub { margin: .2rem 0 0; font-size: .8rem; color: var(--ink-soft); }
+    .card-body { padding: 1.25rem; }
+
+    .form-label { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
+    .form-label .req { color: #dc2626; }
+    .form-control, .form-select {
+        min-height: 2.75rem; border-radius: .7rem;
+        border: 1px solid var(--glass-border, #e5e7eb);
+        background-color: var(--glass, #fff); color: var(--ink); font-size: .92rem;
+    }
+    .form-control:focus, .form-select:focus {
+        border-color: #2F5BEA; box-shadow: 0 0 0 .22rem rgba(47, 91, 234, .16);
+    }
+
+    .side-head {
+        display: flex; align-items: center; gap: .5rem;
+        padding: .85rem 1rem; border-bottom: 1px solid var(--glass-line, #eef1f6);
+        font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
+    }
+    .side-head i { color: #2F5BEA; }
+    .side-list { list-style: none; margin: 0; padding: .9rem 1rem; display: grid; gap: .55rem; font-size: .82rem; color: var(--ink-soft); }
+    .side-list li { padding-left: 1.15rem; position: relative; line-height: 1.45; }
+    .side-list li::before {
+        content: ""; position: absolute; left: .25rem; top: .55rem;
+        width: .4rem; height: .4rem; border-radius: 50%; background: #2F5BEA;
+    }
+    .side-list strong { color: var(--ink); }
+    .side-text { margin: 0; padding: .9rem 1rem; font-size: .82rem; color: var(--ink-soft); line-height: 1.5; }
+    .side-text a { color: #2F5BEA; text-decoration: none; font-weight: 600; }
+    .side-text a:hover { text-decoration: underline; }
+
+    .form-actions {
+        display: flex; gap: .6rem; justify-content: flex-end;
+        padding: 0;
+    }
+    .form-actions .btn { min-height: 2.7rem; padding: 0 1.25rem; border-radius: .7rem; font-weight: 600; flex: 1; }
+
+    .validation-summary { border-radius: .8rem; font-size: .86rem; margin-bottom: 1rem; }
+    .validation-summary ul { margin: 0; padding-left: 1.1rem; }
+    .validation-summary-valid { display: none !important; }
+
+    [data-theme="dark"] .card-icon { background: rgba(92, 209, 255, .15); color: #7DD3FC; }
+
+    @@media (max-width: 1199.98px) {
+        .form-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem); }
+    }
+    @@media (max-width: 991.98px) {
+        .form-grid { grid-template-columns: minmax(0, 1fr); }
+        .form-side { position: static; }
+    }
+    @@media (max-width: 575.98px) {
+        .page-head { flex-direction: column; align-items: stretch; }
+        .page-head .btn { width: 100%; }
+        .card-head, .card-body, .side-head, .side-list, .side-text { padding-left: 1rem; padding-right: 1rem; }
+    }
+</style>
