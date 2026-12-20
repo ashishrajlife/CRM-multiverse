@@ -27,7 +27,7 @@ public class AccountController : Controller
             return RedirectToAction("Index", "Dashboard");
         return View();
     }
- 
+
     [HttpPost]
     public async Task<IActionResult> Login(string company, string username, string password)
     {
@@ -64,8 +64,6 @@ public class AccountController : Controller
 
         var roleName = user.Role?.Name ?? "";
 
-        // ═══ Hierarchy Level ═══
-        // Admin hamesha Level 1 (DB me kuch bhi ho — defensive)
         int hierarchyLevel;
         if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
         {
@@ -82,12 +80,10 @@ public class AccountController : Controller
                 : 3;
         }
 
-        // ═══ DataScope ═══
         var dataScope = !string.IsNullOrWhiteSpace(user.Role?.DataScope)
             ? user.Role!.DataScope
             : (RoleTemplates.Templates.TryGetValue(roleName, out var t2) ? t2.DataScope : "Own");
 
-        // Defensive: Admin ka scope hamesha "All"
         if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
         {
             dataScope = "All";
@@ -96,7 +92,7 @@ public class AccountController : Controller
         claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
         claims.Add(new Claim("DataScope", dataScope));
 
-        // ═══ Permissions claims ═══
+        // ═══ Permissions claims: role permissions ∪ user extra permissions ═══
         if (!user.IsSuperAdmin)
         {
             var rolePermissions = await _context.RolePermissions
@@ -105,7 +101,17 @@ public class AccountController : Controller
                 .Select(rp => rp.Permission.Key)
                 .ToListAsync();
 
-            foreach (var perm in rolePermissions)
+            var userPermissions = await _context.UserPermissions
+                .Where(up => up.UserId == user.Id)
+                .Include(up => up.Permission)
+                .Select(up => up.Permission.Key)
+                .ToListAsync();
+
+            var allPermissions = rolePermissions
+                .Concat(userPermissions)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var perm in allPermissions)
                 claims.Add(new Claim("permission", perm));
         }
 
@@ -139,12 +145,12 @@ public class AccountController : Controller
         TempData["ToastTone"] = "success";
         return RedirectToAction("Login", "Account");
     }
+
     [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public IActionResult RequestUpgrade()
     {
-        // TODO: yahan request save karna (table / email / notification) - abhi sirf OK return
         return Json(new { success = true });
     }
 
@@ -155,11 +161,10 @@ public class AccountController : Controller
     }
 
     [Authorize]
-[HttpGet]
-public IActionResult DebugClaims()
-{
-    var claims = User.Claims.Select(c => new { c.Type, c.Value }).ToList();
-    return Json(claims);
-}
-    
+    [HttpGet]
+    public IActionResult DebugClaims()
+    {
+        var claims = User.Claims.Select(c => new { c.Type, c.Value }).ToList();
+        return Json(claims);
+    }
 }

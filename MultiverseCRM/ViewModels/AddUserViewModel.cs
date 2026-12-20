@@ -20,11 +20,14 @@ public class AddUserViewModel
     public int RoleId { get; set; }
 
     public List<RoleOption> AvailableRoles { get; set; } = new();
+
+    public List<string> ExtraPermissions { get; set; } = new();
+    public List<PermissionGroup> PermissionGroups { get; set; } = new();
 }
 
 public class RoleOption
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
-    public string? Description { get; set; }
+    public string Description { get; set; } = "";
 }

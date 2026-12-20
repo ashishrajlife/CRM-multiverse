@@ -1,0 +1,93 @@
+@model List<MultiverseCRM.Models.Role>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Roles";
+}
+
+<div class="container-fluid p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-1">🎭 Roles &amp; Permissions</h2>
+            <small class="text-muted">Create roles and tick which module permissions each role gets.</small>
+        </div>
+        <a asp-action="Add" class="btn btn-primary">
+            <i class="bi bi-plus-lg"></i> Add Role
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Role</th>
+                        <th>Description</th>
+                        <th class="text-center">Permissions</th>
+                        <th class="text-center">System</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model)
+                    {
+                        var isAdmin = r.IsSystem || r.Name.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+                        <tr>
+                            <td><strong>@r.Name</strong></td>
+                            <td class="text-muted small">@(r.Description ?? "—")</td>
+                            <td class="text-center">@r.Permissions.Count</td>
+                            <td class="text-center">
+                                @if (isAdmin) { <span class="badge text-bg-secondary">System</span> }
+                            </td>
+                            <td class="text-end">
+                                @if (!isAdmin)
+                                {
+                                    <a asp-action="Edit" asp-route-id="@r.Id" class="btn btn-sm btn-outline-warning" title="Edit">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger delete-role-btn"
+                                            data-id="@r.Id" data-name="@r.Name" title="Delete">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr><td colspan="5" class="text-center text-muted py-4">No roles yet.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+            document.querySelectorAll('.delete-role-btn').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (!confirm(`Delete role '${btn.dataset.name}'?`)) return;
+                    const body = new URLSearchParams();
+                    body.append('id', btn.dataset.id);
+                    const res = await fetch('@Url.Action("Delete", "Roles")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                            'RequestVerificationToken': token
+                        },
+                        body: body.toString()
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        crmToast?.(data.message, 'success');
+                        setTimeout(() => location.reload(), 600);
+                    } else {
+                        crmToast?.(data.message || 'Failed.', 'error');
+                    }
+                });
+            });
+        })();
+    </script>
+}

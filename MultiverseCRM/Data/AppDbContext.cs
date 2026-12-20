@@ -58,6 +58,7 @@ public class AppDbContext : DbContext
     public DbSet<OfficeShiftSetting> OfficeShiftSettings { get; set; } = null!;
     public DbSet<SiteVisit> SiteVisits => Set<SiteVisit>();
     public DbSet<CallLog> CallLogs { get; set; } = null!;
+    public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -82,6 +83,28 @@ public class AppDbContext : DbContext
             .HasForeignKey(r => r.TenantId)
             .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<UserPermission>(b =>
+        {
+            b.HasIndex(up => new { up.UserId, up.PermissionId }).IsUnique();
+            b.HasIndex(up => up.TenantId);
+
+            b.HasOne(up => up.User)
+            .WithMany()
+            .HasForeignKey(up => up.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(up => up.Permission)
+            .WithMany()
+            .HasForeignKey(up => up.PermissionId)
+            .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserPermission>()
+            .HasQueryFilter(up => !_tenant.HasTenant || up.TenantId == _tenant.TenantId);
+
+        modelBuilder.Entity<UserPermission>()
+            .HasQueryFilter(up => !_tenant.HasTenant || up.TenantId == _tenant.TenantId);
 
         modelBuilder.Entity<Permission>(b =>
         {

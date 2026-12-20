@@ -1,0 +1,58 @@
+@model MultiverseCRM.ViewModels.RoleEditViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Add Role";
+}
+
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0">➕ Add Role</h2>
+        <a asp-action="Index" class="btn btn-outline-secondary">← Back</a>
+    </div>
+
+    <form asp-action="Add" method="post" class="card border-0 shadow-sm">
+        @Html.AntiForgeryToken()
+        <div class="card-body p-4">
+            <div asp-validation-summary="All" class="alert alert-danger"></div>
+
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <label asp-for="Name" class="form-label">Role Name *</label>
+                    <input asp-for="Name" class="form-control" placeholder="e.g. Marketing Head" />
+                    <span asp-validation-for="Name" class="text-danger small"></span>
+                </div>
+                <div class="col-md-6">
+                    <label asp-for="Description" class="form-label">Description</label>
+                    <input asp-for="Description" class="form-control" placeholder="Optional" />
+                </div>
+            </div>
+
+            <h6 class="mb-3">Permissions</h6>
+            <partial name="_RolePermissionGrid" model="Model" />
+        </div>
+
+        <div class="card-footer bg-white d-flex justify-content-end gap-2">
+            <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-lg"></i> Create Role
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        // select-all per module
+        document.querySelectorAll('.rb-group').forEach(grp => {
+            const toggle = grp.querySelector('.rb-group-toggle');
+            const cbs = grp.querySelectorAll('input[type=checkbox]');
+            if (!toggle || !cbs.length) return;
+            toggle.addEventListener('click', () => {
+                const allChecked = [...cbs].every(cb => cb.checked);
+                cbs.forEach(cb => cb.checked = !allChecked);
+                toggle.textContent = allChecked ? 'select all' : 'clear all';
+            });
+        });
+    </script>
+}

@@ -24,9 +24,57 @@ public class UsersController : Controller
         _tenant = tenant;
         _limits = limits;
     }
+
     private bool IsAdmin() =>
-    User.FindFirst("IsSuperAdmin")?.Value == "true"
-    || User.FindAll("permission").Any(c => c.Value == "users.manage");
+        User.FindFirst("IsSuperAdmin")?.Value == "true"
+        || User.FindAll("permission").Any(c => c.Value == "users.manage");
+
+    private async Task<List<PermissionGroup>> GetPermissionGroupsAsync()
+    {
+        var perms = await _context.Permissions
+            .OrderBy(p => p.Id)
+            .Select(p => new PermissionOption { Key = p.Key, Description = p.Description })
+            .ToListAsync();
+
+        var moduleOrder = new (string Prefix, string Module, string Label)[]
+        {
+            ("leads.",      "leads",      "Leads"),
+            ("deals.",      "deals",      "Deals"),
+            ("projects.",   "projects",   "Projects"),
+            ("quotations.", "quotations", "Quotations"),
+            ("financial.",  "financial",  "Financial"),
+            ("ads.",        "ads",        "Ads"),
+        };
+
+        var adminKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "users.manage", "settings.manage", "reports.view"
+        };
+
+        var groups = new List<PermissionGroup>();
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (prefix, module, label) in moduleOrder)
+        {
+            var items = perms.Where(p => p.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (items.Count == 0) continue;
+            groups.Add(new PermissionGroup { Module = module, Label = label, Permissions = items });
+            foreach (var i in items) used.Add(i.Key);
+        }
+
+        var adminItems = perms.Where(p => adminKeys.Contains(p.Key)).ToList();
+        if (adminItems.Count > 0)
+        {
+            groups.Add(new PermissionGroup { Module = "admin", Label = "Admin & Settings", Permissions = adminItems });
+            foreach (var i in adminItems) used.Add(i.Key);
+        }
+
+        var others = perms.Where(p => !used.Contains(p.Key)).ToList();
+        if (others.Count > 0)
+            groups.Add(new PermissionGroup { Module = "other", Label = "Other", Permissions = others });
+
+        return groups;
+    }
 
     // ─── Index ──────────────────────────────────────────
     public async Task<IActionResult> Index()
@@ -65,14 +113,12 @@ public class UsersController : Controller
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
 
-        // Plan limit check
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .Include(t => t.Plan)
             .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
 
         if (tenant == null) return NotFound();
 
-        // Plan validation
         if (tenant.Plan == null)
         {
             TempData["Toast"] = "Tenant plan not configured. Contact administrator.";
@@ -80,7 +126,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        var currentCount = await _context.Users.CountAsync();
         var limit = await _limits.CheckUsersAsync();
         if (limit.Reached)
         {
@@ -88,7 +133,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // Defensive: Admin role ka level 1 aur scope All ensure karein
         var roles = await _context.Roles
             .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
@@ -110,9 +154,10 @@ public class UsersController : Controller
                 {
                     Id = r.Id,
                     Name = r.Name,
-                    Description = r.Description
+                    Description = r.Description ?? ""
                 })
-                .ToList()
+                .ToList(),
+            PermissionGroups = await GetPermissionGroupsAsync()
         };
 
         return View(vm);
@@ -126,7 +171,6 @@ public class UsersController : Controller
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
 
-        // Plan limit check
         var limit = await _limits.CheckUsersAsync();
         if (limit.Reached)
         {
@@ -134,7 +178,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        // Reload roles (tenant-specific)
         var roles = await _context.Roles
             .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
@@ -145,23 +188,21 @@ public class UsersController : Controller
             {
                 Id = r.Id,
                 Name = r.Name,
-                Description = r.Description
+                Description = r.Description ?? ""
             })
             .ToList();
+        vm.PermissionGroups = await GetPermissionGroupsAsync();
 
-        // Duplicate username/email within tenant
         if (await _context.Users.AnyAsync(u => u.Username == vm.Username))
             ModelState.AddModelError(nameof(vm.Username), "Username already taken.");
 
         if (await _context.Users.AnyAsync(u => u.Email == vm.Email))
             ModelState.AddModelError(nameof(vm.Email), "Email already registered.");
 
-        // Role validation
         var role = roles.FirstOrDefault(r => r.Id == vm.RoleId);
         if (role == null)
             ModelState.AddModelError(nameof(vm.RoleId), "Invalid role.");
 
-        // Plan validation
         var tenant = await _context.Tenants.IgnoreQueryFilters()
             .Include(t => t.Plan)
             .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
@@ -179,7 +220,6 @@ public class UsersController : Controller
         if (!ModelState.IsValid)
             return View(vm);
 
-        // Defensive: Admin role ka level 1 aur scope All ensure karein
         if (role != null && string.Equals(role.Name, "Admin", StringComparison.OrdinalIgnoreCase)
             && (role.Level != 1 || role.DataScope != "All"))
         {
@@ -204,6 +244,34 @@ public class UsersController : Controller
         _context.Users.Add(user);
         await _context.SaveChangesAsync();
 
+        // Per-user extra permissions
+        var extraKeys = (vm.ExtraPermissions ?? new List<string>())
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (extraKeys.Count > 0)
+        {
+            var permMap = await _context.Permissions
+                .Where(p => extraKeys.Contains(p.Key))
+                .ToDictionaryAsync(p => p.Key, p => p.Id);
+
+            foreach (var key in extraKeys)
+            {
+                if (permMap.TryGetValue(key, out var pid))
+                {
+                    _context.UserPermissions.Add(new UserPermission
+                    {
+                        TenantId = _tenant.TenantId,
+                        UserId = user.Id,
+                        PermissionId = pid
+                    });
+                }
+            }
+            await _context.SaveChangesAsync();
+        }
+
         TempData["Toast"] = $"User '{user.Username}' created successfully.";
         TempData["ToastTone"] = "success";
         return RedirectToAction(nameof(Index));
@@ -221,12 +289,18 @@ public class UsersController : Controller
             .FirstOrDefaultAsync(u => u.Id == id);
 
         if (user == null) return NotFound();
-        if (user.IsSuperAdmin) return Forbid();   // Super admin ko tenant admin edit nahi kar sakta
+        if (user.IsSuperAdmin) return Forbid();
 
         ViewBag.User = user;
         ViewBag.AvailableRoles = await _context.Roles
             .Where(r => r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin")
             .OrderBy(r => r.Id)
+            .ToListAsync();
+
+        ViewBag.PermissionGroups = await GetPermissionGroupsAsync();
+        ViewBag.UserPermissions = await _context.UserPermissions
+            .Where(up => up.UserId == user.Id)
+            .Select(up => up.Permission.Key)
             .ToListAsync();
 
         return View();
@@ -235,8 +309,8 @@ public class UsersController : Controller
     // ─── Edit (POST) ────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, string fullName, string email, 
-        int roleId, string? newPassword, bool isActive)
+    public async Task<IActionResult> Edit(int id, string fullName, string email,
+        int roleId, string? newPassword, bool isActive, List<string>? extraPermissions)
     {
         if (!IsAdmin()) return Forbid();
         if (!_tenant.HasTenant) return Forbid();
@@ -245,7 +319,6 @@ public class UsersController : Controller
         if (user == null) return NotFound();
         if (user.IsSuperAdmin) return Forbid();
 
-        // Duplicate email check
         if (await _context.Users.AnyAsync(u => u.Email == email && u.Id != id))
         {
             TempData["Toast"] = "Email already registered.";
@@ -253,7 +326,6 @@ public class UsersController : Controller
             return RedirectToAction(nameof(Edit), new { id });
         }
 
-        // Role validation
         var role = await _context.Roles.FirstOrDefaultAsync(r =>
             r.Id == roleId && r.TenantId == _tenant.TenantId && r.Name != "SuperAdmin");
         if (role == null)
@@ -269,7 +341,42 @@ public class UsersController : Controller
         user.IsActive = isActive;
 
         if (!string.IsNullOrWhiteSpace(newPassword) && newPassword.Length >= 6)
-            user.PasswordHash = newPassword;   // plain text (temporary)
+            user.PasswordHash = newPassword;
+
+        await _context.SaveChangesAsync();
+
+        // Replace per-user extra permissions
+        var extraKeys = (extraPermissions ?? new List<string>())
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Select(k => k.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var existing = await _context.UserPermissions
+            .Where(up => up.UserId == user.Id)
+            .ToListAsync();
+
+        var permMap = await _context.Permissions
+            .Where(p => extraKeys.Contains(p.Key))
+            .ToDictionaryAsync(p => p.Key, p => p.Id);
+        var desiredIds = extraKeys
+            .Where(k => permMap.ContainsKey(k))
+            .Select(k => permMap[k])
+            .ToHashSet();
+
+        foreach (var up in existing.Where(up => !desiredIds.Contains(up.PermissionId)).ToList())
+            _context.UserPermissions.Remove(up);
+
+        var existingIds = existing.Select(up => up.PermissionId).ToHashSet();
+        foreach (var pid in desiredIds.Where(pid => !existingIds.Contains(pid)))
+        {
+            _context.UserPermissions.Add(new UserPermission
+            {
+                TenantId = _tenant.TenantId,
+                UserId = user.Id,
+                PermissionId = pid
+            });
+        }
 
         await _context.SaveChangesAsync();
 
@@ -288,7 +395,6 @@ public class UsersController : Controller
         if (user == null) return NotFound();
         if (user.IsSuperAdmin) return Json(new { success = false, message = "Cannot deactivate Super Admin." });
 
-        // Prevent self-deactivation
         var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (currentUserId == id.ToString())
             return Json(new { success = false, message = "Cannot deactivate yourself." });

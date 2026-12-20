@@ -47,10 +47,15 @@
                         <option value="">-- Select Role --</option>
                         @foreach (var r in Model.AvailableRoles)
                         {
-                            <option value="@r.Id">@r.Name — @r.Description</option>
+                            <option value="@r.Id">@r.Name@(string.IsNullOrWhiteSpace(r.Description) ? "" : " — " + r.Description)</option>
                         }
                     </select>
                     <span asp-validation-for="RoleId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 mt-3">
+                    <label class="form-label">Extra Permissions <small class="text-muted">(role ke upar extra access)</small></label>
+                    <partial name="_UserPermissionGrid" model="Model" />
                 </div>
             </div>
         </div>
