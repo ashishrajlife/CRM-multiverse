@@ -39,7 +39,6 @@ public class AdsWebhookController : ControllerBase
         public string? Source { get; set; }
     }
 
-    // ✅ PER-AD webhook — POST /api/ads/webhook/ad/{adToken}
     [HttpPost("ad/{adToken}")]
     public async Task<IActionResult> CaptureAdMetrics(string adToken, [FromBody] JsonElement body, CancellationToken ct)
     {

@@ -1357,6 +1357,82 @@ public async Task<IActionResult> CreateCampaign(
         return query;
     }
 
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteCampaign(int id)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var campaign = await _context.MarketingCampaigns
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
+
+        if (campaign == null)
+        {
+            TempData["Error"] = "Campaign not found.";
+            return RedirectToAction(nameof(Index), new { tab = "campaigns" });
+        }
+
+        // Check if campaign has leads — agar leads hain to soft delete (Status = "Deleted")
+        var hasLeads = await _context.Leads
+            .IgnoreQueryFilters()
+            .AnyAsync(l => l.TenantId == tenantId && l.CampaignId == campaign.Id);
+
+        if (hasLeads)
+        {
+            // Soft delete — leads preserve rahenge, campaign "Deleted" status mein
+            campaign.Status = "Deleted";
+            campaign.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = $"Campaign '{campaign.Name}' archived (soft-deleted). Lead history preserved.";
+        }
+        else
+        {
+            // Hard delete — koi lead nahi hai, to campaign remove kar do
+            _context.MarketingCampaigns.Remove(campaign);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = $"Campaign '{campaign.Name}' deleted permanently.";
+        }
+
+        return RedirectToAction(nameof(Index), new { tab = "campaigns" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RestoreCampaign(int id)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var campaign = await _context.MarketingCampaigns
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
+
+        if (campaign == null)
+        {
+            TempData["Error"] = "Campaign not found.";
+            return RedirectToAction(nameof(Index), new { tab = "campaigns" });
+        }
+
+        if (!string.Equals(campaign.Status, "Deleted", StringComparison.OrdinalIgnoreCase))
+        {
+            TempData["Error"] = "Campaign is not archived.";
+            return RedirectToAction(nameof(Index), new { tab = "campaigns" });
+        }
+
+        campaign.Status = "Active";
+        campaign.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = $"Campaign '{campaign.Name}' restored to Active.";
+        return RedirectToAction(nameof(Index), new { tab = "campaigns" });
+    }
+
     private static string RenderTemplateBody(string templateBody, string? fullName, string projectName)
     {
         return (templateBody ?? "")

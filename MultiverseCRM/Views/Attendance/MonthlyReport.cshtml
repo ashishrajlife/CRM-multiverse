@@ -3,29 +3,157 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = "Monthly Attendance Report";
-var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<MultiverseCRM.Controllers.AttendanceController.DailyChartPointVm>());
+    var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<MultiverseCRM.Controllers.AttendanceController.DailyChartPointVm>());
     var totalCheckInsSum = Model.Summaries?.Sum(x => x.TotalCheckIns) ?? 0;
 }
 
-<div class="container-fluid py-3">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<style>
+    :root {
+        --mr-border: #e2e8f0;
+        --mr-surface: #ffffff;
+        --mr-subtle: #f8fafc;
+        --mr-text: #0f172a;
+        --mr-muted: #64748b;
+        --mr-accent: #1d4ed8;
+        --mr-radius: 14px;
+    }
+
+    .mr-shell { color: var(--mr-text); }
+
+    .mr-hero {
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+        color: #fff;
+        border-radius: var(--mr-radius);
+        padding: 22px 26px;
+        margin-bottom: 18px;
+        box-shadow: 0 12px 30px -14px rgba(15, 23, 42, .6);
+    }
+    .mr-hero h4 { font-weight: 800; letter-spacing: -.01em; margin: 0; }
+    .mr-hero .hero-chip {
+        background: rgba(255,255,255,.14);
+        border: 1px solid rgba(255,255,255,.22);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
+    }
+
+    .mr-kpi {
+        background: var(--mr-surface);
+        border: 1px solid var(--mr-border);
+        border-radius: var(--mr-radius);
+        padding: 18px;
+        height: 100%;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .mr-kpi:hover {
+        transform: translateY(-3px);
+        border-color: #c7d2fe;
+        box-shadow: 0 12px 24px -14px rgba(15, 23, 42, .18);
+    }
+    .mr-kpi-label {
+        font-size: 11px; font-weight: 700; letter-spacing: .07em;
+        text-transform: uppercase; color: var(--mr-muted);
+        display: flex; align-items: center; gap: 6px;
+    }
+    .mr-kpi-val { font-size: 26px; font-weight: 800; margin-top: 8px; line-height: 1.15; }
+    .mr-kpi-sub { font-size: 12px; color: var(--mr-muted); margin-top: 4px; }
+
+    .mr-card {
+        background: var(--mr-surface);
+        border: 1px solid var(--mr-border);
+        border-radius: var(--mr-radius);
+        box-shadow: 0 2px 10px -6px rgba(15, 23, 42, .08);
+        overflow: hidden;
+    }
+    .mr-card-header {
+        padding: 13px 18px;
+        border-bottom: 1px solid var(--mr-border);
+        font-weight: 700;
+        font-size: 14px;
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 10px;
+    }
+
+    .mr-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 0; }
+    .mr-table thead th {
+        background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+        font-size: 12px; font-weight: 700; letter-spacing: .02em;
+        text-transform: uppercase; text-align: center; vertical-align: middle;
+        padding: 12px 12px; color: #1e3a8a;
+        border-bottom: 2px solid #bfdbfe; border-right: 1px solid #dbeafe;
+        white-space: nowrap;
+    }
+    .mr-table thead th:last-child { border-right: 0; }
+    .mr-table tbody td {
+        font-size: 12.5px; text-align: center; vertical-align: middle;
+        padding: 12px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f8fafc;
+        background: var(--mr-surface);
+    }
+    .mr-table tbody td:last-child { border-right: 0; }
+    .mr-table tbody tr:hover td { background: #f8fafc; }
+
+    .mr-footer {
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 12px;
+        padding: 12px 18px; background: var(--mr-subtle);
+        border-top: 1px solid var(--mr-border);
+        font-size: 12.5px; color: #475569;
+    }
+    .mr-footer .pagination { margin-bottom: 0; }
+    .mr-footer .page-link {
+        color: #334155; border-color: #e2e8f0;
+        font-size: 12px; font-weight: 600; padding: 4px 10px;
+    }
+    .mr-footer .page-item.active .page-link {
+        background-color: var(--mr-accent); border-color: var(--mr-accent); color: #fff;
+    }
+
+    .mr-chart-box {
+        position: relative;
+        height: 290px;
+    }
+
+    @@media (max-width: 768px) {
+        .mr-hero { padding: 16px; }
+        .mr-kpi-val { font-size: 20px; }
+        .mr-chart-box { height: 240px; }
+    }
+</style>
+
+<div class="container-fluid py-3 mr-shell">
+
+    <!-- HERO -->
+    <div class="mr-hero d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
-            <h4 class="mb-0 fw-bold">Monthly Attendance Report</h4>
-            <small class="text-muted">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h4>📊 Monthly Attendance Report</h4>
+                <span class="hero-chip">@Model.ViewerRole (@Model.AccessScope Scope)</span>
+                <span class="hero-chip">@Model.FromDate to @Model.ToDate</span>
+            </div>
+            <div class="mt-2" style="font-size: 12.5px; opacity: .92;">
                 <strong>@Model.TenantName</strong> &middot; Signed in as <strong>@Model.ViewerName</strong>
-                <span class="badge bg-info-subtle text-info-emphasis border ms-1">@Model.ViewerRole (@Model.AccessScope Scope)</span>
-            </small>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary btn-sm">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-controller="Attendance" asp-action="Index"
+               class="btn btn-outline-light btn-sm px-3 py-2 rounded-3 fw-semibold">
                 <i class="bi bi-list-ul me-1"></i> Raw Punch Logs
+            </a>
+            <a asp-controller="Attendance" asp-action="MonthlyReport"
+               class="btn btn-light btn-sm px-3 py-2 rounded-3 fw-semibold">
+                <i class="bi bi-arrow-clockwise me-1"></i> Reset
             </a>
         </div>
     </div>
 
-    <!-- Date Range & Role-Aware Filter -->
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body">
+    <!-- FILTER CARD -->
+    <div class="mr-card mb-4">
+        <div class="mr-card-header">
+            <span><i class="bi bi-funnel-fill text-primary me-1"></i> Report Filters</span>
+        </div>
+        <div class="p-3">
             <form method="get" asp-controller="Attendance" asp-action="MonthlyReport" class="row g-2 align-items-end">
                 @if (Model.CanFilterEmployees)
                 {
@@ -34,9 +162,7 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                             @(Model.AccessScope == "All" ? "Employee (All Team)" : "Team Member (Includes You)")
                         </label>
                         <select name="employeeId" class="form-select form-select-sm">
-                            <option value="">
-                                @(Model.AccessScope == "All" ? "All Employees" : "My Team + Me")
-                            </option>
+                            <option value="">@(Model.AccessScope == "All" ? "All Employees" : "My Team + Me")</option>
                             @foreach (var emp in Model.AllowedEmployees)
                             {
                                 <option value="@emp.Id" selected="@(Model.SelectedUserId == emp.Id)">@emp.Label</option>
@@ -48,10 +174,10 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                 {
                     <div class="col-12 col-md-4">
                         <label class="form-label small fw-semibold mb-1">Employee</label>
-                        <input type="text" class="form-control form-control-sm" value="@Model.ViewerName (@Model.ViewerRole)" readonly />
+                        <input type="text" class="form-control form-control-sm"
+                               value="@Model.ViewerName (@Model.ViewerRole)" readonly />
                     </div>
                 }
-
                 <div class="col-6 col-md-2">
                     <label class="form-label small fw-semibold mb-1">From Date (IST)</label>
                     <input type="date" name="fromDate" value="@Model.FromDate" class="form-control form-control-sm" />
@@ -61,100 +187,107 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                     <input type="date" name="toDate" value="@Model.ToDate" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary btn-sm flex-fill">
-                        <i class="bi bi-bar-chart-line me-1"></i> Generate Report
+                    <button type="submit" class="btn btn-primary btn-sm flex-fill fw-semibold">
+                        <i class="bi bi-bar-chart-line me-1"></i> Generate
                     </button>
-                    <a asp-controller="Attendance" asp-action="MonthlyReport" class="btn btn-outline-secondary btn-sm">
-                        Reset
-                    </a>
+                    <a asp-controller="Attendance" asp-action="MonthlyReport"
+                       class="btn btn-outline-secondary btn-sm">Reset</a>
                 </div>
             </form>
         </div>
     </div>
 
-    <!-- HR KPI Cards -->
+    <!-- KPI CARDS -->
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Employees in View</div>
-                    <div class="fs-4 fw-bold mt-1">@Model.TotalEmployeesInScope</div>
-                    <div class="small text-muted">@Model.FromDate to @Model.ToDate</div>
-                </div>
+        <div class="col-6 col-lg-3">
+            <div class="mr-kpi">
+                <div class="mr-kpi-label"><i class="bi bi-people-fill text-primary"></i> Employees in View</div>
+                <div class="mr-kpi-val text-primary">@Model.TotalEmployeesInScope</div>
+                <div class="mr-kpi-sub">@Model.FromDate to @Model.ToDate</div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Total Present Days</div>
-                    <div class="fs-4 fw-bold text-success mt-1">@Model.TotalPresentDays</div>
-                    <div class="small text-muted">Check-in days recorded</div>
-                </div>
+        <div class="col-6 col-lg-3">
+            <div class="mr-kpi">
+                <div class="mr-kpi-label"><i class="bi bi-calendar-check text-success"></i> Present Days</div>
+                <div class="mr-kpi-val text-success">@Model.TotalPresentDays</div>
+                <div class="mr-kpi-sub">Check-in days recorded</div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Total Hours</div>
-                    <div class="fs-4 fw-bold text-primary mt-1">@Model.TotalWorkingHours hrs</div>
-                    <div class="small text-muted">Avg @Model.AvgDailyHours hrs / day</div>
-                </div>
+        <div class="col-6 col-lg-3">
+            <div class="mr-kpi">
+                <div class="mr-kpi-label"><i class="bi bi-clock-history text-info"></i> Total Hours</div>
+                <div class="mr-kpi-val text-info">@Model.TotalWorkingHours<span class="fs-6 fw-semibold"> hrs</span></div>
+                <div class="mr-kpi-sub">Avg @Model.AvgDailyHours hrs / day</div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-body text-center">
-                    <div class="text-muted small text-uppercase fw-semibold">Late Check-Ins</div>
-                    <div class="fs-4 fw-bold text-warning mt-1">@Model.TotalLateCheckIns</div>
-                    <div class="small text-muted">After 09:45 AM IST</div>
-                </div>
+        <div class="col-6 col-lg-3">
+            <div class="mr-kpi">
+                <div class="mr-kpi-label"><i class="bi bi-exclamation-triangle text-warning"></i> Late Check-Ins</div>
+                <div class="mr-kpi-val text-warning">@Model.TotalLateCheckIns</div>
+                <div class="mr-kpi-sub">After office grace time</div>
             </div>
         </div>
     </div>
 
-    <!-- Charts Row -->
+    <!-- CHARTS ROW -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-lg-8">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold">Daily Logged Hours &amp; Present Count</div>
-                <div class="card-body" style="min-height: 290px;">
-                    <canvas id="dailyHoursChart"></canvas>
+            <div class="mr-card h-100">
+                <div class="mr-card-header">
+                    <span><i class="bi bi-graph-up-arrow text-primary me-1"></i> Daily Logged Hours &amp; Present Count</span>
+                </div>
+                <div class="p-3">
+                    <div class="mr-chart-box">
+                        <canvas id="dailyHoursChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
         <div class="col-12 col-lg-4">
-            <div class="card border-0 shadow-sm h-100">
-                <div class="card-header bg-white fw-semibold">Punch &amp; Punctuality Overview</div>
-                <div class="card-body d-flex align-items-center justify-content-center" style="min-height: 290px;">
-                    <canvas id="punctualityChart"></canvas>
+            <div class="mr-card h-100">
+                <div class="mr-card-header">
+                    <span><i class="bi bi-pie-chart-fill text-primary me-1"></i> Punctuality Overview</span>
+                </div>
+                <div class="p-3">
+                    <div class="mr-chart-box">
+                        <canvas id="punctualityChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Employee Monthly Summary Table -->
-    <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white fw-semibold">Employee Attendance Summary</div>
-        <div class="card-body p-0">
-            <div class="table-responsive">
-               <table class="table table-bordered table-hover align-middle mb-0 text-center">
-                <thead class="table-light">
+    <!-- SUMMARY TABLE -->
+    <div class="mr-card">
+        <div class="mr-card-header">
+            <span><i class="bi bi-table text-primary me-1"></i> Employee Attendance Summary</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                @(Model.Summaries?.Count ?? 0) employee(s)
+            </span>
+        </div>
+        <div class="table-responsive" style="max-height: 560px; overflow: auto;">
+            <table class="mr-table">
+                <thead>
                     <tr>
-                        <th class="text-center">Employee</th>
-                        <th class="text-center">Role</th>
-                        <th class="text-center">Present Days</th>
-                        <th class="text-center">Total Hours</th>
-                        <th class="text-center">Avg / Day</th>
-                        <th class="text-center">Late In</th>
-                        <th class="text-center">First In</th>
-                        <th class="text-center">Last Out</th>
+                        <th style="min-width: 180px;">Employee</th>
+                        <th>Role</th>
+                        <th>Present Days</th>
+                        <th>Total Hours</th>
+                        <th>Avg / Day</th>
+                        <th>Late In</th>
+                        <th>First In</th>
+                        <th>Last Out</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (Model.Summaries == null || !Model.Summaries.Any())
                     {
                         <tr>
-                            <td colspan="8" class="py-4 text-center text-muted">No attendance data found for this period.</td>
+                            <td colspan="8" class="py-5 text-muted text-center">
+                                <div class="mb-2"><i class="bi bi-calendar-x fs-3"></i></div>
+                                <div class="fw-semibold text-dark mb-1">No attendance data found</div>
+                                <div class="small">Try adjusting the date range or employee filter.</div>
+                            </td>
                         </tr>
                     }
                     else
@@ -162,75 +295,71 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                         @foreach (var s in Model.Summaries)
                         {
                             <tr>
-                                <td class="text-center">
-                                    <div class="fw-semibold">@s.EmployeeName</div>
+                                <td class="text-start">
+                                    <div class="fw-bold text-dark">@s.EmployeeName</div>
                                     <div class="small text-muted">@@@s.Username</div>
                                 </td>
-                                <td class="text-center"><span class="badge bg-secondary-subtle text-dark">@s.RoleName</span></td>
-                                <td class="text-center fw-bold text-success">@s.PresentDays</td>
-                                <td class="text-center fw-bold text-primary">@s.TotalWorkingHours hrs</td>
-                                <td class="text-center">@s.AvgWorkingHours hrs</td>
-                                <td class="text-center">
+                                <td><span class="badge bg-secondary-subtle text-dark border">@s.RoleName</span></td>
+                                <td class="fw-bold text-success">@s.PresentDays</td>
+                                <td class="fw-bold text-primary">@s.TotalWorkingHours hrs</td>
+                                <td>@s.AvgWorkingHours hrs</td>
+                                <td>
                                     @if (s.LateCheckIns > 0)
                                     {
-                                        <span class="badge bg-warning-subtle text-warning-emphasis">@s.LateCheckIns</span>
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">@s.LateCheckIns</span>
                                     }
                                     else
                                     {
                                         <span class="text-muted">0</span>
                                     }
                                 </td>
-                                <td class="text-center small">@s.FirstCheckInIst</td>
-                                <td class="text-center small">@s.LastCheckOutIst</td>
+                                <td class="small">@s.FirstCheckInIst</td>
+                                <td class="small">@s.LastCheckOutIst</td>
                             </tr>
                         }
                     }
                 </tbody>
             </table>
-            </div>
-            @{
-    int mPage = ViewBag.SummaryPageNumber is int mp ? mp : 1;
-    int mTotalPages = ViewBag.SummaryTotalPages is int mtp ? mtp : 1;
-}
-@if (mTotalPages > 1)
-{
-    <div class="card-footer bg-white d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
-        <small class="text-muted">Page <strong>@mPage</strong> of <strong>@mTotalPages</strong></small>
-        <ul class="pagination pagination-sm mb-0">
-            <li class="page-item @(mPage <= 1 ? "disabled" : "")">
-                <a class="page-link"
-                   asp-controller="Attendance"
-                   asp-action="MonthlyReport"
-                   asp-route-employeeId="@Model.SelectedUserId"
-                   asp-route-fromDate="@Model.FromDate"
-                   asp-route-toDate="@Model.ToDate"
-                   asp-route-page="@(mPage - 1)">Prev</a>
-            </li>
-            @for (int p = 1; p <= mTotalPages; p++)
-            {
-                <li class="page-item @(p == mPage ? "active" : "")">
-                    <a class="page-link"
-                       asp-controller="Attendance"
-                       asp-action="MonthlyReport"
-                       asp-route-employeeId="@Model.SelectedUserId"
-                       asp-route-fromDate="@Model.FromDate"
-                       asp-route-toDate="@Model.ToDate"
-                       asp-route-page="@p">@p</a>
-                </li>
-            }
-            <li class="page-item @(mPage >= mTotalPages ? "disabled" : "")">
-                <a class="page-link"
-                   asp-controller="Attendance"
-                   asp-action="MonthlyReport"
-                   asp-route-employeeId="@Model.SelectedUserId"
-                   asp-route-fromDate="@Model.FromDate"
-                   asp-route-toDate="@Model.ToDate"
-                   asp-route-page="@(mPage + 1)">Next</a>
-            </li>
-        </ul>
-    </div>
-}
         </div>
+
+        @{
+            int mPage = ViewBag.SummaryPageNumber is int mp ? mp : 1;
+            int mTotalPages = ViewBag.SummaryTotalPages is int mtp ? mtp : 1;
+        }
+        @if (mTotalPages > 1)
+        {
+            <div class="mr-footer">
+                <div>
+                    Page <strong>@mPage</strong> of <strong>@mTotalPages</strong>
+                </div>
+                <nav aria-label="Summary pagination">
+                    <ul class="pagination pagination-sm">
+                        <li class="page-item @(mPage <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-controller="Attendance" asp-action="MonthlyReport"
+                               asp-route-employeeId="@Model.SelectedUserId" asp-route-fromDate="@Model.FromDate"
+                               asp-route-toDate="@Model.ToDate" asp-route-page="@(mPage - 1)">
+                                <i class="bi bi-chevron-left"></i>
+                            </a>
+                        </li>
+                        @for (int p = 1; p <= mTotalPages; p++)
+                        {
+                            <li class="page-item @(p == mPage ? "active" : "")">
+                                <a class="page-link" asp-controller="Attendance" asp-action="MonthlyReport"
+                                   asp-route-employeeId="@Model.SelectedUserId" asp-route-fromDate="@Model.FromDate"
+                                   asp-route-toDate="@Model.ToDate" asp-route-page="@p">@p</a>
+                            </li>
+                        }
+                        <li class="page-item @(mPage >= mTotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-controller="Attendance" asp-action="MonthlyReport"
+                               asp-route-employeeId="@Model.SelectedUserId" asp-route-fromDate="@Model.FromDate"
+                               asp-route-toDate="@Model.ToDate" asp-route-page="@(mPage + 1)">
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            </div>
+        }
     </div>
 </div>
 
@@ -252,16 +381,16 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                         {
                             label: 'Working Hours',
                             data: hours,
-                            backgroundColor: 'rgba(47, 91, 234, 0.78)',
-                            borderRadius: 6,
+                            backgroundColor: 'rgba(29, 78, 216, 0.78)',
+                            borderRadius: 8,
                             yAxisID: 'y'
                         },
                         {
                             label: 'Present Employees',
                             data: presentCounts,
                             type: 'line',
-                            borderColor: '#16a34a',
-                            backgroundColor: '#16a34a',
+                            borderColor: '#059669',
+                            backgroundColor: '#059669',
                             tension: 0.3,
                             yAxisID: 'y1'
                         }
@@ -270,6 +399,7 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top' } },
                     scales: {
                         y: { beginAtZero: true, title: { display: true, text: 'Hours' } },
                         y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Employees' } }
@@ -290,12 +420,14 @@ var chartJson = JsonSerializer.Serialize(Model.DailyChart ?? new List<Multiverse
                     labels: ['On-Time Check-Ins', 'Late Check-Ins'],
                     datasets: [{
                         data: [onTimeIns, lateIns],
-                        backgroundColor: ['#16a34a', '#ea580c']
+                        backgroundColor: ['#059669', '#d97706'],
+                        borderWidth: 0
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    cutout: '62%',
                     plugins: { legend: { position: 'bottom' } }
                 }
             });
