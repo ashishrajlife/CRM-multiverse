@@ -2974,7 +2974,7 @@ body:has(.app-shell) { overscroll-behavior: none; }
 
 /* -------- HEADER -------- */
 .premium-table thead th {
-    background: #BFC5F8 !important;
+    background: #aeaeaede !important;
     color: #000 !important;
     font-family: 'Roboto', sans-serif;
     font-weight: 600;
@@ -3038,7 +3038,7 @@ body:has(.app-shell) { overscroll-behavior: none; }
 }
 .premium-table thead th.sticky-col-left {
     z-index: 30 !important;
-    background: #BFC5F8 !important;
+    background: #aeaeaede !important;
     color: #000 !important;
     text-align: left !important;
     box-shadow: 6px 0 10px -6px rgba(15,23,42,.18),

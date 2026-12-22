@@ -90,14 +90,14 @@ public class FollowUpsController : Controller
     public async Task<IActionResult> Index(
         string tab = "all",
         string? search = null,
-       string? staff = null,
-string? status = null,
+        string? staff = null,
+        string? status = null,
         string sortBy = "RemarkDate",
         string sortOrder = "asc",
         int page = 1,
         int pageSize = 10,
         CancellationToken ct = default)
-    {
+       {
         tab = (tab ?? "all").ToLowerInvariant();
         if (tab != "today" && tab != "overdue" && tab != "upcoming"
             && tab != "all" && tab != "closed")
@@ -132,7 +132,9 @@ string? status = null,
         var enriched = new List<LeadRow>(raw.Count);
         foreach (var l in raw)
         {
-            bool isClosed = l.FuStatus == FollowUpStatus.Done;
+            bool isClosed =
+            l.FuStatus == FollowUpStatus.Done ||
+            string.Equals(l.LeadStatus, "Closed", StringComparison.OrdinalIgnoreCase);
             var actualDiff = (l.DueDate.Date - today).Days;
             var displayDiff = actualDiff;
             bool isOverdue = !isClosed && l.DueDate < now;
@@ -302,7 +304,13 @@ string? status = null,
                 lead.RemarkDate = null;
                 lead.LatestRemark = $"Follow-up completed on {today:dd MMM yyyy, hh:mm tt}";
                 lead.UpdatedAt = DateTime.UtcNow;
-                if (CloseLeadStatusOnDone) lead.Status = "Closed";
+                if (CloseLeadStatusOnDone)
+                {
+                    lead.Status = "Closed";
+                }
+
+                fu.Status = FollowUpStatus.Done;
+                fu.CompletedAt = DateTime.UtcNow;
 
                 await _context.SaveChangesAsync(ct);
 
@@ -422,7 +430,13 @@ string? status = null,
                     l.RemarkDate = null;
                     l.LatestRemark = $"Bulk follow-up completed on {today:dd MMM yyyy, hh:mm tt}";
                     l.UpdatedAt = DateTime.UtcNow;
-                    if (CloseLeadStatusOnDone) l.Status = "Closed Lead";
+                    if (CloseLeadStatusOnDone)
+                    {
+                        l.Status = "Closed";
+                    }
+
+                    f.Status = FollowUpStatus.Done;
+                    f.CompletedAt = DateTime.UtcNow;
                 }
             }
             else if (req.Action == "reschedule")

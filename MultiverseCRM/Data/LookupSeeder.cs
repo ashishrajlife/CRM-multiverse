@@ -43,6 +43,8 @@ public static class LookupSeeder
         Add("Status", "Visit Booked", "#f59e0b");
         Add("Status", "Visit Completed", "#14b8a6");
         Add("Status", "Under Negotiation", "#ec4899");
+         Add("Status", "Closed", "#ec4899");
+          Add("Status", "Converted", "#ec4899");
 
         Add("Priority", "Low", "#64748b");
         Add("Priority", "Medium", "#f59e0b", def: true);
