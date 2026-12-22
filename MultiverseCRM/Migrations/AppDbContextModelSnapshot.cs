@@ -224,6 +224,9 @@ namespace MultiverseCRM.Migrations
                     b.Property<int>("Impressions")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("LastWebhookSyncAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Notes")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -253,6 +256,10 @@ namespace MultiverseCRM.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("WebhookToken")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 

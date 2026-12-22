@@ -3,6 +3,7 @@
     ViewData["Title"] = "Ads & Paid Performance";
 
     var baseUrl = Url.Action("Index", "Ads")!;
+    var baseOrigin = $"{Context.Request.Scheme}://{Context.Request.Host}";
 
     string AdsPageUrl(int p, int? ps = null)
     {
@@ -13,7 +14,7 @@
             ? $"&status={Uri.EscapeDataString(Model.StatusFilter)}" : "";
         var q = !string.IsNullOrWhiteSpace(Model.Search)
             ? $"&search={Uri.EscapeDataString(Model.Search)}" : "";
-        return $"{baseUrl}?tab=ads{plat}{st}{q}&page={p}&pageSize={size}";
+        return $"{baseUrl}?{plat}{st}{q}&page={p}&pageSize={size}".Replace("?&", "?").TrimEnd('&');
     }
 
     var adsTotalPages = Math.Max(1, (int)Math.Ceiling(Model.TotalCount / (double)Math.Max(1, Model.PageSize)));
@@ -23,29 +24,6 @@
     var hasActiveFilters = (!string.IsNullOrWhiteSpace(Model.PlatformFilter) && Model.PlatformFilter != "All")
                         || (!string.IsNullOrWhiteSpace(Model.StatusFilter) && Model.StatusFilter != "All")
                         || !string.IsNullOrWhiteSpace(Model.Search);
-
-    int accPageSize = 10;
-    if (int.TryParse(Context.Request.Query["accPageSize"], out var parsedAccPs) && parsedAccPs is 10 or 25 or 50 or 100)
-        accPageSize = parsedAccPs;
-
-    int accPage = 1;
-    if (int.TryParse(Context.Request.Query["accPage"], out var parsedAccP) && parsedAccP >= 1)
-        accPage = parsedAccP;
-
-    var accTotalCount = Model.Accounts.Count;
-    var accTotalPages = Math.Max(1, (int)Math.Ceiling(accTotalCount / (double)accPageSize));
-    accPage = Math.Min(accPage, accTotalPages);
-    var accFirstRow = accTotalCount == 0 ? 0 : (accPage - 1) * accPageSize + 1;
-    var accLastRow = Math.Min(accPage * accPageSize, accTotalCount);
-    var pagedAccounts = Model.Accounts.Skip((accPage - 1) * accPageSize).Take(accPageSize).ToList();
-
-    string AccountsPageUrl(int p, int? ps = null)
-    {
-        var size = ps ?? accPageSize;
-        return $"{baseUrl}?tab=accounts&accPage={p}&accPageSize={size}";
-    }
-
-    var baseOrigin = $"{Context.Request.Scheme}://{Context.Request.Host}";
 }
 
 <style>
@@ -58,848 +36,518 @@
         --ads-muted: #64748b;
         --ads-accent: #1d4ed8;
         --ads-accent-soft: #eff6ff;
-        --ads-radius: 12px;
+        --ads-radius: 14px;
+        --ads-success: #059669;
+        --ads-warn: #d97706;
     }
 
-    .ads-shell {
-        color: var(--ads-text);
+    .ads-shell { color: var(--ads-text); }
+
+    .ads-hero {
+        background: cornflowerblue;
+        color: white;
+        border-radius: 5px;
+        padding: 17px 17px;
+        margin-bottom: 18px;
+        box-shadow: 0 10px 30px -12px rgba(29, 78, 216, .55);
     }
 
-    .ads-header {
-        background: var(--ads-surface);
-        border: 1px solid var(--ads-border);
-        border-radius: var(--ads-radius);
-        padding: 18px 22px;
-        margin-bottom: 14px;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-    }
-
-    .ads-auto-banner {
-        background: linear-gradient(90deg, #f8fafc 0%, #eff6ff 100%);
-        border: 1px solid #dbeafe;
-        border-radius: 10px;
-        padding: 11px 16px;
-        margin-bottom: 16px;
-        font-size: 12.5px;
-        color: #1e293b;
+    .ads-hero h4 { font-weight: 800; letter-spacing: -.01em; }
+    .ads-hero .hero-chip {
+        background: rgba(255,255,255,.15);
+        border: 1px solid rgba(255,255,255,.25);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 11.5px;
+        font-weight: 600;
     }
 
     .ads-kpi {
         background: var(--ads-surface);
         border: 1px solid var(--ads-border);
         border-radius: var(--ads-radius);
-        padding: 16px;
-        text-align: center;
+        padding: 18px;
         height: 100%;
-        box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-        transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+        transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .ads-kpi::after {
+        content: '';
+        position: absolute;
+        top: 0; right: 0;
+        width: 68px; height: 68px;
+        background: radial-gradient(circle at top right, rgba(29,78,216,.08), transparent 70%);
+        border-radius: 50%;
     }
 
     .ads-kpi:hover {
-        transform: translateY(-2px);
-        border-color: #cbd5e1;
-        box-shadow: 0 8px 18px -10px rgba(15, 23, 42, .12);
+        transform: translateY(-3px);
+        border-color: #c7d2fe;
+        box-shadow: 0 12px 24px -14px rgba(15, 23, 42, .18);
     }
 
     .ads-kpi-label {
         font-size: 11px;
         font-weight: 700;
-        letter-spacing: .06em;
+        letter-spacing: .07em;
         text-transform: uppercase;
         color: var(--ads-muted);
+        display: flex;
+        align-items: center;
+        gap: 6px;
     }
 
     .ads-kpi-val {
-        font-size: 24px;
+        font-size: 26px;
         font-weight: 800;
         color: var(--ads-text);
-        margin-top: 6px;
-        line-height: 1.2;
+        margin-top: 8px;
+        line-height: 1.15;
     }
 
-    .ads-tabs .nav-link {
-        border-radius: 9px;
-        font-size: 13px;
-        font-weight: 600;
-        padding: 8px 15px;
-        color: #334155;
-        background: var(--ads-surface);
-        border: 1px solid var(--ads-border);
-        transition: all .15s ease;
-    }
-
-    .ads-tabs .nav-link:hover {
-        background: var(--ads-subtle);
-        border-color: #cbd5e1;
-    }
-
-    .ads-tabs .nav-link.active {
-        background: var(--ads-accent);
-        border-color: var(--ads-accent);
-        color: #ffffff;
-        box-shadow: 0 6px 14px -6px rgba(29, 78, 216, .45);
-    }
+    .ads-kpi-sub { font-size: 12px; color: var(--ads-muted); margin-top: 4px; }
 
     .ads-card {
         background: var(--ads-surface);
         border: 1px solid var(--ads-border);
         border-radius: var(--ads-radius);
-        box-shadow: 0 2px 8px -4px rgba(15, 23, 42, .06);
+        box-shadow: 0 2px 10px -6px rgba(15, 23, 42, .08);
         overflow: hidden;
     }
 
     .ads-grid-scroll {
-        max-height: 520px;
+        max-height: 600px;
         overflow: auto;
         scrollbar-width: thin;
         scrollbar-color: #cbd5e1 transparent;
     }
 
-    .ads-table {
-        width: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        margin-bottom: 0;
-        color: var(--ads-text);
-    }
+    .ads-grid-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .ads-grid-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
 
-    /* Strictly 14px header font size across every table */
+    .ads-table { width: 100%; border-collapse: separate; border-spacing: 0; margin-bottom: 0; }
+
     .ads-table thead th {
-        position: sticky;
-        top: 0;
-        z-index: 5;
-        background: #8ebff0;
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: .01em;
-        text-align: center;
-        vertical-align: middle;
-        padding: 11px 12px;
-        border-bottom: 1.5px solid #cbd5e1;
-        border-right: 1px solid var(--ads-border);
+        position: sticky; top: 0; z-index: 5;
+        background: linear-gradient(180deg, #eff6ff 0%, #dbeafe 100%);
+        font-size: 12.5px; font-weight: 700;
+        letter-spacing: .02em;
+        text-transform: uppercase;
+        text-align: center; vertical-align: middle;
+        padding: 12px 12px;
+        border-bottom: 2px solid #bfdbfe;
+        border-right: 1px solid #dbeafe;
         white-space: nowrap;
+        color: #1e3a8a;
     }
 
     .ads-table thead th:last-child { border-right: 0; }
 
-    /* Strictly 12px cell font size across every table */
     .ads-table tbody td {
-        font-size: 12px;
-        text-align: center;
-        vertical-align: middle;
-        padding: 10px 12px;
-        border-bottom: 1px solid #edf2f7;
-        border-right: 1px solid #f1f5f9;
+        font-size: 12.5px;
+        text-align: center; vertical-align: middle;
+        padding: 11px 12px;
+        border-bottom: 1px solid #f1f5f9;
+        border-right: 1px solid #f8fafc;
         background: var(--ads-surface);
         transition: background-color .12s ease;
     }
 
-    .ads-table tbody td code,
-    .ads-table tbody td .small,
-    .ads-table tbody td .badge,
-    .ads-table tbody td .btn,
-    .ads-table tbody td .form-control {
-        font-size: 12px;
-    }
-
     .ads-table tbody td:last-child { border-right: 0; }
-
-    .ads-table tbody tr:hover td {
-        background: var(--ads-hover);
-    }
+    .ads-table tbody tr:hover td { background: #f8fafc; }
 
     .ads-badge-platform {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        padding: 3px 10px;
-        border-radius: 999px;
-        font-size: 12px;
-        font-weight: 600;
-        background: #f1f5f9;
-        color: #1e293b;
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 4px 11px; border-radius: 999px;
+        font-size: 11.5px; font-weight: 600;
+        background: #f1f5f9; color: #1e293b;
         border: 1px solid #e2e8f0;
         white-space: nowrap;
     }
 
     .ads-footer {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 11px 16px;
-        background: var(--ads-subtle);
+        display: flex; flex-wrap: wrap; align-items: center;
+        justify-content: space-between; gap: 12px;
+        padding: 12px 16px; background: var(--ads-subtle);
         border-top: 1px solid var(--ads-border);
-        font-size: 12.5px;
-        color: #475569;
+        font-size: 12.5px; color: #475569;
     }
 
     .ads-page-size {
-        width: 74px;
-        height: 30px;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--ads-text);
-        background-color: var(--ads-surface);
-        border-color: #cbd5e1;
-        cursor: pointer;
+        width: 76px; height: 30px; font-size: 12px; font-weight: 600;
+        color: var(--ads-text); background-color: var(--ads-surface);
+        border-color: #cbd5e1; cursor: pointer;
     }
 
     .ads-footer .pagination { margin-bottom: 0; }
-
     .ads-footer .page-link {
-        color: #334155;
-        border-color: #e2e8f0;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 10px;
+        color: #334155; border-color: #e2e8f0;
+        font-size: 12px; font-weight: 600; padding: 4px 10px;
     }
-
     .ads-footer .page-item.active .page-link {
-        background-color: var(--ads-accent);
-        border-color: var(--ads-accent);
-        color: #ffffff;
+        background-color: var(--ads-accent); border-color: var(--ads-accent); color: #fff;
     }
 
-    .ads-footer .page-item.disabled .page-link {
-        color: #94a3b8;
-        background-color: var(--ads-subtle);
+    .ad-hook-wrap {
+        display: flex; align-items: center; gap: 6px;
+        background: #f8fafc; border: 1px dashed #cbd5e1;
+        border-radius: 8px; padding: 5px 8px;
+    }
+    .ad-hook-wrap code {
+        font-size: 11px; color: #1e293b;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        max-width: 220px; display: inline-block;
+    }
+
+    .hook-live-dot {
+        width: 8px; height: 8px; border-radius: 50%;
+        flex-shrink: 0;
+        transition: background .2s ease, box-shadow .2s ease;
+    }
+    .hook-live-dot.is-active { background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.18); }
+    .hook-live-dot.is-inactive { background: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,.18); }
+
+    .metric-cell .mval { font-weight: 700; font-size: 12.5px; color: var(--ads-text); }
+    .metric-cell .msub { font-size: 10.5px; color: var(--ads-muted); }
+
+    @@media (max-width: 768px) {
+        .ads-hero { padding: 16px; }
+        .ads-kpi-val { font-size: 20px; }
     }
 </style>
 
 <div class="container-fluid py-3 ads-shell">
-    <!-- Top Header -->
-    <div class="ads-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+
+    <!-- HERO -->
+    <div class="ads-hero d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
-            <div class="d-flex align-items-center gap-2">
-                <h5 class="mb-0 fw-bold">Ads &amp; Paid Performance</h5>
-                <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle pt-2">Unified Webhook Ready</span>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h4 class="mb-0">📈 Ads &amp; Paid Performance</h4>
+                <span class="hero-chip">Per-Ad Webhook</span>
+                <span class="hero-chip">Leads + Metrics</span>
             </div>
-            <small class="text-dark fw-bold">Workspace: <strong>@Model.TenantName</strong> &middot; Single webhook for leads &amp; metrics sync, spend tracking &amp; ROI</small>
+            <div class="mt-2" style="font-size: 12.5px; opacity: .92;">
+                Workspace: <strong>@Model.TenantName</strong> &middot; Har ad ka apna dedicated webhook — leads aur metrics dono ek hi URL pe.
+            </div>
         </div>
-
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <button type="button"
-                    class="btn btn-primary btn-sm px-3 py-2 rounded-3 shadow-sm"
-                    id="openCreateAdBtn"
-                    data-bs-toggle="modal"
-                    data-bs-target="#adFormModal">
-                <i class="bi bi-plus-circle me-1"></i>
-                New Ad
+            <button type="button" class="btn btn-light btn-sm px-3 py-2 rounded-3 shadow-sm fw-semibold"
+                    id="openCreateAdBtn" data-bs-toggle="modal" data-bs-target="#adFormModal">
+                <i class="bi bi-plus-circle me-1"></i> New Ad
             </button>
-
-            <button type="button"
-                    class="btn btn-primary btn-sm px-3 py-2 rounded-3 shadow-sm"
-                    data-bs-toggle="modal"
-                    data-bs-target="#newAccountModal">
-                <i class="bi bi-plug me-1"></i>
-                Add Ad Account
-            </button>
-
-            <a asp-controller="Ads"
-               asp-action="ExportExcel"
-               class="btn btn-light border btn-sm px-3 py-2 rounded-3">
-                <i class="bi bi-file-earmark-spreadsheet me-1"></i>
-                Export Excel
+            <a asp-controller="Ads" asp-action="ExportExcel"
+               class="btn btn-outline-light btn-sm px-3 py-2 rounded-3 fw-semibold">
+                <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export
             </a>
         </div>
     </div>
 
-    <!-- Automation Summary Strip -->
-    <div class="ads-auto-banner d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <i class="bi bi-lightning-charge-fill text-primary"></i>
-            <span class="fw-bold">Zero Daily Manual Work Mode:</span>
-            <span class="text-muted">One Webhook URL per Ad Account handles both incoming leads and daily/batch ad metrics automatically.</span>
-        </div>
-        @* <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" data-bs-toggle="modal" data-bs-target="#automationGuideModal">
-            <i class="bi bi-book me-1"></i>How To Setup
-        </button> *@
-    </div>
-
-    <!-- KPI Cards -->
+    <!-- KPI CARDS -->
     <div class="row g-3 mb-4">
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-lg-3">
             <div class="ads-kpi">
-                <div class="ads-kpi-label">Active Ads</div>
+                <div class="ads-kpi-label"><i class="bi bi-broadcast text-primary"></i> Active Ads</div>
                 <div class="ads-kpi-val text-primary">@Model.ActiveAdsCount</div>
-                <div class="small text-muted mt-1">@Model.TotalCount matching ad(s)</div>
+                <div class="ads-kpi-sub">@Model.TotalCount matching ad(s)</div>
             </div>
         </div>
-        <div class="col-6 col-md-3">
+        <div class="col-6 col-lg-3">
             <div class="ads-kpi">
-                <div class="ads-kpi-label">Total Ad Spend</div>
+                <div class="ads-kpi-label"><i class="bi bi-currency-rupee text-success"></i> Total Spend</div>
                 <div class="ads-kpi-val">&#8377;@Model.TotalSpend.ToString("N0")</div>
-                <div class="small text-muted mt-1">Auto-synced &amp; rolled up</div>
+                <div class="ads-kpi-sub">@Model.TotalLeads lead(s) &middot; CPL &#8377;@Model.AvgCpl.ToString("N0")</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="ads-kpi">
+                <div class="ads-kpi-label"><i class="bi bi-eye text-info"></i> Impressions</div>
+                <div class="ads-kpi-val">@Model.TotalImpressions.ToString("N0")</div>
+                <div class="ads-kpi-sub">@Model.TotalClicks.ToString("N0") clicks total</div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="ads-kpi">
+                <div class="ads-kpi-label"><i class="bi bi-graph-up-arrow text-warning"></i> Avg CTR</div>
+                <div class="ads-kpi-val">@Model.AvgCtr.ToString("0.00")%</div>
+                <div class="ads-kpi-sub">@Model.TotalLeads lead(s) captured</div>
             </div>
         </div>
     </div>
 
-    <!-- Tabs -->
-    <ul class="nav nav-pills ads-tabs mb-3 gap-2">
-        <li class="nav-item">
-            <a class="nav-link @(Model.ActiveTab == "ads" ? "active" : "")"
-               asp-controller="Ads" asp-action="Index" asp-route-tab="ads" asp-route-page="1" asp-route-pageSize="@Model.PageSize">
-                <i class="bi bi-badge-ad me-1"></i> Ads &amp; Creatives
-            </a>
-        </li>
-        <li class="nav-item">
-            <a class="nav-link @(Model.ActiveTab == "accounts" ? "active" : "")"
-               asp-controller="Ads" asp-action="Index" asp-route-tab="accounts" asp-route-accPage="1" asp-route-accPageSize="@accPageSize">
-                <i class="bi bi-wallet2 me-1"></i> Ad Accounts (@accTotalCount)
-            </a>
-        </li>
-    </ul>
-
-    @if (Model.ActiveTab == "ads")
-    {
-        <div class="ads-card mb-3">
-            <!-- Filter Bar -->
-            <div class="p-3 border-bottom bg-light-subtle">
-                <form method="get" asp-controller="Ads" asp-action="Index" class="row g-2 align-items-end">
-                    <input type="hidden" name="tab" value="ads" />
-                    <input type="hidden" name="page" value="1" />
-                    <input type="hidden" name="pageSize" value="@Model.PageSize" />
-                    <div class="col-12 col-md-4">
-                        <label class="form-label small fw-semibold mb-1">Search Ad / Ad Set / Ad ID / Project</label>
-                        <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm" placeholder="Search ad name, ad set, ad ID or project..." />
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small fw-semibold mb-1">Platform</label>
-                        <select name="platform" class="form-select form-select-sm">
-                            <option value="All" selected="@(string.IsNullOrWhiteSpace(Model.PlatformFilter) || Model.PlatformFilter == "All")">All Platforms</option>
-                            <option value="Meta Ads" selected="@(Model.PlatformFilter == "Meta Ads")">Meta Ads (Facebook &amp; Instagram)</option>
-                            <option value="Google Ads" selected="@(Model.PlatformFilter == "Google Ads")">Google Ads (Search &amp; Display)</option>
-                            <option value="YouTube" selected="@(Model.PlatformFilter == "YouTube")">YouTube Ads</option>
-                            <option value="LinkedIn" selected="@(Model.PlatformFilter == "LinkedIn")">LinkedIn Ads</option>
-                            <option value="WhatsApp" selected="@(Model.PlatformFilter == "WhatsApp")">WhatsApp Marketing</option>
-                            <option value="99acres" selected="@(Model.PlatformFilter == "99acres")">99acres</option>
-                            <option value="Magicbricks" selected="@(Model.PlatformFilter == "Magicbricks")">Magicbricks</option>
-                            <option value="Housing.com" selected="@(Model.PlatformFilter == "Housing.com")">Housing.com</option>
-                            <option value="NoBroker" selected="@(Model.PlatformFilter == "NoBroker")">NoBroker</option>
-                            <option value="OLX" selected="@(Model.PlatformFilter == "OLX")">OLX</option>
-                            <option value="Justdial" selected="@(Model.PlatformFilter == "Justdial")">Justdial</option>
-                            <option value="Website" selected="@(Model.PlatformFilter == "Website")">Website / Landing Page</option>
-                            <option value="Google Business Profile" selected="@(Model.PlatformFilter == "Google Business Profile")">Google Business Profile</option>
-                            <option value="Offline" selected="@(Model.PlatformFilter == "Offline")">Offline Marketing</option>
-                            <option value="Other" selected="@(Model.PlatformFilter == "Other")">Other</option>
-                        </select>
-                    </div>
-                    <div class="col-6 col-md-3">
-                        <label class="form-label small fw-semibold mb-1">Status</label>
-                        <select name="status" class="form-select form-select-sm">
-                            <option value="All" selected="@(string.IsNullOrWhiteSpace(Model.StatusFilter) || Model.StatusFilter == "All")">All Statuses</option>
-                            <option value="Active" selected="@(Model.StatusFilter == "Active")">Active</option>
-                            <option value="Paused" selected="@(Model.StatusFilter == "Paused")">Paused</option>
-                            <option value="Draft" selected="@(Model.StatusFilter == "Draft")">Draft</option>
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-2 d-flex gap-1">
-                        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
-                            <i class="bi bi-funnel me-1"></i> Apply
-                        </button>
-                        @if (hasActiveFilters)
-                        {
-                            <a asp-controller="Ads" asp-action="Index" asp-route-tab="ads" asp-route-pageSize="@Model.PageSize"
-                               class="btn btn-outline-secondary btn-sm" title="Reset filters">
-                                <i class="bi bi-x-lg"></i>
-                            </a>
-                        }
-                    </div>
-                </form>
-            </div>
-
-            <!-- Table 1: Ads & Creatives -->
-            <div class="ads-grid-scroll">
-                <table class="ads-table" id="adsTable">
-                    <thead>
-                        <tr>
-                            <th style="width:54px;">S.No</th>
-                            <th>Ad &amp; Ad Set</th>
-                            <th>Platform</th>
-                            <th>Project</th>
-                            <th>Spend</th>
-                            <th>Views</th>
-                            <th>CTR</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (!Model.Ads.Any())
-                        {
-                            <tr>
-                                <td colspan="11" class="py-5 text-muted">
-                                    @if (hasActiveFilters)
-                                    {
-                                        <div>No ads match your current filter.</div>
-                                        <a asp-controller="Ads" asp-action="Index" asp-route-tab="ads" class="btn btn-sm btn-outline-primary mt-2">
-                                            Clear Filters
-                                        </a>
-                                    }
-                                    else
-                                    {
-                                        <div>No ads created yet. Click <strong>+ New Ad</strong> or sync via automation webhook.</div>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                        else
-                        {
-                            var sno = adsFirstRow;
-                            foreach (var a in Model.Ads)
-                            {
-                                var isActive = string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase);
-                                var payload = System.Text.Json.JsonSerializer.Serialize(new
-                                {
-                                    id = a.Id,
-                                    adName = a.AdName,
-                                    platform = a.Platform,
-                                    adSetName = a.AdSetName ?? "",
-                                    externalAdId = a.ExternalAdId ?? "",
-                                    adAccountId = a.AdAccountId,
-                                    projectId = a.ProjectId,
-                                    status = a.Status,
-                                    dailyBudget = a.DailyBudget,
-                                    totalSpend = a.TotalSpend,
-                                    impressions = a.Impressions,
-                                    clicks = a.Clicks,
-                                    creativeUrl = a.CreativeUrl ?? "",
-                                    notes = a.Notes ?? "",
-                                    startDate = a.StartDate?.ToString("yyyy-MM-dd") ?? "",
-                                    endDate = a.EndDate?.ToString("yyyy-MM-dd") ?? ""
-                                });
-                                <tr>
-                                    <td class="fw-semibold">@(sno++).</td>
-                                    <td class="text-start">
-                                        <div class="fw-semibold">@a.AdName</div>
-                                        <div class="small text-muted">
-                                            @(string.IsNullOrWhiteSpace(a.AdSetName) ? "No Ad Set" : a.AdSetName)
-                                            @if (!string.IsNullOrWhiteSpace(a.ExternalAdId))
-                                            {
-                                                <span> &middot; Ad ID: <code>@a.ExternalAdId</code></span>
-                                            }
-                                        </div>
-                                        @if (!string.IsNullOrWhiteSpace(a.AccountName))
-                                        {
-                                            <div class="small text-muted"><i class="bi bi-wallet2 me-1"></i>@a.AccountName</div>
-                                        }
-                                    </td>
-                                    <td><span class="ads-badge-platform">@a.Platform</span></td>
-                                    <td>@a.ProjectName</td>
-                                    <td>
-                                        <div class="fw-semibold">&#8377;@a.TotalSpend.ToString("N0")</div>
-                                        @if (a.DailyBudget > 0)
-                                        {
-                                            <div class="small text-muted">Daily: &#8377;@a.DailyBudget.ToString("N0")</div>
-                                        }
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold">@a.Impressions.ToString("N0")</div>
-                                        <div class="small text-muted">@a.Clicks.ToString("N0") clicks</div>
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold">@a.Ctr.ToString("0.00")%</div>
-                                        <div class="small text-muted">Click rate</div>
-                                    </td>
-                                    <td>
-                                        @if (isActive)
-                                        {
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
-                                        }
-                                        else if (string.Equals(a.Status, "Draft", StringComparison.OrdinalIgnoreCase))
-                                        {
-                                            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Draft</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary-subtle text-secondary border">Paused</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <div class="d-inline-flex gap-1">
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-secondary btn-log-spend"
-                                                    data-ad-id="@a.Id"
-                                                    data-ad-name="@a.AdName"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#logSpendModal"
-                                                    title="Manual Adjustment (Optional)">
-                                                <i class="bi bi-sliders"></i>
-                                            </button>
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-primary btn-edit-ad"
-                                                    data-ad="@payload"
-                                                    data-bs-toggle="modal"
-                                                    data-bs-target="#adFormModal"
-                                                    title="Edit ad">
-                                                <i class="bi bi-pencil"></i>
-                                            </button>
-                                            <form method="post" asp-controller="Ads" asp-action="ToggleAdStatus" class="d-inline">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="id" value="@a.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle status">
-                                                    @(isActive ? "Pause" : "Activate")
-                                                </button>
-                                            </form>
-                                            <form method="post" asp-controller="Ads" asp-action="DeleteAd" class="d-inline" onsubmit="return confirm('Delete this ad?');">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="id" value="@a.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete ad">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination Footer (Table 1) -->
-            <div class="ads-footer">
-                <div>
-                    Showing <strong>@adsFirstRow</strong>&ndash;<strong>@adsLastRow</strong>
-                    of <strong>@Model.TotalCount</strong>
-                    @if (adsTotalPages > 1)
+    <div class="ads-card mb-3">
+        <!-- Filter Bar -->
+        <div class="p-3 border-bottom" style="background: #f8fafc;">
+            <form method="get" asp-controller="Ads" asp-action="Index" class="row g-2 align-items-end">
+                <input type="hidden" name="page" value="1" />
+                <input type="hidden" name="pageSize" value="@Model.PageSize" />
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Search</label>
+                    <input type="text" name="search" value="@Model.Search" class="form-control form-control-sm"
+                           placeholder="Ad name, ad set, ad ID or project..." />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Platform</label>
+                    <select name="platform" class="form-select form-select-sm">
+                        <option value="All" selected="@(string.IsNullOrWhiteSpace(Model.PlatformFilter) || Model.PlatformFilter == "All")">All Platforms</option>
+                        <option value="Meta Ads" selected="@(Model.PlatformFilter == "Meta Ads")">Meta Ads</option>
+                        <option value="Google Ads" selected="@(Model.PlatformFilter == "Google Ads")">Google Ads</option>
+                        <option value="YouTube" selected="@(Model.PlatformFilter == "YouTube")">YouTube</option>
+                        <option value="LinkedIn" selected="@(Model.PlatformFilter == "LinkedIn")">LinkedIn</option>
+                        <option value="WhatsApp" selected="@(Model.PlatformFilter == "WhatsApp")">WhatsApp</option>
+                        <option value="Website" selected="@(Model.PlatformFilter == "Website")">Website</option>
+                        <option value="Offline" selected="@(Model.PlatformFilter == "Offline")">Offline</option>
+                        <option value="Other" selected="@(Model.PlatformFilter == "Other")">Other</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="All" selected="@(string.IsNullOrWhiteSpace(Model.StatusFilter) || Model.StatusFilter == "All")">All Statuses</option>
+                        <option value="Active" selected="@(Model.StatusFilter == "Active")">Active</option>
+                        <option value="Paused" selected="@(Model.StatusFilter == "Paused")">Paused</option>
+                        <option value="Draft" selected="@(Model.StatusFilter == "Draft")">Draft</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">
+                        <i class="bi bi-funnel me-1"></i> Apply
+                    </button>
+                    @if (hasActiveFilters)
                     {
-                        <span>(page @Model.Page of @adsTotalPages)</span>
+                        <a asp-controller="Ads" asp-action="Index" asp-route-pageSize="@Model.PageSize"
+                           class="btn btn-outline-secondary btn-sm" title="Reset">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
                     }
-                </div>
-
-                <div class="d-flex align-items-center gap-3 flex-wrap">
-                    <form method="get" asp-controller="Ads" asp-action="Index" class="d-flex align-items-center gap-2">
-                        <input type="hidden" name="tab" value="ads" />
-                        <input type="hidden" name="page" value="1" />
-                        @if (!string.IsNullOrWhiteSpace(Model.PlatformFilter))
-                        {
-                            <input type="hidden" name="platform" value="@Model.PlatformFilter" />
-                        }
-                        @if (!string.IsNullOrWhiteSpace(Model.StatusFilter))
-                        {
-                            <input type="hidden" name="status" value="@Model.StatusFilter" />
-                        }
-                        @if (!string.IsNullOrWhiteSpace(Model.Search))
-                        {
-                            <input type="hidden" name="search" value="@Model.Search" />
-                        }
-                        <span class="text-muted text-nowrap">Show</span>
-                        <select name="pageSize" class="form-select form-select-sm ads-page-size" onchange="this.form.submit()">
-                            <option value="10" selected="@(Model.PageSize == 10)">10</option>
-                            <option value="25" selected="@(Model.PageSize == 25)">25</option>
-                            <option value="50" selected="@(Model.PageSize == 50)">50</option>
-                            <option value="100" selected="@(Model.PageSize == 100)">100</option>
-                        </select>
-                        <span class="text-muted text-nowrap">entries</span>
-                    </form>
-
-                    @if (adsTotalPages > 1)
-                    {
-                        var startPage = Math.Max(1, Model.Page - 2);
-                        var endPage = Math.Min(adsTotalPages, Model.Page + 2);
-
-                        <nav aria-label="Ads pagination">
-                            <ul class="pagination pagination-sm">
-                                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
-                                    <a class="page-link" href="@AdsPageUrl(1)" aria-label="First"><i class="bi bi-chevron-double-left"></i></a>
-                                </li>
-                                <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
-                                    <a class="page-link" href="@AdsPageUrl(Model.Page - 1)" aria-label="Previous"><i class="bi bi-chevron-left"></i></a>
-                                </li>
-
-                                @if (startPage > 1)
-                                {
-                                    <li class="page-item"><a class="page-link" href="@AdsPageUrl(1)">1</a></li>
-                                    if (startPage > 2)
-                                    {
-                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
-                                    }
-                                }
-
-                                @for (int p = startPage; p <= endPage; p++)
-                                {
-                                    <li class="page-item @(p == Model.Page ? "active" : "")">
-                                        <a class="page-link" href="@AdsPageUrl(p)">@p</a>
-                                    </li>
-                                }
-
-                                @if (endPage < adsTotalPages)
-                                {
-                                    if (endPage < adsTotalPages - 1)
-                                    {
-                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
-                                    }
-                                    <li class="page-item"><a class="page-link" href="@AdsPageUrl(adsTotalPages)">@adsTotalPages</a></li>
-                                }
-
-                                <li class="page-item @(Model.Page == adsTotalPages ? "disabled" : "")">
-                                    <a class="page-link" href="@AdsPageUrl(Model.Page + 1)" aria-label="Next"><i class="bi bi-chevron-right"></i></a>
-                                </li>
-                                <li class="page-item @(Model.Page == adsTotalPages ? "disabled" : "")">
-                                    <a class="page-link" href="@AdsPageUrl(adsTotalPages)" aria-label="Last"><i class="bi bi-chevron-double-right"></i></a>
-                                </li>
-                            </ul>
-                        </nav>
-                    }
-                </div>
-            </div>
-        </div>
-    }
-    else
-    {
-        <div class="ads-card">
-            <!-- Table 2: Ad Accounts & Unified Webhook -->
-            <div class="ads-grid-scroll">
-                <table class="ads-table" id="adAccountsTable">
-                    <thead>
-                        <tr>
-                            <th style="width:54px;">S.No</th>
-                            <th>Account Name</th>
-                            <th>Platform</th>
-                            <th>External ID</th>
-                            <th>Unified Webhook URL (Leads + Metrics)</th>
-                            <th>Last Sync</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (!pagedAccounts.Any())
-                        {
-                            <tr>
-                                <td colspan="8" class="py-5 text-muted">
-                                    No ad accounts connected yet. Click <strong>Add Ad Account</strong> above to create one and get a single Webhook URL.
-                                </td>
-                            </tr>
-                        }
-                        else
-                        {
-                            var accSno = accFirstRow;
-                            foreach (var acc in pagedAccounts)
-                            {
-                                var unifiedHookUrl = $"{baseOrigin}/api/ads/webhook/{acc.WebhookToken}";
-                                <tr>
-                                    <td class="fw-semibold">@(accSno++).</td>
-                                    <td class="fw-semibold text-start">@acc.AccountName</td>
-                                    <td><span class="ads-badge-platform">@acc.Platform</span></td>
-                                    <td class="font-monospace">@(string.IsNullOrWhiteSpace(acc.ExternalAccountId) ? "-" : acc.ExternalAccountId)</td>
-                                    <td style="min-width: 340px;">
-                                        <div class="input-group input-group-sm">
-                                            <input type="text" class="form-control font-monospace bg-light" value="@unifiedHookUrl" readonly id="ad_wh_@acc.Id" />
-                                            <button type="button" class="btn btn-outline-primary" onclick="copyAdWebhook('ad_wh_@acc.Id', this)">
-                                                <i class="bi bi-clipboard"></i> Copy
-                                            </button>
-                                        </div>
-                                        <div class="text-start text-muted mt-1" style="font-size: 11px;">
-                                            Accepts both Lead &amp; Metrics JSON payloads
-                                        </div>
-                                    </td>
-                                    <td class="text-nowrap text-muted">
-                                        @(acc.LastSyncedAt.HasValue ? acc.LastSyncedAt.Value.ToLocalTime().ToString("dd MMM, hh:mm tt") : "Never")
-                                    </td>
-                                    <td>
-                                        <span class="badge @(acc.IsActive ? "bg-success-subtle text-success border border-success-subtle" : "bg-secondary-subtle text-secondary border")">
-                                            @(acc.IsActive ? "Active" : "Inactive")
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div class="d-inline-flex gap-1">
-                                            <form method="post" asp-controller="Ads" asp-action="ToggleAccountStatus" class="d-inline">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="id" value="@acc.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-secondary">
-                                                    @(acc.IsActive ? "Disable" : "Enable")
-                                                </button>
-                                            </form>
-                                            <form method="post" asp-controller="Ads" asp-action="DeleteAccount" class="d-inline" onsubmit="return confirm('Remove this ad account?');">
-                                                @Html.AntiForgeryToken()
-                                                <input type="hidden" name="id" value="@acc.Id" />
-                                                <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                    <i class="bi bi-trash"></i>
-                                                </button>
-                                            </form>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                        }
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination Footer (Table 2) -->
-            <div class="ads-footer">
-                <div>
-                    Showing <strong>@accFirstRow</strong>&ndash;<strong>@accLastRow</strong>
-                    of <strong>@accTotalCount</strong>
-                    @if (accTotalPages > 1)
-                    {
-                        <span>(page @accPage of @accTotalPages)</span>
-                    }
-                </div>
-
-                <div class="d-flex align-items-center gap-3 flex-wrap">
-                    <form method="get" asp-controller="Ads" asp-action="Index" class="d-flex align-items-center gap-2">
-                        <input type="hidden" name="tab" value="accounts" />
-                        <input type="hidden" name="accPage" value="1" />
-                        <span class="text-muted text-nowrap">Show</span>
-                        <select name="accPageSize" class="form-select form-select-sm ads-page-size" onchange="this.form.submit()">
-                            <option value="10" selected="@(accPageSize == 10)">10</option>
-                            <option value="25" selected="@(accPageSize == 25)">25</option>
-                            <option value="50" selected="@(accPageSize == 50)">50</option>
-                            <option value="100" selected="@(accPageSize == 100)">100</option>
-                        </select>
-                        <span class="text-muted text-nowrap">entries</span>
-                    </form>
-
-                    @if (accTotalPages > 1)
-                    {
-                        var aStart = Math.Max(1, accPage - 2);
-                        var aEnd = Math.Min(accTotalPages, accPage + 2);
-
-                        <nav aria-label="Ad accounts pagination">
-                            <ul class="pagination pagination-sm">
-                                <li class="page-item @(accPage == 1 ? "disabled" : "")">
-                                    <a class="page-link" href="@AccountsPageUrl(1)" aria-label="First"><i class="bi bi-chevron-double-left"></i></a>
-                                </li>
-                                <li class="page-item @(accPage == 1 ? "disabled" : "")">
-                                    <a class="page-link" href="@AccountsPageUrl(accPage - 1)" aria-label="Previous"><i class="bi bi-chevron-left"></i></a>
-                                </li>
-
-                                @if (aStart > 1)
-                                {
-                                    <li class="page-item"><a class="page-link" href="@AccountsPageUrl(1)">1</a></li>
-                                    if (aStart > 2)
-                                    {
-                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
-                                    }
-                                }
-
-                                @for (int p = aStart; p <= aEnd; p++)
-                                {
-                                    <li class="page-item @(p == accPage ? "active" : "")">
-                                        <a class="page-link" href="@AccountsPageUrl(p)">@p</a>
-                                    </li>
-                                }
-
-                                @if (aEnd < accTotalPages)
-                                {
-                                    if (aEnd < accTotalPages - 1)
-                                    {
-                                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
-                                    }
-                                    <li class="page-item"><a class="page-link" href="@AccountsPageUrl(accTotalPages)">@accTotalPages</a></li>
-                                }
-
-                                <li class="page-item @(accPage == accTotalPages ? "disabled" : "")">
-                                    <a class="page-link" href="@AccountsPageUrl(accPage + 1)" aria-label="Next"><i class="bi bi-chevron-right"></i></a>
-                                </li>
-                                <li class="page-item @(accPage == accTotalPages ? "disabled" : "")">
-                                    <a class="page-link" href="@AccountsPageUrl(accTotalPages)" aria-label="Last"><i class="bi bi-chevron-double-right"></i></a>
-                                </li>
-                            </ul>
-                        </nav>
-                    }
-                </div>
-            </div>
-        </div>
-    }
-</div>
-
-<!-- Automation Guide Modal -->
-<div class="modal fade" id="automationGuideModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg">
-            <div class="modal-header bg-light">
-                <h5 class="modal-title fw-bold">
-                    <i class="bi bi-lightning-charge-fill text-primary me-2"></i>
-                    Unified Ads Webhook Guide
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" style="font-size: 12.5px;">
-                <p class="text-muted mb-3">
-                    Each Ad Account gives you <strong>one Webhook URL</strong>. Send lead enquiries or ad performance metrics to that same URL and CRM handles both automatically.
-                </p>
-                <div class="bg-light border rounded-3 p-3">
-                    <div class="mb-3 pb-2 border-bottom">
-                        <div class="fw-bold text-dark mb-1">1. Create Ad Account &amp; Copy Single Webhook URL</div>
-                        Go to <strong>Ad Accounts &rarr; Add Ad Account</strong> and copy the generated <strong>Unified Webhook URL</strong>.
-                    </div>
-                    <div class="mb-3 pb-2 border-bottom">
-                        <div class="fw-bold text-dark mb-1">2. Create Ads &amp; Set Ad ID</div>
-                        Add your ad under <strong>New Ad</strong> and set <strong>Ad ID</strong> so incoming leads and metrics map automatically to the right ad.
-                    </div>
-                    <div class="mb-2">
-                        <div class="fw-bold text-dark mb-1">3. POST Lead or Metrics JSON to the Same URL</div>
-                        <div class="mb-1"><strong>Lead payload example:</strong> <code>{"fullName":"Rahul Verma","phone":"9876543210","adId":"ad_101"}</code></div>
-                        <div><strong>Metrics payload example:</strong> <code>{"items":[{"externalAdId":"ad_101","spend":1250,"impressions":9400,"clicks":210}]}</code></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Add Ad Account Modal -->
-<div class="modal fade" id="newAccountModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg">
-            <form method="post" asp-controller="Ads" asp-action="CreateAccount">
-                @Html.AntiForgeryToken()
-                <div class="modal-header bg-light">
-                    <h6 class="modal-title mb-0 fw-bold">Add Ad Account</h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Account Name</label>
-                        <input type="text" name="accountName" class="form-control form-control-sm" placeholder="e.g., Main Meta Business Account" required />
-                    </div>
-                    <div class="row g-2 mb-2 p-2">
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold">Platform</label>
-                            <select name="platform" class="form-select form-select-sm">
-                                <option value="Meta Ads">Meta Ads (Facebook &amp; Instagram)</option>
-                                <option value="Google Ads">Google Ads (Search &amp; Display)</option>
-                                <option value="YouTube">YouTube Ads</option>
-                                <option value="LinkedIn">LinkedIn Ads</option>
-                                <option value="WhatsApp">WhatsApp Marketing</option>
-                                <option value="99acres">99acres</option>
-                                <option value="Magicbricks">Magicbricks</option>
-                                <option value="Housing.com">Housing.com</option>
-                                <option value="NoBroker">NoBroker</option>
-                                <option value="OLX">OLX</option>
-                                <option value="Justdial">Justdial</option>
-                                <option value="Website">Website / Landing Page</option>
-                                <option value="Google Business Profile">Google Business Profile</option>
-                                <option value="Offline">Offline Marketing</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold">External Account ID <span class="text-muted fw-normal">(Optional)</span></label>
-                            <input type="text" name="externalAccountId" class="form-control form-control-sm" placeholder="Optional — e.g., act_123456789" />
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Currency</label>
-                        <input type="text" name="currency" value="INR" class="form-control form-control-sm" />
-                    </div>
-                </div>
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm">Save Account</button>
                 </div>
             </form>
         </div>
+
+        <!-- Ads Table -->
+        <div class="ads-grid-scroll">
+            <table class="ads-table" id="adsTable">
+                <thead>
+                    <tr>
+                        <th style="width:52px;">#</th>
+                        <th style="min-width: 220px;">Ad &amp; Ad Set</th>
+                        <th>Platform</th>
+                        <th style="min-width: 280px;">Webhook URL (Leads + Metrics)</th>
+                        <th>Spend</th>
+                        <th>Impressions</th>
+                        <th>Clicks</th>
+                        <th>CTR</th>
+                        <th>Leads</th>
+                        <th>CPL</th>
+                        <th>Status</th>
+                        <th style="min-width: 200px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Ads.Any())
+                    {
+                        <tr>
+                            <td colspan="12" class="py-5 text-muted">
+                                @if (hasActiveFilters)
+                                {
+                                    <div>No ads match your filter.</div>
+                                    <a asp-controller="Ads" asp-action="Index" class="btn btn-sm btn-outline-primary mt-2">Clear Filters</a>
+                                }
+                                else
+                                {
+                                    <div>No ads created yet. Click <strong>+ New Ad</strong> — har ad ke saath webhook URL automatic ban jayega.</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        var sno = adsFirstRow;
+                        foreach (var a in Model.Ads)
+                        {
+                            var isActive = string.Equals(a.Status, "Active", StringComparison.OrdinalIgnoreCase);
+                            var adHookUrl = $"{baseOrigin}/api/ads/webhook/ad/{a.WebhookToken}";
+                            var payload = System.Text.Json.JsonSerializer.Serialize(new
+                            {
+                                id = a.Id,
+                                adName = a.AdName,
+                                platform = a.Platform,
+                                adSetName = a.AdSetName ?? "",
+                                externalAdId = a.ExternalAdId ?? "",
+                                projectId = a.ProjectId,
+                                status = a.Status,
+                                dailyBudget = a.DailyBudget,
+                                creativeUrl = a.CreativeUrl ?? "",
+                                notes = a.Notes ?? "",
+                                startDate = a.StartDate?.ToString("yyyy-MM-dd") ?? "",
+                                endDate = a.EndDate?.ToString("yyyy-MM-dd") ?? "",
+                                webhookToken = a.WebhookToken
+                            });
+                            <tr>
+                                <td class="fw-semibold text-muted">@(sno++).</td>
+                                <td class="text-start">
+                                    <div class="fw-semibold">@a.AdName</div>
+                                    <div class="small text-muted">
+                                        @(string.IsNullOrWhiteSpace(a.AdSetName) ? "No Ad Set" : a.AdSetName)
+                                        @if (!string.IsNullOrWhiteSpace(a.ExternalAdId))
+                                        {
+                                            <span> &middot; ID: <code>@a.ExternalAdId</code></span>
+                                        }
+                                    </div>
+                                </td>
+                                <td><span class="ads-badge-platform">@a.Platform</span></td>
+                                <td>
+                                    <div class="ad-hook-wrap">
+                                        <span class="hook-live-dot @(isActive ? "is-active" : "is-inactive")"></span>
+                                        <code title="@adHookUrl">@adHookUrl</code>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary py-0 px-2"
+                                                onclick="copyAdWebhook('ad_hook_@a.Id', this)"
+                                                title="Copy webhook URL">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                        <input type="text" id="ad_hook_@a.Id" value="@adHookUrl" style="position:absolute; left:-9999px;" readonly />
+                                    </div>
+                                    <div class="text-muted mt-1" style="font-size: 10.5px;">
+                                        Accepts both Lead &amp; Metrics JSON payloads
+                                    </div>
+                                </td>
+                                <td class="metric-cell">
+                                    <div class="mval">&#8377;@a.TotalSpend.ToString("N0")</div>
+                                    @if (a.DailyBudget > 0)
+                                    {
+                                        <div class="msub">Daily: &#8377;@a.DailyBudget.ToString("N0")</div>
+                                    }
+                                </td>
+                                <td class="metric-cell">
+                                    <div class="mval">@a.Impressions.ToString("N0")</div>
+                                </td>
+                                <td class="metric-cell">
+                                    <div class="mval">@a.Clicks.ToString("N0")</div>
+                                </td>
+                                <td class="metric-cell">
+                                    <div class="mval">@a.Ctr.ToString("0.00")%</div>
+                                </td>
+                                <td class="metric-cell">
+                                    <div class="mval text-success">@a.Leads.ToString("N0")</div>
+                                </td>
+                                <td class="metric-cell">
+                                    <div class="mval">@(a.Leads > 0 ? "₹" + a.Cpl.ToString("N0") : "—")</div>
+                                </td>
+                                <td>
+                                    @if (isActive)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle">Active</span>
+                                    }
+                                    else if (string.Equals(a.Status, "Draft", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Draft</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary-subtle text-secondary border">Paused</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="d-inline-flex gap-1 flex-wrap justify-content-center">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary btn-log-spend"
+                                                data-ad-id="@a.Id"
+                                                data-ad-name="@a.AdName"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#logSpendModal"
+                                                title="Manual Adjustment">
+                                            <i class="bi bi-sliders"></i>
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary btn-edit-ad"
+                                                data-ad="@payload"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#adFormModal"
+                                                title="Edit ad">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form method="post" asp-controller="Ads" asp-action="ToggleAdStatus" class="d-inline">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@a.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                                    title="Toggle status">
+                                                <i class="bi @(isActive ? "bi-pause-fill" : "bi-play-fill")"></i>
+                                            </button>
+                                        </form>
+                                        <form method="post" asp-controller="Ads" asp-action="DeleteAd" class="d-inline" onsubmit="return confirm('Delete this ad? Its webhook URL will stop working.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@a.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete ad">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="ads-footer">
+            <div>
+                Showing <strong>@adsFirstRow</strong>&ndash;<strong>@adsLastRow</strong> of <strong>@Model.TotalCount</strong>
+                @if (adsTotalPages > 1) { <span>(page @Model.Page of @adsTotalPages)</span> }
+            </div>
+            <div class="d-flex align-items-center gap-3 flex-wrap">
+                <form method="get" asp-controller="Ads" asp-action="Index" class="d-flex align-items-center gap-2">
+                    <input type="hidden" name="page" value="1" />
+                    @if (!string.IsNullOrWhiteSpace(Model.PlatformFilter)) { <input type="hidden" name="platform" value="@Model.PlatformFilter" /> }
+                    @if (!string.IsNullOrWhiteSpace(Model.StatusFilter)) { <input type="hidden" name="status" value="@Model.StatusFilter" /> }
+                    @if (!string.IsNullOrWhiteSpace(Model.Search)) { <input type="hidden" name="search" value="@Model.Search" /> }
+                    <span class="text-muted text-nowrap">Show</span>
+                    <select name="pageSize" class="form-select form-select-sm ads-page-size" onchange="this.form.submit()">
+                        <option value="10" selected="@(Model.PageSize == 10)">10</option>
+                        <option value="25" selected="@(Model.PageSize == 25)">25</option>
+                        <option value="50" selected="@(Model.PageSize == 50)">50</option>
+                        <option value="100" selected="@(Model.PageSize == 100)">100</option>
+                    </select>
+                    <span class="text-muted text-nowrap">entries</span>
+                </form>
+
+                @if (adsTotalPages > 1)
+                {
+                    var startPage = Math.Max(1, Model.Page - 2);
+                    var endPage = Math.Min(adsTotalPages, Model.Page + 2);
+                    <nav aria-label="Ads pagination">
+                        <ul class="pagination pagination-sm">
+                            <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" href="@AdsPageUrl(1)"><i class="bi bi-chevron-double-left"></i></a></li>
+                            <li class="page-item @(Model.Page == 1 ? "disabled" : "")"><a class="page-link" href="@AdsPageUrl(Model.Page - 1)"><i class="bi bi-chevron-left"></i></a></li>
+                            @if (startPage > 1)
+                            {
+                                <li class="page-item"><a class="page-link" href="@AdsPageUrl(1)">1</a></li>
+                                if (startPage > 2) { <li class="page-item disabled"><span class="page-link">&hellip;</span></li> }
+                            }
+                            @for (int p = startPage; p <= endPage; p++)
+                            {
+                                <li class="page-item @(p == Model.Page ? "active" : "")"><a class="page-link" href="@AdsPageUrl(p)">@p</a></li>
+                            }
+                            @if (endPage < adsTotalPages)
+                            {
+                                if (endPage < adsTotalPages - 1) { <li class="page-item disabled"><span class="page-link">&hellip;</span></li> }
+                                <li class="page-item"><a class="page-link" href="@AdsPageUrl(adsTotalPages)">@adsTotalPages</a></li>
+                            }
+                            <li class="page-item @(Model.Page == adsTotalPages ? "disabled" : "")"><a class="page-link" href="@AdsPageUrl(Model.Page + 1)"><i class="bi bi-chevron-right"></i></a></li>
+                            <li class="page-item @(Model.Page == adsTotalPages ? "disabled" : "")"><a class="page-link" href="@AdsPageUrl(adsTotalPages)"><i class="bi bi-chevron-double-right"></i></a></li>
+                        </ul>
+                    </nav>
+                }
+            </div>
+        </div>
     </div>
 </div>
 
-<!-- Manual Metrics Adjustment Modal (Optional Override) -->
+<!-- Manual Adjustment Modal -->
 <div class="modal fade" id="logSpendModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
@@ -907,17 +555,18 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="adItemId" id="logSpendAdId" />
                 <div class="modal-header bg-light">
-                    <h6 class="modal-title mb-0 fw-bold" id="logSpendTitle">Manual Adjustment (Optional)</h6>
+                    <h6 class="modal-title mb-0 fw-bold" id="logSpendTitle">Manual Adjustment</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-light border py-2 px-3 mb-3" style="font-size: 12px;">
                         <i class="bi bi-info-circle text-primary me-1"></i>
-                        <strong>Note:</strong> Use manual entries only when automated webhook sync is not active.
+                        <strong>Note:</strong> Automated webhook sync active hai to manual entry optional hai.
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Date</label>
-                        <input type="date" name="metricDate" id="logSpendDate" class="form-control form-control-sm" value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
+                        <input type="date" name="metricDate" id="logSpendDate" class="form-control form-control-sm"
+                               value="@DateTime.UtcNow.ToString("yyyy-MM-dd")" required />
                     </div>
                     <div class="row g-2 mb-2 p-2">
                         <div class="col-6">
@@ -961,6 +610,26 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body" style="font-size: 12.5px; max-height: 72vh; overflow-y: auto;">
+
+                    <!-- Live Webhook Preview (edit mode) -->
+                    <div id="adWebhookPreview" class="alert alert-primary border-0 py-2 px-3 mb-3 d-none" style="font-size: 12px;">
+                        <div class="fw-bold mb-1"><i class="bi bi-link-45deg me-1"></i>This Ad's Webhook URL (Leads + Metrics)</div>
+                        <div class="d-flex align-items-center gap-2">
+                            <code id="adWebhookPreviewUrl" class="text-truncate" style="flex: 1;"></code>
+                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="copyPreviewWebhook(this)">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 11px;">
+                            Accepts both Lead &amp; Metrics JSON payloads — automatically mapped to this ad.
+                        </div>
+                    </div>
+
+                    <div id="adWebhookNewHint" class="alert alert-light border py-2 px-3 mb-3" style="font-size: 12px;">
+                        <i class="bi bi-magic text-primary me-1"></i>
+                        <strong>Auto-Webhook:</strong> Save karte hi is ad ke liye ek unique webhook URL generate ho jayega (leads + metrics dono ke liye).
+                    </div>
+
                     <div class="row g-2 mb-2 p-2">
                         <div class="col-md-6">
                             <label class="form-label small fw-semibold">Ad Name</label>
@@ -969,20 +638,13 @@
                         <div class="col-md-3">
                             <label class="form-label small fw-semibold">Platform</label>
                             <select name="platform" id="adPlatform" class="form-select form-select-sm">
-                                <option value="Meta Ads">Meta Ads (Facebook &amp; Instagram)</option>
-                                <option value="Google Ads">Google Ads (Search &amp; Display)</option>
-                                <option value="YouTube">YouTube Ads</option>
-                                <option value="LinkedIn">LinkedIn Ads</option>
-                                <option value="WhatsApp">WhatsApp Marketing</option>
-                                <option value="99acres">99acres</option>
-                                <option value="Magicbricks">Magicbricks</option>
-                                <option value="Housing.com">Housing.com</option>
-                                <option value="NoBroker">NoBroker</option>
-                                <option value="OLX">OLX</option>
-                                <option value="Justdial">Justdial</option>
-                                <option value="Website">Website / Landing Page</option>
-                                <option value="Google Business Profile">Google Business Profile</option>
-                                <option value="Offline">Offline Marketing</option>
+                                <option value="Meta Ads">Meta Ads</option>
+                                <option value="Google Ads">Google Ads</option>
+                                <option value="YouTube">YouTube</option>
+                                <option value="LinkedIn">LinkedIn</option>
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="Website">Website</option>
+                                <option value="Offline">Offline</option>
                                 <option value="Other">Other</option>
                             </select>
                         </div>
@@ -1002,7 +664,7 @@
                             <input type="text" name="adSetName" id="adSetName" class="form-control form-control-sm" />
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Ad ID (for Lead &amp; Metrics Match)</label>
+                            <label class="form-label small fw-semibold">External Ad ID <span class="text-muted fw-normal">(Opt)</span></label>
                             <input type="text" name="externalAdId" id="adExternalId" class="form-control form-control-sm" placeholder="Matches Lead.AdId" />
                         </div>
                         <div class="col-md-4">
@@ -1018,43 +680,15 @@
                     </div>
 
                     <div class="row g-2 mb-2 p-2">
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Ad Account</label>
-                            <select name="adAccountId" id="adAccountId" class="form-select form-select-sm">
-                                <option value="">-- Optional --</option>
-                                @foreach (var acc in Model.Accounts)
-                                {
-                                    <option value="@acc.Id">@acc.AccountName (@acc.Platform)</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-4">
+                        <div class="col-md-6">
                             <label class="form-label small fw-semibold">Daily Budget (&#8377;)</label>
                             <input type="number" step="0.01" min="0" name="dailyBudget" id="adDailyBudget" value="0" class="form-control form-control-sm" />
                         </div>
-                        <div class="col-md-4">
-                            <label class="form-label small fw-semibold">Total Spend (&#8377;)</label>
-                            <input type="number" step="0.01" min="0" name="totalSpend" id="adTotalSpend" value="0" class="form-control form-control-sm" />
-                        </div>
-                    </div>
-
-                    <div class="row g-2 mb-2 p-2">
-                        <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Impressions</label>
-                            <input type="number" min="0" name="impressions" id="adImpressions" value="0" class="form-control form-control-sm" />
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label small fw-semibold">Clicks</label>
-                            <input type="number" min="0" name="clicks" id="adClicks" value="0" class="form-control form-control-sm" />
-                        </div>
-                    </div>
-
-                    <div class="row g-2 mb-2 p-2">
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label class="form-label small fw-semibold">Start Date</label>
                             <input type="date" name="startDate" id="adStartDate" class="form-control form-control-sm" />
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label class="form-label small fw-semibold">End Date</label>
                             <input type="date" name="endDate" id="adEndDate" class="form-control form-control-sm" />
                         </div>
@@ -1071,7 +705,7 @@
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm">Save Ad</button>
+                    <button type="submit" class="btn btn-primary btn-sm fw-semibold">Save Ad</button>
                 </div>
             </form>
         </div>
@@ -1080,14 +714,25 @@
 
 @section Scripts {
     <script>
+        const AD_WEBHOOK_ORIGIN = '@baseOrigin';
+
         function copyAdWebhook(inputId, btn) {
             const input = document.getElementById(inputId);
             if (!input) return;
+            doCopy(input.value, btn);
+        }
+
+        function copyPreviewWebhook(btn) {
+            const txt = document.getElementById('adWebhookPreviewUrl')?.textContent || '';
+            doCopy(txt, btn);
+        }
+
+        function doCopy(text, btn) {
             const onCopied = () => {
                 if (window.crmToast) window.crmToast('Webhook URL copied!', 'success', 2000);
                 if (!btn) return;
                 const oldHtml = btn.innerHTML;
-                btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+                btn.innerHTML = '<i class="bi bi-check2"></i>';
                 btn.classList.replace('btn-outline-primary', 'btn-success');
                 setTimeout(() => {
                     btn.innerHTML = oldHtml;
@@ -1095,20 +740,30 @@
                 }, 1400);
             };
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(input.value).then(onCopied).catch(() => {
-                    input.select();
-                    document.execCommand('copy');
-                    onCopied();
+                navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+                    fallbackCopy(text); onCopied();
                 });
             } else {
-                input.select();
-                document.execCommand('copy');
-                onCopied();
+                fallbackCopy(text); onCopied();
             }
+        }
+
+        function fallbackCopy(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed'; ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch {}
+            document.body.removeChild(ta);
         }
 
         (function () {
             const modalTitle = document.getElementById('adModalTitle');
+            const previewWrap = document.getElementById('adWebhookPreview');
+            const previewUrl = document.getElementById('adWebhookPreviewUrl');
+            const newHint = document.getElementById('adWebhookNewHint');
+
             const resetForm = () => {
                 document.getElementById('adId').value = '';
                 document.getElementById('adName').value = '';
@@ -1117,16 +772,14 @@
                 document.getElementById('adSetName').value = '';
                 document.getElementById('adExternalId').value = '';
                 document.getElementById('adProjectId').value = '';
-                document.getElementById('adAccountId').value = '';
                 document.getElementById('adDailyBudget').value = '0';
-                document.getElementById('adTotalSpend').value = '0';
-                document.getElementById('adImpressions').value = '0';
-                document.getElementById('adClicks').value = '0';
                 document.getElementById('adStartDate').value = '';
                 document.getElementById('adEndDate').value = '';
                 document.getElementById('adCreativeUrl').value = '';
                 document.getElementById('adNotes').value = '';
                 if (modalTitle) modalTitle.textContent = 'New Ad';
+                if (previewWrap) previewWrap.classList.add('d-none');
+                if (newHint) newHint.classList.remove('d-none');
             };
 
             document.getElementById('openCreateAdBtn')?.addEventListener('click', resetForm);
@@ -1135,7 +788,7 @@
                 const spendBtn = e.target.closest('.btn-log-spend');
                 if (spendBtn) {
                     document.getElementById('logSpendAdId').value = spendBtn.dataset.adId || '';
-                    document.getElementById('logSpendTitle').textContent = 'Manual Adjustment (Optional) — ' + (spendBtn.dataset.adName || 'Ad');
+                    document.getElementById('logSpendTitle').textContent = 'Manual Adjustment — ' + (spendBtn.dataset.adName || 'Ad');
                     return;
                 }
 
@@ -1150,15 +803,20 @@
                 document.getElementById('adSetName').value = d.adSetName || '';
                 document.getElementById('adExternalId').value = d.externalAdId || '';
                 document.getElementById('adProjectId').value = d.projectId || '';
-                document.getElementById('adAccountId').value = d.adAccountId || '';
                 document.getElementById('adDailyBudget').value = d.dailyBudget ?? 0;
-                document.getElementById('adTotalSpend').value = d.totalSpend ?? 0;
-                document.getElementById('adImpressions').value = d.impressions ?? 0;
-                document.getElementById('adClicks').value = d.clicks ?? 0;
                 document.getElementById('adStartDate').value = d.startDate || '';
                 document.getElementById('adEndDate').value = d.endDate || '';
                 document.getElementById('adCreativeUrl').value = d.creativeUrl || '';
                 document.getElementById('adNotes').value = d.notes || '';
+
+                if (d.webhookToken) {
+                    if (previewUrl) previewUrl.textContent = `${AD_WEBHOOK_ORIGIN}/api/ads/webhook/ad/${d.webhookToken}`;
+                    if (previewWrap) previewWrap.classList.remove('d-none');
+                    if (newHint) newHint.classList.add('d-none');
+                } else {
+                    if (previewWrap) previewWrap.classList.add('d-none');
+                    if (newHint) newHint.classList.remove('d-none');
+                }
             });
 
             @if (TempData["Success"] is string okMsg)

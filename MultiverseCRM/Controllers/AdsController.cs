@@ -30,8 +30,6 @@ public class AdsController : Controller
         public string Platform { get; set; } = string.Empty;
         public string? AdSetName { get; set; }
         public string? ExternalAdId { get; set; }
-        public string? AccountName { get; set; }
-        public int? AdAccountId { get; set; }
         public int? ProjectId { get; set; }
         public string ProjectName { get; set; } = "All Projects";
         public string Status { get; set; } = "Active";
@@ -39,18 +37,21 @@ public class AdsController : Controller
         public decimal TotalSpend { get; set; }
         public int Impressions { get; set; }
         public int Clicks { get; set; }
+        public int Leads { get; set; }
         public decimal Ctr => Impressions > 0 ? Math.Round((Clicks * 100m) / Impressions, 2) : 0m;
         public decimal Cpc => Clicks > 0 ? Math.Round(TotalSpend / Clicks, 2) : 0m;
+        public decimal Cpl => Leads > 0 ? Math.Round(TotalSpend / Leads, 2) : 0m;
         public string? CreativeUrl { get; set; }
         public string? Notes { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
+        public string WebhookToken { get; set; } = string.Empty;
+        public DateTime? LastWebhookSyncAt { get; set; }
     }
 
     public sealed class AdsDashboardVm
     {
         public string TenantName { get; set; } = "Workspace";
-        public string ActiveTab { get; set; } = "ads";
         public string? PlatformFilter { get; set; }
         public string? StatusFilter { get; set; }
         public string? Search { get; set; }
@@ -62,10 +63,11 @@ public class AdsController : Controller
         public decimal TotalSpend { get; set; }
         public int TotalImpressions { get; set; }
         public int TotalClicks { get; set; }
+        public int TotalLeads { get; set; }
         public decimal AvgCtr { get; set; }
+        public decimal AvgCpl { get; set; }
 
         public List<AdRowVm> Ads { get; set; } = new();
-        public List<AdAccount> Accounts { get; set; } = new();
         public List<Project> Projects { get; set; } = new();
     }
 
@@ -78,7 +80,6 @@ public class AdsController : Controller
 
     [HttpGet]
     public async Task<IActionResult> Index(
-        string tab = "ads",
         string? platform = null,
         string? status = null,
         string? search = null,
@@ -93,18 +94,10 @@ public class AdsController : Controller
 
         page = Math.Max(1, page);
         pageSize = pageSize is 10 or 25 or 50 or 100 ? pageSize : 10;
-        tab = tab is "ads" or "accounts" ? tab : "ads";
 
         var tenantEntity = await _db.Tenants
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == _tenant.TenantId);
-
-        var accounts = await _db.AdAccounts
-            .AsNoTracking()
-            .Where(a => a.TenantId == _tenant.TenantId)
-            .OrderByDescending(a => a.IsActive)
-            .ThenBy(a => a.AccountName)
-            .ToListAsync();
 
         var projects = await _db.Projects
             .AsNoTracking()
@@ -115,10 +108,17 @@ public class AdsController : Controller
         var allAds = await _db.AdItems
             .AsNoTracking()
             .Where(a => a.TenantId == _tenant.TenantId)
-            .Include(a => a.AdAccount)
             .Include(a => a.Project)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
+
+        // Leads rollup per ad
+        var leadMap = await _db.AdMetricLogs
+            .AsNoTracking()
+            .Where(m => m.TenantId == _tenant.TenantId)
+            .GroupBy(m => m.AdItemId)
+            .Select(g => new { AdItemId = g.Key, Leads = g.Sum(x => x.PlatformLeads) })
+            .ToDictionaryAsync(x => x.AdItemId, x => x.Leads);
 
         var rows = allAds.Select(a => new AdRowVm
         {
@@ -127,8 +127,6 @@ public class AdsController : Controller
             Platform = a.Platform,
             AdSetName = a.AdSetName,
             ExternalAdId = a.ExternalAdId,
-            AdAccountId = a.AdAccountId,
-            AccountName = a.AdAccount?.AccountName,
             ProjectId = a.ProjectId,
             ProjectName = a.Project?.Name ?? "All Projects",
             Status = a.Status,
@@ -136,15 +134,19 @@ public class AdsController : Controller
             TotalSpend = a.TotalSpend,
             Impressions = a.Impressions,
             Clicks = a.Clicks,
+            Leads = leadMap.TryGetValue(a.Id, out var l) ? l : 0,
             CreativeUrl = a.CreativeUrl,
             Notes = a.Notes,
             StartDate = a.StartDate,
-            EndDate = a.EndDate
+            EndDate = a.EndDate,
+            WebhookToken = a.WebhookToken,
+            LastWebhookSyncAt = a.LastWebhookSyncAt
         }).ToList();
 
         var totalSpend = rows.Sum(r => r.TotalSpend);
         var totalImpressions = rows.Sum(r => r.Impressions);
         var totalClicks = rows.Sum(r => r.Clicks);
+        var totalLeads = rows.Sum(r => r.Leads);
 
         var filtered = rows.AsEnumerable();
         if (!string.IsNullOrWhiteSpace(platform) && platform != "All")
@@ -173,7 +175,6 @@ public class AdsController : Controller
         var vm = new AdsDashboardVm
         {
             TenantName = tenantEntity?.Name ?? User.FindFirst("TenantName")?.Value ?? "Workspace",
-            ActiveTab = tab,
             PlatformFilter = platform,
             StatusFilter = status,
             Search = search,
@@ -184,67 +185,14 @@ public class AdsController : Controller
             TotalSpend = totalSpend,
             TotalImpressions = totalImpressions,
             TotalClicks = totalClicks,
+            TotalLeads = totalLeads,
             AvgCtr = totalImpressions > 0 ? Math.Round((totalClicks * 100m) / totalImpressions, 2) : 0m,
+            AvgCpl = totalLeads > 0 ? Math.Round(totalSpend / totalLeads, 2) : 0m,
             Ads = pagedAds,
-            Accounts = accounts,
             Projects = projects
         };
 
         return View(vm);
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateAccount(string accountName, string platform, string? externalAccountId, string? currency)
-    {
-        if (!await EnsureAdsEnabledAsync()) return Forbid();
-        if (string.IsNullOrWhiteSpace(accountName))
-        {
-            TempData["Error"] = "Ad account name is required.";
-            return RedirectToAction(nameof(Index), new { tab = "accounts" });
-        }
-
-        _db.AdAccounts.Add(new AdAccount
-        {
-            AccountName = accountName.Trim(),
-            Platform = string.IsNullOrWhiteSpace(platform) ? "Meta Ads" : platform.Trim(),
-            ExternalAccountId = externalAccountId?.Trim(),
-            Currency = string.IsNullOrWhiteSpace(currency) ? "INR" : currency.Trim().ToUpperInvariant(),
-            IsActive = true,
-            LastSyncedAt = DateTime.UtcNow
-        });
-
-        await _db.SaveChangesAsync();
-        TempData["Success"] = "Ad account added.";
-        return RedirectToAction(nameof(Index), new { tab = "accounts" });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> ToggleAccountStatus(int id)
-    {
-        if (!await EnsureAdsEnabledAsync()) return Forbid();
-        var acc = await _db.AdAccounts.FirstOrDefaultAsync(a => a.Id == id);
-        if (acc == null) return NotFound();
-
-        acc.IsActive = !acc.IsActive;
-        acc.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
-
-        TempData["Success"] = $"Ad account {(acc.IsActive ? "activated" : "paused")}.";
-        return RedirectToAction(nameof(Index), new { tab = "accounts" });
-    }
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteAccount(int id)
-    {
-        if (!await EnsureAdsEnabledAsync()) return Forbid();
-        var acc = await _db.AdAccounts.FirstOrDefaultAsync(a => a.Id == id);
-        if (acc == null) return NotFound();
-
-        _db.AdAccounts.Remove(acc);
-        await _db.SaveChangesAsync();
-
-        TempData["Success"] = "Ad account removed.";
-        return RedirectToAction(nameof(Index), new { tab = "accounts" });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -254,13 +202,9 @@ public class AdsController : Controller
         string platform,
         string? adSetName,
         string? externalAdId,
-        int? adAccountId,
         int? projectId,
         string? status,
         decimal dailyBudget,
-        decimal totalSpend,
-        int impressions,
-        int clicks,
         string? creativeUrl,
         string? notes,
         DateTime? startDate,
@@ -282,43 +226,41 @@ public class AdsController : Controller
             ad.Platform = string.IsNullOrWhiteSpace(platform) ? "Meta Ads" : platform.Trim();
             ad.AdSetName = adSetName?.Trim();
             ad.ExternalAdId = externalAdId?.Trim();
-            ad.AdAccountId = adAccountId;
             ad.ProjectId = projectId;
             ad.Status = string.IsNullOrWhiteSpace(status) ? "Active" : status.Trim();
             ad.DailyBudget = Math.Max(0, dailyBudget);
-            ad.TotalSpend = Math.Max(0, totalSpend);
-            ad.Impressions = Math.Max(0, impressions);
-            ad.Clicks = Math.Max(0, clicks);
             ad.CreativeUrl = creativeUrl?.Trim();
             ad.Notes = notes?.Trim();
             ad.StartDate = startDate;
             ad.EndDate = endDate;
             ad.UpdatedAt = DateTime.UtcNow;
 
+            if (string.IsNullOrWhiteSpace(ad.WebhookToken))
+                ad.WebhookToken = WebhookTokenService.NewToken();
+
             TempData["Success"] = "Ad updated.";
         }
         else
         {
-            _db.AdItems.Add(new AdItem
+            var newAd = new AdItem
             {
+                TenantId = _tenant.TenantId,
                 AdName = adName.Trim(),
                 Platform = string.IsNullOrWhiteSpace(platform) ? "Meta Ads" : platform.Trim(),
                 AdSetName = adSetName?.Trim(),
                 ExternalAdId = externalAdId?.Trim(),
-                AdAccountId = adAccountId,
                 ProjectId = projectId,
                 Status = string.IsNullOrWhiteSpace(status) ? "Active" : status.Trim(),
                 DailyBudget = Math.Max(0, dailyBudget),
-                TotalSpend = Math.Max(0, totalSpend),
-                Impressions = Math.Max(0, impressions),
-                Clicks = Math.Max(0, clicks),
                 CreativeUrl = creativeUrl?.Trim(),
                 Notes = notes?.Trim(),
                 StartDate = startDate,
-                EndDate = endDate
-            });
+                EndDate = endDate,
+                WebhookToken = WebhookTokenService.NewToken()
+            };
+            _db.AdItems.Add(newAd);
 
-            TempData["Success"] = "Ad created.";
+            TempData["Success"] = "Ad created. Per-ad webhook URL is ready.";
         }
 
         await _db.SaveChangesAsync();
@@ -388,6 +330,7 @@ public class AdsController : Controller
         {
             _db.AdMetricLogs.Add(new AdMetricLog
             {
+                TenantId = _tenant.TenantId,
                 AdItemId = adItemId,
                 MetricDate = dateOnly,
                 Spend = Math.Max(0, spend),
@@ -434,41 +377,32 @@ public class AdsController : Controller
             .AsNoTracking()
             .Where(a => a.TenantId == _tenant.TenantId)
             .Include(a => a.Project)
-            .Include(a => a.AdAccount)
             .OrderByDescending(a => a.CreatedAt)
             .ToListAsync();
 
+        var leadMap = await _db.AdMetricLogs
+            .AsNoTracking()
+            .Where(m => m.TenantId == _tenant.TenantId)
+            .GroupBy(m => m.AdItemId)
+            .Select(g => new { AdItemId = g.Key, Leads = g.Sum(x => x.PlatformLeads) })
+            .ToDictionaryAsync(x => x.AdItemId, x => x.Leads);
+
         var headers = new[]
         {
-            "S.No",
-            "Ad Id",
-            "Ad Name",
-            "Platform",
-            "Ad Set",
-            "External Ad ID",
-            "Ad Account",
-            "Project",
-            "Status",
-            "Daily Budget",
-            "Total Spend",
-            "Impressions",
-            "Clicks",
-            "CTR %",
-            "CPC",
-            "Creative URL",
-            "Start Date",
-            "End Date",
-            "Created At (UTC)",
-            "Updated At (UTC)",
-            "Notes"
+            "S.No", "Ad Id", "Ad Name", "Platform", "Ad Set", "External Ad ID",
+            "Project", "Status", "Daily Budget", "Total Spend",
+            "Impressions", "Clicks", "CTR %", "CPC", "Leads", "CPL",
+            "Creative URL", "Start Date", "End Date", "Created At (UTC)", "Updated At (UTC)", "Notes"
         };
 
         var rows = new List<string[]>();
         var sno = 1;
         foreach (var a in ads)
         {
+            var leads = leadMap.TryGetValue(a.Id, out var l) ? l : 0;
             var ctr = a.Impressions > 0 ? Math.Round((a.Clicks * 100m) / a.Impressions, 2) : 0m;
             var cpc = a.Clicks > 0 ? Math.Round(a.TotalSpend / a.Clicks, 2) : 0m;
+            var cpl = leads > 0 ? Math.Round(a.TotalSpend / leads, 2) : 0m;
 
             rows.Add(new[]
             {
@@ -478,7 +412,6 @@ public class AdsController : Controller
                 a.Platform ?? "",
                 a.AdSetName ?? "",
                 a.ExternalAdId ?? "",
-                a.AdAccount?.AccountName ?? "",
                 a.Project?.Name ?? "All Projects",
                 a.Status ?? "",
                 a.DailyBudget.ToString("0.##"),
@@ -487,6 +420,8 @@ public class AdsController : Controller
                 a.Clicks.ToString(),
                 ctr.ToString("0.00"),
                 cpc.ToString("0.00"),
+                leads.ToString(),
+                cpl.ToString("0.00"),
                 a.CreativeUrl ?? "",
                 a.StartDate?.ToString("yyyy-MM-dd") ?? "",
                 a.EndDate?.ToString("yyyy-MM-dd") ?? "",
@@ -500,31 +435,23 @@ public class AdsController : Controller
         var totalSpend = ads.Sum(x => x.TotalSpend);
         var totalImpressions = ads.Sum(x => x.Impressions);
         var totalClicks = ads.Sum(x => x.Clicks);
+        var totalLeads = leadMap.Values.Sum();
         var totalCtr = totalImpressions > 0 ? Math.Round((totalClicks * 100m) / totalImpressions, 2) : 0m;
         var totalCpc = totalClicks > 0 ? Math.Round(totalSpend / totalClicks, 2) : 0m;
+        var totalCpl = totalLeads > 0 ? Math.Round(totalSpend / totalLeads, 2) : 0m;
 
         rows.Add(new[]
         {
-            "",
-            "",
-            "TOTAL",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
+            "", "", "TOTAL", "", "", "", "", "",
             totalDailyBudget.ToString("0.##"),
             totalSpend.ToString("0.##"),
             totalImpressions.ToString(),
             totalClicks.ToString(),
             totalCtr.ToString("0.00"),
             totalCpc.ToString("0.00"),
-            "",
-            "",
-            "",
-            "",
-            "",
+            totalLeads.ToString(),
+            totalCpl.ToString("0.00"),
+            "", "", "", "", "",
             $"Total Records: {ads.Count}"
         });
 
@@ -597,7 +524,7 @@ public class AdsController : Controller
             for (var c = 0; c < headers.Length; c++)
             {
                 var val = c < currentRow.Length ? currentRow[c] : "";
-                var numericCol = c is 0 or 1 or 9 or 10 or 11 or 12 or 13 or 14 && !string.IsNullOrWhiteSpace(val);
+                var numericCol = c is 0 or 1 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 && !string.IsNullOrWhiteSpace(val);
                 rowEl.Add(MakeCell($"{ColName(c)}{rowNum}", val, isNumeric: numericCol));
             }
             sheetData.Add(rowEl);
@@ -615,35 +542,26 @@ public class AdsController : Controller
             var wsUri = new Uri("/xl/worksheets/sheet1.xml", UriKind.Relative);
             var stylesUri = new Uri("/xl/styles.xml", UriKind.Relative);
 
-            var wbPart = pkg.CreatePart(
-                wbUri,
+            var wbPart = pkg.CreatePart(wbUri,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
                 CompressionOption.Normal);
-
-            var wsPart = pkg.CreatePart(
-                wsUri,
+            var wsPart = pkg.CreatePart(wsUri,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
                 CompressionOption.Normal);
-
-            var stylesPart = pkg.CreatePart(
-                stylesUri,
+            var stylesPart = pkg.CreatePart(stylesUri,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml",
                 CompressionOption.Normal);
 
-            pkg.CreateRelationship(
-                wbUri,
-                TargetMode.Internal,
+            pkg.CreateRelationship(wbUri, TargetMode.Internal,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
                 "rIdRoot");
 
-            wbPart.CreateRelationship(
-                new Uri("worksheets/sheet1.xml", UriKind.Relative),
+            wbPart.CreateRelationship(new Uri("worksheets/sheet1.xml", UriKind.Relative),
                 TargetMode.Internal,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
                 "rId1");
 
-            wbPart.CreateRelationship(
-                new Uri("styles.xml", UriKind.Relative),
+            wbPart.CreateRelationship(new Uri("styles.xml", UriKind.Relative),
                 TargetMode.Internal,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
                 "rId2");
@@ -685,15 +603,12 @@ public class AdsController : Controller
 
             using (var writer = new StreamWriter(wbPart.GetStream(FileMode.Create, FileAccess.Write)))
                 wbDoc.Save(writer);
-
             using (var writer = new StreamWriter(wsPart.GetStream(FileMode.Create, FileAccess.Write)))
                 wsDoc.Save(writer);
-
             using (var writer = new StreamWriter(stylesPart.GetStream(FileMode.Create, FileAccess.Write)))
                 stylesDoc.Save(writer);
         }
 
         return ms.ToArray();
     }
-    
 }

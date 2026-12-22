@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
 using MultiverseCRM.Models;
+using MultiverseCRM.Services;
 
 namespace MultiverseCRM.Controllers;
 
@@ -14,11 +15,16 @@ public class AdsWebhookController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly ILogger<AdsWebhookController> _logger;
+    private readonly ILeadIngestionService _leadIngestion;
 
-    public AdsWebhookController(AppDbContext db, ILogger<AdsWebhookController> logger)
+    public AdsWebhookController(
+        AppDbContext db,
+        ILogger<AdsWebhookController> logger,
+        ILeadIngestionService leadIngestion)
     {
         _db = db;
         _logger = logger;
+        _leadIngestion = leadIngestion;
     }
 
     public sealed class AdMetricBatchItemDto
@@ -33,171 +39,248 @@ public class AdsWebhookController : ControllerBase
         public string? Source { get; set; }
     }
 
-    public sealed class BatchMetricsRequestDto
-    {
-        public List<AdMetricBatchItemDto> Items { get; set; } = new();
-    }
-
-    // Single Ads Performance Webhook URL: POST /api/ads/webhook/{token}
-    [HttpPost("{token}")]
-    public async Task<IActionResult> CaptureMetrics(string token, [FromBody] JsonElement body, CancellationToken ct)
+    // ✅ PER-AD webhook — POST /api/ads/webhook/ad/{adToken}
+    [HttpPost("ad/{adToken}")]
+    public async Task<IActionResult> CaptureAdMetrics(string adToken, [FromBody] JsonElement body, CancellationToken ct)
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(token) || token.Length > 128)
-                return Unauthorized(new { ok = false, error = "Invalid webhook token." });
+            if (string.IsNullOrWhiteSpace(adToken) || adToken.Length > 128)
+                return Unauthorized(new { ok = false, error = "Invalid ad webhook token." });
 
-            var account = await _db.AdAccounts
+            var ad = await _db.AdItems
                 .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(a => a.WebhookToken == token.Trim() && a.IsActive, ct);
+                .FirstOrDefaultAsync(a => a.WebhookToken == adToken.Trim(), ct);
 
-            if (account == null)
-                return Unauthorized(new { ok = false, error = "Invalid or inactive ad account token." });
+            if (ad == null)
+                return Unauthorized(new { ok = false, error = "Ad webhook token not found." });
+
+            if (string.Equals(ad.Status, "Paused", StringComparison.OrdinalIgnoreCase))
+                return Ok(new { ok = true, skipped = true, reason = "Ad is paused." });
 
             if (body.ValueKind != JsonValueKind.Object)
                 return BadRequest(new { ok = false, error = "Invalid JSON payload." });
 
-            var items = ExtractMetricsItems(body);
-            return await ProcessMetricsBatchAsync(account, items, ct);
+            var isLeadPayload = HasAnyKey(body, "fullName", "FullName", "phone", "Phone", "mobile", "Mobile", "name", "Name");
+            var isMetricsPayload = HasAnyKey(body, "items", "Items", "spend", "Spend", "impressions", "Impressions");
+
+            if (isLeadPayload && !isMetricsPayload)
+            {
+                return await HandleLeadPayloadAsync(ad, body, ct);
+            }
+
+            return await HandleMetricsPayloadAsync(ad, body, ct);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error in AdsWebhookController.CaptureMetrics for token prefix {Prefix}",
-                token?.Length >= 6 ? token[..6] : "none");
+            _logger.LogError(ex, "Error in AdsWebhookController.CaptureAdMetrics");
             return StatusCode(StatusCodes.Status500InternalServerError,
-                new { ok = false, error = "Failed to sync ad performance metrics." });
+                new { ok = false, error = "Failed to sync ad webhook." });
         }
     }
 
-    // Backward-compatible route: POST /api/ads/webhook/{token}/metrics
-    [HttpPost("{token}/metrics")]
-    public async Task<IActionResult> SyncMetricsBatch(string token, [FromBody] BatchMetricsRequestDto request, CancellationToken ct)
+    // ─────────────────────────────────────────────────────────
+    // LEAD BRANCH — creates Lead + increments PlatformLeads
+    // ─────────────────────────────────────────────────────────
+    private async Task<IActionResult> HandleLeadPayloadAsync(AdItem ad, JsonElement body, CancellationToken ct)
     {
-        try
+        var provider = ResolveIntegrationProvider(ad.Platform);
+        var fullName = GetStr(body, "fullName", "FullName", "name", "Name", "customerName");
+        var phone = GetStr(body, "phone", "Phone", "mobile", "Mobile", "phoneNumber", "contact");
+        var email = GetStr(body, "email", "Email");
+        var externalLeadId = GetStr(body, "externalLeadId", "ExternalLeadId", "leadId", "LeadId", "id", "Id");
+
+        // Ensure TenantIntegrationConfig exists & enabled (auto-provision, prod-safe)
+        var config = await EnsureIntegrationConfigAsync(ad, provider, ct);
+
+        var dto = new InboundLeadDto
         {
-            if (string.IsNullOrWhiteSpace(token) || token.Length > 128)
-                return Unauthorized(new { ok = false, error = "Invalid webhook token." });
+            Provider = provider,
+            ExternalLeadId = externalLeadId,
+            FullName = fullName,
+            Phone = phone,
+            Email = email,
+            AdId = ad.ExternalAdId,
+            Campaign = GetStr(body, "campaign", "Campaign", "campaignName"),
+            AdSet = ad.AdSetName,
+            RawPayload = body.GetRawText()
+        };
 
-            var account = await _db.AdAccounts
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(a => a.WebhookToken == token.Trim() && a.IsActive, ct);
+        var result = await _leadIngestion.IngestAsync(ad.TenantId, dto, ct);
 
-            if (account == null)
-                return Unauthorized(new { ok = false, error = "Invalid or inactive ad account token." });
+        // Count lead only when actually processed OR duplicate re-engagement
+        // (Ignored/Failed → don't inflate counter)
+        var countedAsLead = result.Success &&
+            (string.Equals(result.Status, "Processed", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(result.Status, "Duplicate", StringComparison.OrdinalIgnoreCase));
 
-            return await ProcessMetricsBatchAsync(account, request?.Items ?? new(), ct);
-        }
-        catch (Exception ex)
+        if (countedAsLead)
         {
-            _logger.LogError(ex, "Error in AdsWebhookController.SyncMetricsBatch");
-            return StatusCode(StatusCodes.Status500InternalServerError,
-                new { ok = false, error = "Failed to sync ad metrics." });
+            await IncrementPlatformLeadsAsync(ad, ct);
         }
+
+        ad.LastWebhookSyncAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Ad webhook lead processed. AdId={AdId}, Provider={Provider}, Status={Status}, LeadId={LeadId}, Counted={Counted}",
+            ad.Id, provider, result.Status, result.LeadId, countedAsLead);
+
+        return Ok(new
+        {
+            ok = true,
+            module = "lead-capture",
+            adId = ad.Id,
+            leadId = result.LeadId,
+            status = result.Status,
+            counted = countedAsLead
+        });
     }
 
-    private static List<AdMetricBatchItemDto> ExtractMetricsItems(JsonElement el)
+    // ─────────────────────────────────────────────────────────
+    // METRICS BRANCH — spend/impressions/clicks/platformLeads
+    // ─────────────────────────────────────────────────────────
+    private async Task<IActionResult> HandleMetricsPayloadAsync(AdItem ad, JsonElement body, CancellationToken ct)
     {
-        var list = new List<AdMetricBatchItemDto>();
-
-        if (el.TryGetProperty("items", out var itemsLower) && itemsLower.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var row in itemsLower.EnumerateArray())
-                list.Add(ParseMetricItem(row));
-            return list;
-        }
-
-        if (el.TryGetProperty("Items", out var itemsUpper) && itemsUpper.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var row in itemsUpper.EnumerateArray())
-                list.Add(ParseMetricItem(row));
-            return list;
-        }
-
-        list.Add(ParseMetricItem(el));
-        return list;
-    }
-
-    private static AdMetricBatchItemDto ParseMetricItem(JsonElement row) => new()
-    {
-        ExternalAdId = GetStr(row, "externalAdId", "ExternalAdId", "adId", "AdId", "ad_id"),
-        AdName = GetStr(row, "adName", "AdName", "name", "Name", "campaign", "Campaign"),
-        MetricDate = GetDate(row, "metricDate", "MetricDate", "date", "Date"),
-        Spend = GetDec(row, "spend", "Spend") ?? 0m,
-        Impressions = GetInt(row, "impressions", "Impressions") ?? 0,
-        Clicks = GetInt(row, "clicks", "Clicks") ?? 0,
-        PlatformLeads = GetInt(row, "platformLeads", "PlatformLeads", "leads", "Leads") ?? 0,
-        Source = GetStr(row, "source", "Source")
-    };
-
-    private async Task<IActionResult> ProcessMetricsBatchAsync(
-        AdAccount account,
-        List<AdMetricBatchItemDto> items,
-        CancellationToken ct)
-    {
+        var items = ExtractMetricsItems(body);
         if (items.Count == 0)
-            return BadRequest(new { ok = false, error = "At least one metric item is required." });
+            items.Add(ParseMetricItem(body));
 
         if (items.Count > 500)
             return BadRequest(new { ok = false, error = "Batch size cannot exceed 500 items." });
 
-        var tenantAds = await _db.AdItems
-            .IgnoreQueryFilters()
-            .Where(a => a.TenantId == account.TenantId)
-            .ToListAsync(ct);
-
         var processed = 0;
-        var unmatched = 0;
-
         foreach (var item in items)
         {
-            AdItem? targetAd = null;
-            if (!string.IsNullOrWhiteSpace(item.ExternalAdId))
-            {
-                var ext = item.ExternalAdId.Trim();
-                targetAd = tenantAds.FirstOrDefault(a =>
-                    string.Equals(a.ExternalAdId?.Trim(), ext, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (targetAd == null && !string.IsNullOrWhiteSpace(item.AdName))
-            {
-                var name = item.AdName.Trim();
-                targetAd = tenantAds.FirstOrDefault(a =>
-                    string.Equals(a.AdName.Trim(), name, StringComparison.OrdinalIgnoreCase));
-            }
-
-            if (targetAd == null)
-            {
-                unmatched++;
-                continue;
-            }
-
             await UpsertMetricLogInternalAsync(
-                account.TenantId,
-                targetAd,
+                ad.TenantId, ad,
                 (item.MetricDate ?? DateTime.UtcNow).Date,
                 Math.Max(0, item.Spend),
                 Math.Max(0, item.Impressions),
                 Math.Max(0, item.Clicks),
                 Math.Max(0, item.PlatformLeads),
-                string.IsNullOrWhiteSpace(item.Source) ? "AdsPerformanceSync" : item.Source.Trim(),
+                string.IsNullOrWhiteSpace(item.Source) ? "AdWebhookSync" : item.Source.Trim(),
                 ct);
-
             processed++;
         }
 
-        account.LastSyncedAt = DateTime.UtcNow;
-        account.LastSyncError = null;
+        ad.LastWebhookSyncAt = DateTime.UtcNow;
         await _db.SaveChangesAsync(ct);
 
-        return Ok(new
-        {
-            ok = true,
-            module = "ads-performance",
-            processedCount = processed,
-            unmatchedCount = unmatched
-        });
+        return Ok(new { ok = true, module = "ad-metrics", adId = ad.Id, processedCount = processed });
     }
 
+    // ─────────────────────────────────────────────────────────
+    // Ensure TenantIntegrationConfig exists (auto-provision)
+    // ─────────────────────────────────────────────────────────
+    private async Task<TenantIntegrationConfig> EnsureIntegrationConfigAsync(
+        AdItem ad, string provider, CancellationToken ct)
+    {
+        var config = await _db.TenantIntegrationConfigs
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.TenantId == ad.TenantId && c.Provider == provider, ct);
+
+        if (config != null)
+        {
+            if (!config.IsEnabled)
+            {
+                config.IsEnabled = true;
+                config.UpdatedAt = DateTime.UtcNow;
+            }
+            return config;
+        }
+
+        config = new TenantIntegrationConfig
+        {
+            TenantId = ad.TenantId,
+            Provider = provider,
+            IsEnabled = true,
+            WebhookToken = WebhookTokenService.NewToken(),
+            DefaultStatus = "Fresh Lead",
+            DefaultPriority = "Medium",
+            DefaultProjectId = ad.ProjectId,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        _db.TenantIntegrationConfigs.Add(config);
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Auto-provisioned TenantIntegrationConfig for Tenant={TenantId}, Provider={Provider}",
+            ad.TenantId, provider);
+
+        return config;
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // Ad.Platform → IntegrationProviders.* mapping
+    // ─────────────────────────────────────────────────────────
+    private static string ResolveIntegrationProvider(string? platform)
+    {
+        if (string.IsNullOrWhiteSpace(platform)) return IntegrationProviders.Website;
+        var p = platform.Trim().ToLowerInvariant();
+
+        return p switch
+        {
+            "meta" or "meta ads" or "meta ads (facebook & instagram)" or "facebook" or "instagram"
+                => IntegrationProviders.Meta,
+            "whatsapp" or "whatsapp marketing"
+                => IntegrationProviders.WhatsApp,
+            "99acres" or "ninety nine acres" or "99 acres"
+                => IntegrationProviders.NinetyNineAcres,
+            "housing" or "housing.com"
+                => IntegrationProviders.Housing,
+            "magicbricks" or "magic bricks"
+                => IntegrationProviders.MagicBricks,
+            "nobroker" or "no broker"
+                => IntegrationProviders.NoBroker,
+            "olx"
+                => IntegrationProviders.Olx,
+            "website" or "landing page" or "google ads" or "youtube" or "linkedin"
+                or "google business profile" or "offline" or "other"
+                => IntegrationProviders.Website,
+            _ => IntegrationProviders.Website
+        };
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // PlatformLeads counter (today's AdMetricLog)
+    // ─────────────────────────────────────────────────────────
+    private async Task IncrementPlatformLeadsAsync(AdItem ad, CancellationToken ct)
+    {
+        var today = DateTime.UtcNow.Date;
+
+        var log = await _db.AdMetricLogs
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(m =>
+                m.TenantId == ad.TenantId &&
+                m.AdItemId == ad.Id &&
+                m.MetricDate == today, ct);
+
+        if (log == null)
+        {
+            _db.AdMetricLogs.Add(new AdMetricLog
+            {
+                TenantId = ad.TenantId,
+                AdItemId = ad.Id,
+                MetricDate = today,
+                Spend = 0,
+                Impressions = 0,
+                Clicks = 0,
+                PlatformLeads = 1,
+                Source = "LeadWebhook",
+                RecordedBy = "Automation"
+            });
+        }
+        else
+        {
+            log.PlatformLeads += 1;
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // Metric upsert + rollup (unchanged logic)
+    // ─────────────────────────────────────────────────────────
     private async Task UpsertMetricLogInternalAsync(
         int tenantId,
         AdItem ad,
@@ -261,6 +344,53 @@ public class AdsWebhookController : ControllerBase
             ad.UpdatedAt = DateTime.UtcNow;
         }
     }
+
+    // ─────────────────────────────────────────────────────────
+    // JSON helpers
+    // ─────────────────────────────────────────────────────────
+    private static bool HasAnyKey(JsonElement el, params string[] keys)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return false;
+        foreach (var k in keys)
+            if (el.TryGetProperty(k, out _)) return true;
+        return false;
+    }
+
+    private static List<AdMetricBatchItemDto> ExtractMetricsItems(JsonElement el)
+    {
+        var list = new List<AdMetricBatchItemDto>();
+
+        if (el.TryGetProperty("items", out var itemsLower) && itemsLower.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var row in itemsLower.EnumerateArray())
+                list.Add(ParseMetricItem(row));
+            return list;
+        }
+
+        if (el.TryGetProperty("Items", out var itemsUpper) && itemsUpper.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var row in itemsUpper.EnumerateArray())
+                list.Add(ParseMetricItem(row));
+            return list;
+        }
+
+        if (HasAnyKey(el, "spend", "Spend", "impressions", "Impressions", "clicks", "Clicks"))
+            list.Add(ParseMetricItem(el));
+
+        return list;
+    }
+
+    private static AdMetricBatchItemDto ParseMetricItem(JsonElement row) => new()
+    {
+        ExternalAdId = GetStr(row, "externalAdId", "ExternalAdId", "adId", "AdId", "ad_id"),
+        AdName = GetStr(row, "adName", "AdName", "name", "Name", "campaign", "Campaign"),
+        MetricDate = GetDate(row, "metricDate", "MetricDate", "date", "Date"),
+        Spend = GetDec(row, "spend", "Spend") ?? 0m,
+        Impressions = GetInt(row, "impressions", "Impressions") ?? 0,
+        Clicks = GetInt(row, "clicks", "Clicks") ?? 0,
+        PlatformLeads = GetInt(row, "platformLeads", "PlatformLeads", "leads", "Leads") ?? 0,
+        Source = GetStr(row, "source", "Source")
+    };
 
     private static string? GetStr(JsonElement el, params string[] keys)
     {

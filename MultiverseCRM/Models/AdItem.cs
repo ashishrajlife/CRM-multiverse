@@ -42,6 +42,8 @@ public class AdItem : ITenantEntity
 
     public DateTime? StartDate { get; set; }
     public DateTime? EndDate { get; set; }
+    public string WebhookToken { get; set; } = string.Empty;
+    public DateTime? LastWebhookSyncAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 }
