@@ -386,14 +386,14 @@ public class MarketingController : Controller
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CreateCampaign(
-        string name,
-        string channel,
-        int? projectId,
-        decimal budget,
-        DateTime? startDate,
-        DateTime? endDate)
+[ValidateAntiForgeryToken]
+public async Task<IActionResult> CreateCampaign(
+    string name,
+    string channel,
+    int? projectId,
+    decimal budget,
+    DateTime? startDate,
+    DateTime? endDate)
     {
         var tenantIdClaim = User.FindFirstValue("TenantId");
         if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
@@ -415,7 +415,7 @@ public class MarketingController : Controller
             StartDate = startDate,
             EndDate = endDate,
             Status = "Active",
-            WebhookToken = Guid.NewGuid().ToString("N"),
+            WebhookToken = WebhookTokenService.NewCampaignToken(),   // ← updated
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -425,6 +425,32 @@ public class MarketingController : Controller
 
         TempData["Success"] = $"Campaign '{campaign.Name}' created with a live webhook URL.";
         return RedirectToAction(nameof(Index), new { tab = "campaigns" });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RotateCampaignWebhookToken(int id)
+    {
+        var tenantIdClaim = User.FindFirstValue("TenantId");
+        if (!int.TryParse(tenantIdClaim, out int tenantId) || tenantId <= 0)
+            return Forbid();
+
+        var campaign = await _context.MarketingCampaigns
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
+
+        if (campaign == null)
+        {
+            TempData["Error"] = "Campaign not found.";
+            return RedirectToAction(nameof(Index), new { tab = "webhooks" });
+        }
+
+        campaign.WebhookToken = WebhookTokenService.NewCampaignToken();
+        campaign.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        TempData["Success"] = $"Webhook URL rotated for '{campaign.Name}'. Purana URL invalid ho gaya.";
+        return RedirectToAction(nameof(Index), new { tab = "webhooks" });
     }
 
     [HttpPost]

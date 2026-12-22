@@ -236,7 +236,7 @@ public class AdsController : Controller
             ad.UpdatedAt = DateTime.UtcNow;
 
             if (string.IsNullOrWhiteSpace(ad.WebhookToken))
-                ad.WebhookToken = WebhookTokenService.NewToken();
+                ad.WebhookToken = WebhookTokenService.NewAdToken();   // ← updated
 
             TempData["Success"] = "Ad updated.";
         }
@@ -256,7 +256,7 @@ public class AdsController : Controller
                 Notes = notes?.Trim(),
                 StartDate = startDate,
                 EndDate = endDate,
-                WebhookToken = WebhookTokenService.NewToken()
+                WebhookToken = WebhookTokenService.NewAdToken()
             };
             _db.AdItems.Add(newAd);
 
@@ -264,6 +264,22 @@ public class AdsController : Controller
         }
 
         await _db.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RotateAdWebhookToken(int id)
+    {
+        if (!await EnsureAdsEnabledAsync()) return Forbid();
+
+        var ad = await _db.AdItems.FirstOrDefaultAsync(a => a.Id == id);
+        if (ad == null) return NotFound();
+
+        ad.WebhookToken = WebhookTokenService.NewAdToken();
+        ad.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        TempData["Success"] = "Webhook URL rotated. Purana URL ab kaam nahi karega — external system ko naya URL dena hoga.";
         return RedirectToAction(nameof(Index));
     }
 

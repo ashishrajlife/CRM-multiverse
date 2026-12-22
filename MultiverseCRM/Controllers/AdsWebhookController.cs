@@ -174,7 +174,7 @@ public class AdsWebhookController : ControllerBase
     // Ensure TenantIntegrationConfig exists (auto-provision)
     // ─────────────────────────────────────────────────────────
     private async Task<TenantIntegrationConfig> EnsureIntegrationConfigAsync(
-        AdItem ad, string provider, CancellationToken ct)
+    AdItem ad, string provider, CancellationToken ct)
     {
         var config = await _db.TenantIntegrationConfigs
             .IgnoreQueryFilters()
@@ -195,7 +195,7 @@ public class AdsWebhookController : ControllerBase
             TenantId = ad.TenantId,
             Provider = provider,
             IsEnabled = true,
-            WebhookToken = WebhookTokenService.NewToken(),
+            WebhookToken = WebhookTokenService.NewIntegrationToken(),   // ← updated
             DefaultStatus = "Fresh Lead",
             DefaultPriority = "Medium",
             DefaultProjectId = ad.ProjectId,

@@ -469,6 +469,14 @@
                                                 title="Edit ad">
                                             <i class="bi bi-pencil"></i>
                                         </button>
+                                           <form method="post" asp-controller="Ads" asp-action="RotateAdWebhookToken" class="d-inline"
+                                            onsubmit="return confirm('Webhook URL rotate karein? Purana URL turant invalid ho jayega. External system ko naya URL dena padega.');">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="id" value="@a.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-warning" title="Rotate webhook URL">
+                                                <i class="bi bi-arrow-repeat"></i>
+                                            </button>
+                                        </form>
                                         <form method="post" asp-controller="Ads" asp-action="ToggleAdStatus" class="d-inline">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="id" value="@a.Id" />

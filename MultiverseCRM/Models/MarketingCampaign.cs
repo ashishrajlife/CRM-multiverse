@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MultiverseCRM.Services;
 
 namespace MultiverseCRM.Models;
 
@@ -24,7 +25,7 @@ public class MarketingCampaign : ITenantEntity
     public string Status { get; set; } = "Active"; // Active, Paused, Completed
 
     [Required, MaxLength(80)]
-    public string WebhookToken { get; set; } = Guid.NewGuid().ToString("N");
+    public string WebhookToken { get; set; } = WebhookTokenService.NewCampaignToken();
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
