@@ -16,7 +16,14 @@ public class LookupService : ILookupService
 {
     private readonly AppDbContext _db;
     private readonly IMemoryCache _cache;
-    public LookupService(AppDbContext db, IMemoryCache cache) { _db = db; _cache = cache; }
+    private readonly ITenantProvider _tenant;
+    public LookupService(AppDbContext db, IMemoryCache cache, ITenantProvider tenant)
+    {
+        _db = db;
+        _cache = cache;
+        _tenant = tenant;
+
+    }
 
     private async Task<T> Cached<T>(string key, Func<Task<T>> load)
     {
@@ -26,10 +33,16 @@ public class LookupService : ILookupService
         return v;
     }
 
-    public Task<List<LookupOption>> GetAsync(string category) =>
-        Cached($"lk:{category}", () => _db.LookupOptions.AsNoTracking()
-            .Where(x => x.Category == category && x.IsActive)
-            .OrderBy(x => x.SortOrder).ThenBy(x => x.Value).ToListAsync());
+    public Task<List<LookupOption>> GetAsync(string category)
+    {
+        var tid = _tenant.TenantId;
+        return Cached($"lk:{tid}:{category}", () =>
+            _db.LookupOptions.AsNoTracking()
+                .Where(x => x.Category == category && x.IsActive &&
+                (x.TenantId == 0 || x.TenantId == tid))
+                .OrderBy(x => x.SortOrder).ThenBy(x => x.Value)
+                .ToListAsync());
+    }
 
     public Task<List<string>> StaffAsync() =>
         Cached("lk:staff", () => _db.Users.AsNoTracking()

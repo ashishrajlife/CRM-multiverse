@@ -63,7 +63,7 @@ public class FollowUpsController : Controller
 
     // true  => marking a follow-up done also sets the lead's Status to "Closed Lead" (old behaviour)
     // false => the lead's Status is left alone; only the follow-up is closed
-    private const bool CloseLeadStatusOnDone = false;
+    private const bool CloseLeadStatusOnDone = true;
 
     // Strongly-typed row used during filtering/sorting — no dynamic boxing.
     private sealed class LeadRow
@@ -302,7 +302,7 @@ string? status = null,
                 lead.RemarkDate = null;
                 lead.LatestRemark = $"Follow-up completed on {today:dd MMM yyyy, hh:mm tt}";
                 lead.UpdatedAt = DateTime.UtcNow;
-                if (CloseLeadStatusOnDone) lead.Status = "Closed Lead";
+                if (CloseLeadStatusOnDone) lead.Status = "Closed";
 
                 await _context.SaveChangesAsync(ct);
 

@@ -2387,10 +2387,10 @@ html, body {
 .leads-filters .date-box {
     display: flex; align-items: center; gap: 0.3rem;
     margin: 0; padding: 0 0.5rem;
-    min-height: calc(1.5 * 0.875rem + 0.5rem + 2px);   /* same height as the small selects */
+    min-height: calc(1.5 * 0.875rem + 0.5rem + 2px);
     background: #fff;
     border: 1px solid rgba(15,23,42,.14);
-    border-radius: 0.6rem;
+    border-radius: 0px;
     cursor: text;
 }
 .leads-filters .date-box:focus-within {

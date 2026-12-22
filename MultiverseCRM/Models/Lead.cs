@@ -11,6 +11,7 @@ public static class LeadStatus
     public const string VisitCompleted = "Visit Completed";
     public const string UnderNegotiation = "Under Negotiation";
     public const string Converted = "Converted";
+    public const string Closed = "Closed";
 }
 
 public class Lead : ITenantEntity
