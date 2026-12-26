@@ -723,6 +723,7 @@
                     </th>
                     <th class="sno-column">S.No</th>
                     <th class="name-column">Name &amp; Contact</th>
+                    <th>Status</th>
                     <th style="min-width: 11.5rem;">
                         <a class="sort-header" asp-action="Index"                      
                         asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
@@ -759,7 +760,6 @@
                             Area <i class="bi @SortIcon("AreaSqft")"></i>
                         </a>
                     </th>
-                    <th>Status</th>
                     <th class="text-center" style="min-width: 170px;">Actions</th>
                 </tr>
             </thead>
@@ -810,7 +810,9 @@
                                 </div>
                             </div>
                         </td>
-
+                        <td data-label="Status">
+                        <span class="pill" style="--pill:@statusColor.GetValueOrDefault(lead.Status, "#64748b")">@lead.Status</span>
+                        </td>
                         <td data-label="Date/Time" title="@Format.Ago(lead.CreatedAt)">
                             <div class="cell-datetime">
                                 <span class="dt-date">@Format.Stamp(lead.CreatedAt, app.TimeZone, "dd MMM yyyy")</span>
@@ -943,11 +945,6 @@
                         </td>
 
                         <td class="cell-range" data-label="Area">@AreaText(lead)</td>
-
-                        <td data-label="Status">
-                            <span class="pill" style="--pill:@statusColor.GetValueOrDefault(lead.Status, "#64748b")">@lead.Status</span>
-                        </td>
-
                         <td class="text-center">
                             <div class="row-actions d-inline-flex gap-2">
                             <button type="button" class="btn btn-sm btn-outline-primary btn-view-lead"

@@ -263,3 +263,15 @@ E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\MultiverseCRM.runtimeconfig.js
 E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\MultiverseCRM.pdb
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\MultiverseCRM.genruntimeconfig.cache
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\ref\MultiverseCRM.dll
+E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\MultiverseCRM.runtimeconfig.dev.json
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.lib.module.js
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.js
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\HotReload\Microsoft.NET.Sdk.BlazorWeb.HotReload.BrowserTools.Config.js
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\HotReload\browser-tools-key.public.json
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\HotReload\browser-tools-key.private.json
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\jsmodules\jsmodules.build.manifest.json
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\scopedcss\scopedcss.cache
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\4np75z4qfj-{0}-rjdcloqhyr-rjdcloqhyr.gz
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\x7xlhpsw6j-{0}-dddxmg1qbq-dddxmg1qbq.gz
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\z5xrou185i-{0}-j1ysqm8v3j-j1ysqm8v3j.gz
+E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\w0s4ata6ov-{0}-s4lgjzma9z-s4lgjzma9z.gz
