@@ -275,3 +275,4 @@ E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\4np75z4qfj-{0}-rjdc
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\x7xlhpsw6j-{0}-dddxmg1qbq-dddxmg1qbq.gz
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\z5xrou185i-{0}-j1ysqm8v3j-j1ysqm8v3j.gz
 E:\CRM-multiverse\MultiverseCRM\obj\Debug\net10.0\compressed\w0s4ata6ov-{0}-s4lgjzma9z-s4lgjzma9z.gz
+E:\CRM-multiverse\MultiverseCRM\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.JwtBearer.dll
