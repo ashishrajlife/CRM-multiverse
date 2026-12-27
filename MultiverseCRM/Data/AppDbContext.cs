@@ -157,89 +157,89 @@ public class AppDbContext : DbContext
             );
 
         // ═══════════════════════════════════════════════════
-//  FINANCIAL MODULE
-// ═══════════════════════════════════════════════════
+    //  FINANCIAL MODULE
+    // ═══════════════════════════════════════════════════
 
-modelBuilder.Entity<Quotation>(b =>
-{
-    b.HasIndex(q => new { q.TenantId, q.QuotationNumber }).IsUnique();
-    b.HasIndex(q => q.DealId);
-    b.HasIndex(q => q.Status);
-    b.HasIndex(q => q.ApprovalStatus);
-
-    b.HasOne(q => q.Deal)
-     .WithMany()
-     .HasForeignKey(q => q.DealId)
-     .OnDelete(DeleteBehavior.Restrict);
-
-    b.HasMany(q => q.Items)
-     .WithOne(i => i.Quotation)
-     .HasForeignKey(i => i.QuotationId)
-     .OnDelete(DeleteBehavior.Cascade);
-    });
-
-    modelBuilder.Entity<QuotationItem>(b =>
+    modelBuilder.Entity<Quotation>(b =>
     {
-        b.HasIndex(i => new { i.QuotationId, i.SortOrder });
-    });
+        b.HasIndex(q => new { q.TenantId, q.QuotationNumber }).IsUnique();
+        b.HasIndex(q => q.DealId);
+        b.HasIndex(q => q.Status);
+        b.HasIndex(q => q.ApprovalStatus);
 
-  modelBuilder.Entity<Invoice>(b =>
-{
-    b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
-    b.HasIndex(i => i.DealId);
-    b.HasIndex(i => i.QuotationId);
-    b.HasIndex(i => i.Status);
-    b.HasIndex(i => i.ApprovalStatus);
-    b.HasIndex(i => i.DueDate);
-
-    // Deal optional (nullable)
-    b.HasOne(i => i.Deal)
+        b.HasOne(q => q.Deal)
         .WithMany()
-        .HasForeignKey(i => i.DealId)
-        .OnDelete(DeleteBehavior.SetNull);
+        .HasForeignKey(q => q.DealId)
+        .OnDelete(DeleteBehavior.Restrict);
 
-    b.HasOne(i => i.Quotation)
-        .WithMany()
+        b.HasMany(q => q.Items)
+        .WithOne(i => i.Quotation)
         .HasForeignKey(i => i.QuotationId)
-        .OnDelete(DeleteBehavior.SetNull);
-
-    b.HasMany(i => i.Items)
-        .WithOne(x => x.Invoice)
-        .HasForeignKey(x => x.InvoiceId)
         .OnDelete(DeleteBehavior.Cascade);
+        });
 
-    b.HasMany(i => i.Payments)
-        .WithOne(p => p.Invoice)
-        .HasForeignKey(p => p.InvoiceId)
-        .OnDelete(DeleteBehavior.Cascade);
-});
+        modelBuilder.Entity<QuotationItem>(b =>
+        {
+            b.HasIndex(i => new { i.QuotationId, i.SortOrder });
+        });
 
-    modelBuilder.Entity<InvoiceItem>(b =>
+    modelBuilder.Entity<Invoice>(b =>
     {
-        b.HasIndex(i => new { i.InvoiceId, i.SortOrder });
+        b.HasIndex(i => new { i.TenantId, i.InvoiceNumber }).IsUnique();
+        b.HasIndex(i => i.DealId);
+        b.HasIndex(i => i.QuotationId);
+        b.HasIndex(i => i.Status);
+        b.HasIndex(i => i.ApprovalStatus);
+        b.HasIndex(i => i.DueDate);
+
+        // Deal optional (nullable)
+        b.HasOne(i => i.Deal)
+            .WithMany()
+            .HasForeignKey(i => i.DealId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasOne(i => i.Quotation)
+            .WithMany()
+            .HasForeignKey(i => i.QuotationId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.HasMany(i => i.Items)
+            .WithOne(x => x.Invoice)
+            .HasForeignKey(x => x.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.HasMany(i => i.Payments)
+            .WithOne(p => p.Invoice)
+            .HasForeignKey(p => p.InvoiceId)
+            .OnDelete(DeleteBehavior.Cascade);
     });
 
-    modelBuilder.Entity<Payment>(b =>
-    {
-        b.HasIndex(p => new { p.TenantId, p.ReceiptNumber }).IsUnique();
-        b.HasIndex(p => p.InvoiceId);
-        b.HasIndex(p => p.PaymentDate);
-    });
+        modelBuilder.Entity<InvoiceItem>(b =>
+        {
+            b.HasIndex(i => new { i.InvoiceId, i.SortOrder });
+        });
 
-    modelBuilder.Entity<NumberSequence>(b =>
-    {
-        b.HasIndex(n => new { n.TenantId, n.SequenceType, n.Year }).IsUnique();
-    });
+        modelBuilder.Entity<Payment>(b =>
+        {
+            b.HasIndex(p => new { p.TenantId, p.ReceiptNumber }).IsUnique();
+            b.HasIndex(p => p.InvoiceId);
+            b.HasIndex(p => p.PaymentDate);
+        });
 
-    // ═══════ Global query filters ═══════
-    modelBuilder.Entity<Quotation>()
-        .HasQueryFilter(q => !_tenant.HasTenant || q.TenantId == _tenant.TenantId);
-    modelBuilder.Entity<Invoice>()
-        .HasQueryFilter(i => !_tenant.HasTenant || i.TenantId == _tenant.TenantId);
-    modelBuilder.Entity<Payment>()
-        .HasQueryFilter(p => !_tenant.HasTenant || p.TenantId == _tenant.TenantId);
-    modelBuilder.Entity<NumberSequence>()
-        .HasQueryFilter(n => !_tenant.HasTenant || n.TenantId == _tenant.TenantId);
+        modelBuilder.Entity<NumberSequence>(b =>
+        {
+            b.HasIndex(n => new { n.TenantId, n.SequenceType, n.Year }).IsUnique();
+        });
+
+        // ═══════ Global query filters ═══════
+        modelBuilder.Entity<Quotation>()
+            .HasQueryFilter(q => !_tenant.HasTenant || q.TenantId == _tenant.TenantId);
+        modelBuilder.Entity<Invoice>()
+            .HasQueryFilter(i => !_tenant.HasTenant || i.TenantId == _tenant.TenantId);
+        modelBuilder.Entity<Payment>()
+            .HasQueryFilter(p => !_tenant.HasTenant || p.TenantId == _tenant.TenantId);
+        modelBuilder.Entity<NumberSequence>()
+            .HasQueryFilter(n => !_tenant.HasTenant || n.TenantId == _tenant.TenantId);
 
         // ═══════════════════════════════════════════════════
         //  Existing indexes / relations (unchanged)
@@ -668,6 +668,14 @@ modelBuilder.Entity<Quotation>(b =>
                     .HasForeignKey(e => e.LeadId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
+        
+        foreach (var t in new[] { typeof(Project), typeof(Property) })
+        {
+            modelBuilder.Entity(t).Property("Latitude").HasPrecision(9, 6);
+            modelBuilder.Entity(t).Property("Longitude").HasPrecision(9, 6);
+        }
+        modelBuilder.Entity<SiteVisit>().Property(x => x.DestinationLat).HasPrecision(9, 6);
+        modelBuilder.Entity<SiteVisit>().Property(x => x.DestinationLng).HasPrecision(9, 6);
     }
 
     // ═══════════════════════════════════════════════════════

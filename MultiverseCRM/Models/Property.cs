@@ -85,6 +85,10 @@ public class Property : ITenantEntity
     // ─── Metadata ───────────────────────────────────────
     public bool IsActive { get; set; } = true;
     public bool IsFeatured { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+    [MaxLength(500)] public string? FullAddress { get; set; }
+    [MaxLength(200)] public string? GooglePlaceId { get; set; } 
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

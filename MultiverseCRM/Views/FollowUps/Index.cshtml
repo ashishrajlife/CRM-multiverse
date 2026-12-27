@@ -138,7 +138,7 @@
             </div>
         </a>
     </div>
-    <div class="col-6 col-md">
+    @* <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "today" ? "kpi-active" : "")" style="--c:#f59e0b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
@@ -150,7 +150,7 @@
                 </div>
             </div>
         </a>
-    </div>
+    </div> *@
     <div class="col-6 col-md">
         <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "overdue" ? "kpi-active" : "")" style="--c:#ef4444">

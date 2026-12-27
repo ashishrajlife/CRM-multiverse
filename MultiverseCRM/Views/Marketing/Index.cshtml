@@ -394,6 +394,12 @@
         font-weight: 700;
         white-space: nowrap;
     }
+ 
+    .mkt-status-pill--deleted {
+        background: #fef2f2;
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+    }
 
     .mkt-status-pill--active {
         background: var(--mkt-success-soft);
@@ -669,6 +675,7 @@
                         <option value="">All Statuses</option>
                         <option value="Active">Active</option>
                         <option value="Paused">Paused</option>
+                        <option value="Deleted">Deleted</option>
                     </select>
                 </div>
             </div>
@@ -731,19 +738,50 @@
                                             @convRate%
                                         </span>
                                     </td>
+                                    @{
+                                        var isDeleted = string.Equals(c.Status, "Deleted", StringComparison.OrdinalIgnoreCase);
+                                        var statusClass = isActive ? "mkt-status-pill--active"
+                                            : isDeleted ? "mkt-status-pill--deleted"
+                                            : "mkt-status-pill--paused";
+                                        var statusLabel = isActive ? "Active" : isDeleted ? "Deleted" : "Paused";
+                                    }
                                     <td class="text-center">
-                                        <span class="mkt-status-pill @(isActive ? "mkt-status-pill--active" : "mkt-status-pill--paused")">
-                                            @(isActive ? "Active" : "Paused")
+                                        <span class="mkt-status-pill @statusClass">
+                                            @statusLabel
                                         </span>
                                     </td>
                                     <td class="text-center">
-                                        <form method="post" asp-controller="Marketing" asp-action="ToggleCampaignStatus" class="d-inline">
-                                            @Html.AntiForgeryToken()
-                                            <input type="hidden" name="id" value="@c.Id" />
-                                            <button type="submit" class="btn btn-sm @(isActive ? "btn-outline-warning" : "btn-outline-success") rounded-pill px-3 fw-semibold">
-                                                <i class="bi @(isActive ? "bi-pause-fill" : "bi-play-fill") me-1"></i>@(isActive ? "Pause" : "Activate")
-                                            </button>
-                                        </form>
+                                       @if (!isDeleted)
+                                        {
+                                            <form method="post" asp-controller="Marketing" asp-action="ToggleCampaignStatus" class="d-inline">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@c.Id" />
+                                                <button type="submit" class="btn btn-sm @(isActive ? "btn-outline-warning" : "btn-outline-success") rounded-pill px-3 fw-semibold">
+                                                    <i class="bi @(isActive ? "bi-pause-fill" : "bi-play-fill") me-1"></i>@(isActive ? "Pause" : "Activate")
+                                                </button>
+                                            </form>
+                                        }
+                                        @if (!isDeleted)
+                                        {
+                                            <form method="post" asp-controller="Marketing" asp-action="DeleteCampaign" class="d-inline"
+                                                    onsubmit="return confirm('Delete campaign \'@c.Name\'? Agar leads hain to archive hoga (history safe), warna permanently delete.');">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@c.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-3 fw-semibold" title="Delete campaign">
+                                                        <i class="bi bi-trash3 me-1"></i>Delete
+                                                    </button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                <form method="post" asp-controller="Marketing" asp-action="RestoreCampaign" class="d-inline">
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="id" value="@c.Id" />
+                                                    <button type="submit" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold" title="Restore campaign">
+                                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Restore
+                                                    </button>
+                                                </form>
+                                            }
                                     </td>
                                 </tr>
                             }

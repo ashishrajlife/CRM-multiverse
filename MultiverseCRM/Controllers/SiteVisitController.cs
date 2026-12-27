@@ -14,6 +14,7 @@ namespace MultiverseCRM.Controllers;
 public class SiteVisitController : Controller
 {
     private const int DefaultPageSize = 12;
+    private const int GeoRadiusM = 200;
 
     private readonly AppDbContext _context;
     private readonly IAccessService _accessService;
@@ -40,6 +41,7 @@ public class SiteVisitController : Controller
         public string ProjectName { get; set; } = "—";
         public int? LeadId { get; set; }
         public string Status { get; set; } = SiteVisitStatus.Scheduled;
+        public string ScheduledIso { get; set; } = "";
         public string ScheduledAtIst { get; set; } = "—";
         public string CheckInAtIst { get; set; } = "—";
         public string CheckOutAtIst { get; set; } = "—";
@@ -67,11 +69,15 @@ public class SiteVisitController : Controller
         public int TotalPages { get; set; } = 1;
         public List<EmployeeOptionVm> Employees { get; set; } = new();
         public List<ProjectOptionVm> Projects { get; set; } = new();
+        public int ViewerId { get; set; }
+        public List<DestOptionVm> Destinations { get; set; } = new();
+        public List<ProjectOptionVm> Properties { get; set; } = new();
         public List<LeadOptionVm> Leads { get; set; } = new();
         public List<SiteVisitRowVm> Rows { get; set; } = new();
     }
 
     public record EmployeeOptionVm(int Id, string Label);
+    public record DestOptionVm(string Value, string Name, string Address, bool HasPin);
     public record ProjectOptionVm(int Id, string Name);
     public record LeadOptionVm(int Id, string Label);
 
@@ -142,7 +148,7 @@ public class SiteVisitController : Controller
             : ctx.AllowedUserIds;
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
-        var (parsedFromIst, parsedToIst) = NormalizeDateRange(fromDate, toDate, nowIst.Date.AddDays(-6), nowIst.Date);
+        var (parsedFromIst, parsedToIst) = NormalizeDateRange(fromDate, toDate, nowIst.Date.AddDays(-7), nowIst.Date.AddDays(30));
 
         var rangeStartUtc = IstTime.IstToUtc(parsedFromIst);
         var rangeEndExclusiveUtc = IstTime.IstToUtc(parsedToIst.AddDays(1));
@@ -173,6 +179,7 @@ public class SiteVisitController : Controller
                 (v.VisitorName ?? "").Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 (v.VisitorPhone ?? "").Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 (v.Project?.Name ?? "").Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                (v.DestinationName ?? "").Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 (v.LocationAddress ?? "").Contains(term, StringComparison.OrdinalIgnoreCase) ||
                 (v.User?.FullName ?? v.User?.Username ?? "").Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
         }
@@ -202,9 +209,25 @@ public class SiteVisitController : Controller
             .Select(p => new ProjectOptionVm(p.Id, p.Name))
             .ToListAsync();
 
-        var leads = await _context.Leads
+        var properties = await _context.Properties
             .IgnoreQueryFilters()
-            .Where(l => l.TenantId == ctx.TenantId)
+            .Where(p => p.TenantId == ctx.TenantId && p.IsActive)
+            .OrderBy(p => p.UnitNumber)
+            .Select(p => new ProjectOptionVm(p.Id, p.UnitNumber))
+            .ToListAsync();
+
+        var projectPins = await _context.Projects.IgnoreQueryFilters().AsNoTracking()
+            .Where(p => p.TenantId == ctx.TenantId && p.IsActive).OrderBy(p => p.Name)
+            .Select(p => new DestOptionVm("project:" + p.Id, p.Name, p.FullAddress ?? "", p.Latitude != null && p.Longitude != null))
+            .ToListAsync();
+        var propertyRows = await _context.Properties.IgnoreQueryFilters().AsNoTracking().Include(p => p.Project)
+            .Where(p => p.TenantId == ctx.TenantId && p.IsActive).OrderBy(p => p.UnitNumber)
+            .ToListAsync();
+        var destinations = projectPins.Concat(propertyRows.Select(p => new DestOptionVm(
+            "property:" + p.Id, p.UnitNumber, p.FullAddress ?? p.Project?.FullAddress ?? "",
+            (p.Latitude ?? p.Project?.Latitude) != null && (p.Longitude ?? p.Project?.Longitude) != null))).ToList();
+
+        var leads = await ScopedLeads(ctx)
             .OrderByDescending(l => l.Id)
             .Take(200)
             .Select(l => new LeadOptionVm(l.Id, string.IsNullOrWhiteSpace(l.Phone) ? l.FullName : $"{l.FullName} ({l.Phone})"))
@@ -234,6 +257,9 @@ public class SiteVisitController : Controller
                     string.IsNullOrWhiteSpace(u.FullName) ? u.Username : $"{u.FullName} (@{u.Username})"))
                 .ToList(),
             Projects = projects,
+            Properties = properties,
+            ViewerId = ctx.CurrentUser.Id,
+            Destinations = destinations,
             Leads = leads,
             Rows = pagedVisits.Select(v => new SiteVisitRowVm
             {
@@ -243,9 +269,10 @@ public class SiteVisitController : Controller
                 RoleName = v.User?.Role?.Name ?? "Employee",
                 VisitorName = string.IsNullOrWhiteSpace(v.VisitorName) ? (v.Lead?.FullName ?? "—") : v.VisitorName!,
                 VisitorPhone = string.IsNullOrWhiteSpace(v.VisitorPhone) ? (v.Lead?.Phone ?? "—") : v.VisitorPhone!,
-                ProjectName = v.Project?.Name ?? v.Lead?.Project ?? "—",
+                ProjectName = v.DestinationName ?? v.Project?.Name ?? v.Lead?.Project ?? "—",
                 LeadId = v.LeadId,
                 Status = v.Status,
+                ScheduledIso = IstTime.ToIst(v.ScheduledAtUtc).ToString("yyyy-MM-ddTHH:mm"),
                 ScheduledAtIst = IstTime.Format(v.ScheduledAtUtc),
                 CheckInAtIst = v.CheckInAtUtc.HasValue ? IstTime.Format(v.CheckInAtUtc.Value) : "—",
                 CheckOutAtIst = v.CheckOutAtUtc.HasValue ? IstTime.Format(v.CheckOutAtUtc.Value) : "—",
@@ -258,142 +285,270 @@ public class SiteVisitController : Controller
         return View(vm);
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(
-        string scheduledAtIst,
-        int? assignedUserId = null,
-        int? leadId = null,
-        int? projectId = null,
-        string? visitorName = null,
-        string? visitorPhone = null,
-        string? feedbackNotes = null)
+    private IActionResult Back(string msg, bool ok = false)
+    {
+        TempData["Toast"] = msg;
+        TempData["ToastTone"] = ok ? "success" : "error";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private static bool TryFutureUtc(string? ist, out DateTime utc)
+    {
+        utc = default;
+        if (!DateTime.TryParse(ist, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return false;
+        utc = IstTime.IstToUtc(d);
+        return utc > DateTime.UtcNow;
+    }
+
+    private static string Cut(string s, int max) => s.Length > max ? s[..max] : s;
+
+    private static double DistanceM(double lat1, double lng1, double lat2, double lng2)
+    {
+        const double r = Math.PI / 180;
+        var a = Math.Pow(Math.Sin((lat2 - lat1) * r / 2), 2)
+              + Math.Cos(lat1 * r) * Math.Cos(lat2 * r) * Math.Pow(Math.Sin((lng2 - lng1) * r / 2), 2);
+        return 12742000 * Math.Asin(Math.Sqrt(a));
+    }
+
+    private IQueryable<Lead> ScopedLeads(ViewerScopeContext ctx)
+    {
+        var q = _context.Leads.IgnoreQueryFilters().Where(l => l.TenantId == ctx.TenantId);
+        if (ctx.ScopeLabel == "All") return q;
+        var names = ctx.AllowedUsers.SelectMany(u => new[] { u.FullName, u.Username }).ToList();
+        return q.Where(l => l.Staff != null && names.Contains(l.Staff));
+    }
+
+    private async Task<SiteVisit?> FindVisitAsync(ViewerScopeContext ctx, int id)
+    {
+        var v = await _context.SiteVisits.IgnoreQueryFilters().Include(x => x.Lead)
+            .FirstOrDefaultAsync(x => x.Id == id && x.TenantId == ctx.TenantId);
+        return v != null && ctx.AllowedUserIds.Contains(v.UserId) ? v : null;
+    }
+
+    private async Task<bool> SetDestinationAsync(ViewerScopeContext ctx, SiteVisit visit, string? destination,
+        string? customAddress, decimal? customLat, decimal? customLng)
+    {
+        (visit.ProjectId, visit.PropertyId, visit.DestinationName, visit.DestinationLat, visit.DestinationLng)
+            = (null, null, null, null, null);
+
+        var parts = (destination ?? "").Split(':');
+        int.TryParse(parts.ElementAtOrDefault(1), out var destId);
+        if (parts[0] == "project")
+        {
+            var p = await _context.Projects.IgnoreQueryFilters()
+                .FirstOrDefaultAsync(x => x.Id == destId && x.TenantId == ctx.TenantId);
+            if (p != null)
+                (visit.ProjectId, visit.DestinationName, visit.DestinationLat, visit.DestinationLng)
+                    = (p.Id, $"{p.Name}, {p.FullAddress}", p.Latitude, p.Longitude);
+        }
+        else if (parts[0] == "property")
+        {
+            var p = await _context.Properties.IgnoreQueryFilters().Include(x => x.Project)
+                .FirstOrDefaultAsync(x => x.Id == destId && x.TenantId == ctx.TenantId);
+            if (p != null)
+                (visit.PropertyId, visit.ProjectId, visit.DestinationName, visit.DestinationLat, visit.DestinationLng)
+                    = (p.Id, p.ProjectId, $"{p.UnitNumber}, {p.FullAddress ?? p.Project?.FullAddress}",
+                       p.Latitude ?? p.Project?.Latitude, p.Longitude ?? p.Project?.Longitude);
+        }
+        else if (parts[0] == "custom")
+            (visit.DestinationName, visit.DestinationLat, visit.DestinationLng) = (customAddress, customLat, customLng);
+
+        if (visit.DestinationLat == null || visit.DestinationLng == null) return false;
+        visit.DestinationName = Cut(visit.DestinationName ?? "Custom location", 500);
+        return true;
+    }
+
+    private static void MarkLeadVisitCompleted(SiteVisit v)
+    {
+        if (v.Lead == null) return;
+        v.Lead.SiteVisitCompleted = true;
+        if (v.Lead.Status != LeadStatus.Converted && v.Lead.Status != LeadStatus.Closed)
+            v.Lead.Status = LeadStatus.VisitCompleted;
+        v.Lead.UpdatedAt = DateTime.UtcNow;
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, string? scheduledAtIst, int? assignedUserId, int? leadId,
+        string? destination, string? visitorName, string? visitorPhone, string? feedbackNotes, string? status,
+        [FromForm(Name = "Custom.FullAddress")] string? customAddress,
+        [FromForm(Name = "Custom.Latitude")] decimal? customLat,
+        [FromForm(Name = "Custom.Longitude")] decimal? customLng)
     {
         var ctx = await BuildViewerScopeAsync();
-        if (ctx == null)
-            return Forbid();
+        if (ctx == null || !ctx.CanFilterEmployees) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null) return Back("Visit not found.");
 
-        if (!DateTime.TryParse(scheduledAtIst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dtScheduled))
+        if (!DateTime.TryParse(scheduledAtIst, CultureInfo.InvariantCulture, DateTimeStyles.None, out var when))
+            return Back("Please enter a valid visit date & time.");
+        if (string.IsNullOrWhiteSpace(visitorName) || string.IsNullOrWhiteSpace(visitorPhone))
+            return Back("Visitor name and phone are required.");
+        // khali destination = purani location rahegi
+        if (!string.IsNullOrEmpty(destination)
+            && !await SetDestinationAsync(ctx, v, destination, customAddress, customLat, customLng))
+            return Back("Selected location has no map pin.");
+
+        if (leadId > 0 && leadId != v.LeadId)
         {
-            TempData["Toast"] = "Please enter a valid visit date & time.";
-            TempData["ToastTone"] = "error";
-            return RedirectToAction(nameof(Index));
+            var lead = await ScopedLeads(ctx).FirstOrDefaultAsync(l => l.Id == leadId);
+            if (lead == null) return Back("Lead not found.");
+            (v.Lead, v.LeadId) = (lead, lead.Id);
         }
+        if (ctx.AllowedUserIds.Contains(assignedUserId ?? 0)) v.UserId = assignedUserId!.Value;
+        v.ScheduledAtUtc = IstTime.IstToUtc(when);
+        v.VisitorName = Cut(visitorName.Trim(), 200);
+        v.VisitorPhone = Cut(visitorPhone.Trim(), 50);
+        v.FeedbackNotes = string.IsNullOrWhiteSpace(feedbackNotes) ? null : Cut(feedbackNotes.Trim(), 1000);
 
-        int targetUserId = (ctx.CanFilterEmployees && assignedUserId.HasValue && ctx.AllowedUserIds.Contains(assignedUserId.Value))
-            ? assignedUserId.Value
-            : ctx.CurrentUser.Id;
-
-        Lead? lead = null;
-        if (leadId.HasValue && leadId.Value > 0)
+        if (status is SiteVisitStatus.Scheduled or SiteVisitStatus.CheckedIn
+            or SiteVisitStatus.Completed or SiteVisitStatus.Cancelled)
         {
-            lead = await _context.Leads
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(l => l.Id == leadId.Value && l.TenantId == ctx.TenantId);
+            v.Status = status;
+            if (status == SiteVisitStatus.Scheduled)
+                (v.CheckInAtUtc, v.CheckOutAtUtc, v.ReachedDistanceM, v.ManualReason, v.LocationAddress)
+                    = (null, null, null, null, null);
+            if (status == SiteVisitStatus.CheckedIn) { v.CheckInAtUtc ??= DateTime.UtcNow; v.CheckOutAtUtc = null; }
+            if (status == SiteVisitStatus.Completed) v.CheckOutAtUtc ??= DateTime.UtcNow;
         }
+        if (v.Status == SiteVisitStatus.Completed) MarkLeadVisitCompleted(v);
+        v.UpdatedAtUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        return Back("Site visit updated.", true);
+    }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null || !ctx.CanFilterEmployees) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null) return Back("Visit not found.");
+        _context.SiteVisits.Remove(v);
+        await _context.SaveChangesAsync();
+        return Back("Site visit deleted.", true);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create(string? scheduledAtIst, int? assignedUserId, int? leadId,
+        string? destination, string? visitorName, string? visitorPhone, string? feedbackNotes,
+        [FromForm(Name = "Custom.FullAddress")] string? customAddress,
+        [FromForm(Name = "Custom.Latitude")] decimal? customLat,
+        [FromForm(Name = "Custom.Longitude")] decimal? customLng)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null) return Forbid();
+        if (!TryFutureUtc(scheduledAtIst, out var utc)) return Back("Please choose a future date & time.");
+
+        var lead = leadId > 0 ? await ScopedLeads(ctx).FirstOrDefaultAsync(l => l.Id == leadId) : null;
         var visit = new SiteVisit
         {
             TenantId = ctx.TenantId,
-            UserId = targetUserId,
+            UserId = ctx.CanFilterEmployees && ctx.AllowedUserIds.Contains(assignedUserId ?? 0)
+                ? assignedUserId!.Value : ctx.CurrentUser.Id,
             LeadId = lead?.Id,
-            ProjectId = projectId is > 0 ? projectId : lead?.ProjectId,
-            VisitorName = !string.IsNullOrWhiteSpace(visitorName) ? visitorName.Trim() : lead?.FullName,
-            VisitorPhone = !string.IsNullOrWhiteSpace(visitorPhone) ? visitorPhone.Trim() : lead?.Phone,
-            Status = SiteVisitStatus.Scheduled,
-            ScheduledAtUtc = IstTime.IstToUtc(dtScheduled),
-            FeedbackNotes = feedbackNotes?.Trim(),
-            CreatedAtUtc = DateTime.UtcNow,
-            UpdatedAtUtc = DateTime.UtcNow
+            ScheduledAtUtc = utc,
+            VisitorName = string.IsNullOrWhiteSpace(visitorName) ? lead?.FullName : visitorName.Trim(),
+            VisitorPhone = string.IsNullOrWhiteSpace(visitorPhone) ? lead?.Phone : visitorPhone.Trim(),
+            FeedbackNotes = feedbackNotes?.Trim()
         };
+        if (visit.VisitorName == null || visit.VisitorPhone == null) return Back("Visitor name and phone are required.");
+
+        if (!await SetDestinationAsync(ctx, visit, destination, customAddress, customLat, customLng))
+            return Back("Location is required. Select a project/property with a saved map pin, or set a custom pin.");
 
         _context.SiteVisits.Add(visit);
         await _context.SaveChangesAsync();
-
-        TempData["Toast"] = "Site visit scheduled.";
-        TempData["ToastTone"] = "success";
-        return RedirectToAction(nameof(Index));
+        return Back("Site visit scheduled.", true);
     }
 
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RecordCheckIn(
-        int id,
-        decimal? latitude = null,
-        decimal? longitude = null,
-        decimal? accuracyMeters = null,
-        string? locationAddress = null,
-        string? selfieUrl = null,
-        string? deviceInfo = null)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Change(int id, string? scheduledAtIst, int? assignedUserId)
     {
         var ctx = await BuildViewerScopeAsync();
-        if (ctx == null)
-            return Forbid();
-
-        var visit = await _context.SiteVisits
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(v => v.Id == id && v.TenantId == ctx.TenantId);
-
-        if (visit == null || !ctx.AllowedUserIds.Contains(visit.UserId))
-            return Forbid();
-
-        var resolvedPlace = latitude.HasValue && longitude.HasValue
-        ? await _locationResolver.ResolvePlaceNameAsync(latitude.Value, longitude.Value, locationAddress)
-        : locationAddress;
-
-        visit.CheckInAtUtc = DateTime.UtcNow;
-        visit.Status = SiteVisitStatus.CheckedIn;
-        visit.Latitude = latitude ?? visit.Latitude;
-        visit.Longitude = longitude ?? visit.Longitude;
-        visit.AccuracyMeters = accuracyMeters ?? visit.AccuracyMeters;
-        if (!string.IsNullOrWhiteSpace(resolvedPlace))
-            visit.LocationAddress = resolvedPlace.Length > 350 ? resolvedPlace[..350] : resolvedPlace;
-        if (!string.IsNullOrWhiteSpace(selfieUrl))
-            visit.SelfieUrl = selfieUrl.Trim();
-        if (!string.IsNullOrWhiteSpace(deviceInfo))
-            visit.DeviceInfo = deviceInfo.Trim();
-        visit.UpdatedAtUtc = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
-
-        TempData["Toast"] = "Site visit check-in recorded.";
-        TempData["ToastTone"] = "success";
-        return RedirectToAction(nameof(Index));
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CompleteVisit(int id, string? feedbackNotes = null)
-    {
-        var ctx = await BuildViewerScopeAsync();
-        if (ctx == null)
-            return Forbid();
-
-        var visit = await _context.SiteVisits
-            .IgnoreQueryFilters()
-            .Include(v => v.Lead)
-            .FirstOrDefaultAsync(v => v.Id == id && v.TenantId == ctx.TenantId);
-
-        if (visit == null || !ctx.AllowedUserIds.Contains(visit.UserId))
-            return Forbid();
-
-        visit.CheckOutAtUtc ??= DateTime.UtcNow;
-        visit.Status = SiteVisitStatus.Completed;
-        if (!string.IsNullOrWhiteSpace(feedbackNotes))
-            visit.FeedbackNotes = feedbackNotes.Trim();
-        visit.UpdatedAtUtc = DateTime.UtcNow;
-
-        if (visit.Lead != null)
+        if (ctx == null) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null || v.Status != SiteVisitStatus.Scheduled) return Back("This visit cannot be changed.");
+        if (!string.IsNullOrWhiteSpace(scheduledAtIst))
         {
-            visit.Lead.SiteVisitCompleted = true;
-            visit.Lead.UpdatedAt = DateTime.UtcNow;
+            if (!TryFutureUtc(scheduledAtIst, out var utc)) return Back("Please choose a future date & time.");
+            v.ScheduledAtUtc = utc;
         }
-
+        if (ctx.CanFilterEmployees && ctx.AllowedUserIds.Contains(assignedUserId ?? 0)) v.UserId = assignedUserId!.Value;
+        v.UpdatedAtUtc = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+        return Back("Site visit changed.", true);
+    }
 
-        TempData["Toast"] = "Site visit marked completed.";
-        TempData["ToastTone"] = "success";
-        return RedirectToAction(nameof(Index));
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Cancel(int id, string? reason)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null || v.Status != SiteVisitStatus.Scheduled) return Back("This visit cannot be cancelled.");
+        if (string.IsNullOrWhiteSpace(reason)) return Back("Reason is required.");
+
+        v.Status = SiteVisitStatus.Cancelled;
+        v.CancelReason = Cut(reason.Trim(), 300);
+        v.UpdatedAtUtc = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        return Back("Site visit cancelled.", true);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reached(int id, decimal? latitude, decimal? longitude, decimal? accuracyMeters)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null || v.UserId != ctx.CurrentUser.Id) return Back("Only the assigned person can mark reached.");
+        if (v.Status != SiteVisitStatus.Scheduled) return Back("Already updated.");
+        if (latitude == null || longitude == null || v.DestinationLat == null || v.DestinationLng == null)
+            return Back("Location is not available.");
+        if (accuracyMeters is null or > 150) return Back($"GPS accuracy is low ({accuracyMeters:0} m). Turn on precise location and retry from your phone.");
+
+        var m = (int)DistanceM((double)latitude, (double)longitude, (double)v.DestinationLat, (double)v.DestinationLng);
+        if (m > GeoRadiusM) return Back($"You are {m} m away from the site.");
+
+        v.Status = SiteVisitStatus.CheckedIn;
+        v.CheckInAtUtc = v.UpdatedAtUtc = DateTime.UtcNow;
+        (v.Latitude, v.Longitude, v.AccuracyMeters, v.ReachedDistanceM) = (latitude, longitude, accuracyMeters, m);
+        v.LocationAddress = Cut(v.DestinationName ?? "", 350);
+        await _context.SaveChangesAsync();
+        return Back($"Reached at {IstTime.Format(v.CheckInAtUtc.Value)}.", true);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ManualReached(int id, string? reason)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null || !ctx.CanFilterEmployees) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null || v.Status != SiteVisitStatus.Scheduled) return Back("This visit cannot be updated.");
+        if (string.IsNullOrWhiteSpace(reason)) return Back("Reason is required.");
+
+        v.Status = SiteVisitStatus.CheckedIn;
+        v.CheckInAtUtc = v.UpdatedAtUtc = DateTime.UtcNow;
+        v.ManualReason = Cut(reason.Trim(), 300);
+        v.LocationAddress = "Manual: " + v.ManualReason;
+        await _context.SaveChangesAsync();
+        return Back("Marked reached manually.", true);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> CompleteVisit(int id, string? feedbackNotes)
+    {
+        var ctx = await BuildViewerScopeAsync();
+        if (ctx == null) return Forbid();
+        var v = await FindVisitAsync(ctx, id);
+        if (v == null || v.Status != SiteVisitStatus.CheckedIn) return Back("Mark reached first.");
+
+        v.Status = SiteVisitStatus.Completed;
+        v.CheckOutAtUtc = v.UpdatedAtUtc = DateTime.UtcNow;
+        if (!string.IsNullOrWhiteSpace(feedbackNotes)) v.FeedbackNotes = feedbackNotes.Trim();
+        MarkLeadVisitCompleted(v);
+        await _context.SaveChangesAsync();
+        return Back("Site visit marked completed.", true);
     }
 
     [HttpGet]
@@ -412,7 +567,7 @@ public class SiteVisitController : Controller
             : ctx.AllowedUserIds;
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
-        var (parsedFromIst, parsedToIst) = NormalizeDateRange(fromDate, toDate, nowIst.Date.AddDays(-6), nowIst.Date);
+        var (parsedFromIst, parsedToIst) = NormalizeDateRange(fromDate, toDate, nowIst.Date.AddDays(-7), nowIst.Date.AddDays(30));
         var rangeStartUtc = IstTime.IstToUtc(parsedFromIst);
         var rangeEndExclusiveUtc = IstTime.IstToUtc(parsedToIst.AddDays(1));
 
@@ -437,7 +592,7 @@ public class SiteVisitController : Controller
                 Csv(execName),
                 Csv(v.VisitorName ?? ""),
                 Csv(v.VisitorPhone ?? ""),
-                Csv(v.Project?.Name ?? ""),
+                Csv(v.DestinationName ?? v.Project?.Name ?? ""),
                 Csv(v.Status),
                 Csv(IstTime.Format(v.ScheduledAtUtc)),
                 Csv(v.CheckInAtUtc.HasValue ? IstTime.Format(v.CheckInAtUtc.Value) : ""),

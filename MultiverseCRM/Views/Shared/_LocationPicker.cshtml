@@ -1,0 +1,72 @@
+@model (string Prefix, decimal? Lat, decimal? Lng, string? Address, string? PlaceId)
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+
+<label class="form-label">Exact site location</label>
+<div class="input-group mb-2">
+    <input type="text" id="locQuery" class="form-control" placeholder="Search place, or paste 21.251400, 81.629600" />
+    <button type="button" id="locFind" class="btn btn-primary">Search</button>
+</div>
+<div id="locResults" class="list-group mb-2"></div>
+<textarea name="@(Model.Prefix).FullAddress" id="locAddress" class="form-control mb-2" rows="2" maxlength="500" placeholder="Full address">@Model.Address</textarea>
+<input type="hidden" name="@(Model.Prefix).Latitude" id="locLat" value="@Model.Lat?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+<input type="hidden" name="@(Model.Prefix).Longitude" id="locLng" value="@Model.Lng?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+<input type="hidden" name="@(Model.Prefix).GooglePlaceId" value="@Model.PlaceId" />
+<button type="button" id="locHere" class="btn btn-sm btn-outline-primary mb-2">Use my current location</button>
+<div id="locMap" style="height:320px;border-radius:10px"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+(function () {
+    const $ = id => document.getElementById(id);
+    const api = "https://nominatim.openstreetmap.org";
+    const saved = $("locLat").value !== "";
+    const start = saved ? [+$("locLat").value, +$("locLng").value] : [22.97, 78.65];
+    const map = L.map("locMap").setView(start, saved ? 17 : 5);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+    const marker = L.marker(start, { draggable: true }).addTo(map);
+    new ResizeObserver(() => map.invalidateSize()).observe($("locMap"));
+
+    function set(lat, lng, address) {
+        $("locLat").value = (+lat).toFixed(6);
+        $("locLng").value = (+lng).toFixed(6);
+        if (address) $("locAddress").value = address.slice(0, 500);
+        marker.setLatLng([lat, lng]);
+        map.setView([lat, lng], 17);
+    }
+    async function fromPoint(lat, lng) {
+        $("locAddress").value = "";
+        set(lat, lng);
+        const res = await fetch(`${api}/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
+        if (res.ok) set(lat, lng, (await res.json()).display_name);
+    }
+    async function search() {
+        const q = $("locQuery").value.trim();
+        const box = $("locResults");
+        box.innerHTML = "";
+        if (!q) return;
+        const m = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+        if (m) return fromPoint(+m[1], +m[2]);
+        const res = await fetch(`${api}/search?format=jsonv2&countrycodes=in&limit=5&q=${encodeURIComponent(q)}`);
+        const list = res.ok ? await res.json() : [];
+        if (!list.length) box.textContent = "Not found. Paste coordinates or move the pin.";
+        list.forEach(p => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "list-group-item list-group-item-action small";
+            b.textContent = p.display_name;
+            b.onclick = () => { set(p.lat, p.lon, p.display_name); box.innerHTML = ""; };
+            box.appendChild(b);
+        });
+    }
+    $("locFind").onclick = search;
+    $("locQuery").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); search(); } };
+    marker.on("dragend", () => fromPoint(marker.getLatLng().lat, marker.getLatLng().lng));
+    map.on("click", e => fromPoint(e.latlng.lat, e.latlng.lng));
+    $("locHere").onclick = () => navigator.geolocation.getCurrentPosition(
+        p => fromPoint(p.coords.latitude, p.coords.longitude),
+        () => alert("Location permission is required."),
+        { enableHighAccuracy: true, timeout: 15000 });
+})();
+</script>

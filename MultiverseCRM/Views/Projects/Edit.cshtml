@@ -92,6 +92,7 @@
                         <label asp-for="Project.Location" class="form-label">Location / locality</label>
                         <input asp-for="Project.Location" class="form-control" maxlength="200" />
                     </div>
+                    <div class="col-12"><partial name="_LocationPicker" model='("Project", Model.Project.Latitude, Model.Project.Longitude, Model.Project.FullAddress, Model.Project.GooglePlaceId)' /></div>
                     <div class="col-md-4">
                         <label asp-for="Project.ProjectType" class="form-label">Type</label>
                         <select asp-for="Project.ProjectType" class="form-select">

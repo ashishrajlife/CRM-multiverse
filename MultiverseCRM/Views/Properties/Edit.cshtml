@@ -178,6 +178,7 @@
                         <label class="form-label">Location</label>
                         <input asp-for="Property.Location" class="form-control" maxlength="200" />
                     </div>
+                    <div class="col-12"><partial name="_LocationPicker" model='("Property", Model.Property.Latitude, Model.Property.Longitude, Model.Property.FullAddress, Model.Property.GooglePlaceId)' /></div>
                     <div class="col-12">
                         <label class="form-label">Full Address</label>
                         <input asp-for="Property.Address" class="form-control" maxlength="200" />

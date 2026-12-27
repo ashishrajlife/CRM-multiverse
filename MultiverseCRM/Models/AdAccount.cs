@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MultiverseCRM.Services;
 
 namespace MultiverseCRM.Models;
 
@@ -26,7 +27,7 @@ public class AdAccount : ITenantEntity
 
     public ICollection<AdItem> Ads { get; set; } = new List<AdItem>();
     [MaxLength(64)]
-    public string WebhookToken { get; set; } = Guid.NewGuid().ToString("N");
+    public string WebhookToken { get; set; } = WebhookTokenService.NewToken("acct");
 
     [MaxLength(200)]
     public string? LastSyncError { get; set; }
