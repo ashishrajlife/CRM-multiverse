@@ -42,11 +42,19 @@ public class SiteVisitController : Controller
         public int? LeadId { get; set; }
         public string Status { get; set; } = SiteVisitStatus.Scheduled;
         public string ScheduledIso { get; set; } = "";
+        public int? ProjectId { get; set; }
+        public int? PropertyId { get; set; }
+        public string SiteType { get; set; } = "Custom";
+        public string SiteSub { get; set; } = "";
+        public string Address { get; set; } = "";
+        public string? MapUrl { get; set; }
+        public int? DistanceM { get; set; }
         public string ScheduledAtIst { get; set; } = "—";
         public string CheckInAtIst { get; set; } = "—";
         public string CheckOutAtIst { get; set; } = "—";
         public string PlaceName { get; set; } = "Location unavailable";
         public string? SelfieUrl { get; set; }
+        public string? ReachedMapUrl { get; set; }
         public string? FeedbackNotes { get; set; }
     }
 
@@ -77,9 +85,9 @@ public class SiteVisitController : Controller
     }
 
     public record EmployeeOptionVm(int Id, string Label);
-    public record DestOptionVm(string Value, string Name, string Address, bool HasPin);
+    public record DestOptionVm(string Value, string Name, string Address, bool HasPin, int? ProjectId);
     public record ProjectOptionVm(int Id, string Name);
-    public record LeadOptionVm(int Id, string Label);
+    public record LeadOptionVm(int Id, string Label, string Name, string Phone);
 
     private sealed record ViewerScopeContext(
         int TenantId,
@@ -218,19 +226,19 @@ public class SiteVisitController : Controller
 
         var projectPins = await _context.Projects.IgnoreQueryFilters().AsNoTracking()
             .Where(p => p.TenantId == ctx.TenantId && p.IsActive).OrderBy(p => p.Name)
-            .Select(p => new DestOptionVm("project:" + p.Id, p.Name, p.FullAddress ?? "", p.Latitude != null && p.Longitude != null))
+            .Select(p => new DestOptionVm("project:" + p.Id, p.Name, p.FullAddress ?? "", p.Latitude != null && p.Longitude != null, p.Id))
             .ToListAsync();
         var propertyRows = await _context.Properties.IgnoreQueryFilters().AsNoTracking().Include(p => p.Project)
             .Where(p => p.TenantId == ctx.TenantId && p.IsActive).OrderBy(p => p.UnitNumber)
             .ToListAsync();
         var destinations = projectPins.Concat(propertyRows.Select(p => new DestOptionVm(
             "property:" + p.Id, p.UnitNumber, p.FullAddress ?? p.Project?.FullAddress ?? "",
-            (p.Latitude ?? p.Project?.Latitude) != null && (p.Longitude ?? p.Project?.Longitude) != null))).ToList();
+            (p.Latitude ?? p.Project?.Latitude) != null && (p.Longitude ?? p.Project?.Longitude) != null, p.ProjectId))).ToList();
 
         var leads = await ScopedLeads(ctx)
             .OrderByDescending(l => l.Id)
             .Take(200)
-            .Select(l => new LeadOptionVm(l.Id, string.IsNullOrWhiteSpace(l.Phone) ? l.FullName : $"{l.FullName} ({l.Phone})"))
+            .Select(l => new LeadOptionVm(l.Id, string.IsNullOrWhiteSpace(l.Phone) ? l.FullName : $"{l.FullName} ({l.Phone})", l.FullName, l.Phone))
             .ToListAsync();
 
         var vm = new SiteVisitDashboardVm
@@ -281,6 +289,29 @@ public class SiteVisitController : Controller
                 FeedbackNotes = v.FeedbackNotes
             }).ToList()
         };
+
+        var destByKey = destinations.ToDictionary(d => d.Value);
+        foreach (var row in vm.Rows)
+        {
+            var v = pagedVisits.First(x => x.Id == row.Id);
+            destByKey.TryGetValue("project:" + v.ProjectId, out var proj);
+            destByKey.TryGetValue("property:" + v.PropertyId, out var unit);
+            var site = unit ?? proj;
+
+            (row.ProjectId, row.PropertyId, row.DistanceM) = (v.ProjectId, v.PropertyId, v.ReachedDistanceM);
+            row.SiteType = v.PropertyId != null ? "Property" : v.ProjectId != null ? "Project" : "Custom";
+            row.ProjectName = site?.Name ?? (row.SiteType == "Custom" ? "Custom location" : "—");
+            row.SiteSub = unit != null ? proj?.Name ?? "" : "";
+
+            var address = v.DestinationName ?? "";
+            if (site != null && address.StartsWith(site.Name + ", ")) address = address[(site.Name.Length + 2)..];
+            if (string.IsNullOrWhiteSpace(address)) address = site?.Address ?? v.Project?.Location ?? "";
+            row.Address = address;
+            if (v.DestinationLat != null && v.DestinationLng != null)
+                row.MapUrl = FormattableString.Invariant($"https://www.google.com/maps?q={v.DestinationLat},{v.DestinationLng}");
+            if (v.CheckInAtUtc != null && v.Latitude != null && v.Longitude != null)
+            row.ReachedMapUrl = FormattableString.Invariant($"https://www.google.com/maps?q={v.Latitude},{v.Longitude}");    
+        }
 
         return View(vm);
     }
@@ -503,17 +534,19 @@ public class SiteVisitController : Controller
         var v = await FindVisitAsync(ctx, id);
         if (v == null || v.UserId != ctx.CurrentUser.Id) return Back("Only the assigned person can mark reached.");
         if (v.Status != SiteVisitStatus.Scheduled) return Back("Already updated.");
-        if (latitude == null || longitude == null || v.DestinationLat == null || v.DestinationLng == null)
-            return Back("Location is not available.");
-        if (accuracyMeters is null or > 150) return Back($"GPS accuracy is low ({accuracyMeters:0} m). Turn on precise location and retry from your phone.");
+        if (latitude == null || longitude == null) return Back("Location is not available.");
 
-        var m = (int)DistanceM((double)latitude, (double)longitude, (double)v.DestinationLat, (double)v.DestinationLng);
-        if (m > GeoRadiusM) return Back($"You are {m} m away from the site.");
+        var gps = FormattableString.Invariant($"{latitude}, {longitude}");
+        var place = await _locationResolver.ResolvePlaceNameAsync(latitude.Value, longitude.Value, gps);
 
         v.Status = SiteVisitStatus.CheckedIn;
         v.CheckInAtUtc = v.UpdatedAtUtc = DateTime.UtcNow;
-        (v.Latitude, v.Longitude, v.AccuracyMeters, v.ReachedDistanceM) = (latitude, longitude, accuracyMeters, m);
-        v.LocationAddress = Cut(v.DestinationName ?? "", 350);
+        (v.Latitude, v.Longitude, v.AccuracyMeters) = (latitude, longitude, accuracyMeters);
+        v.ReachedDistanceM = v.DestinationLat != null && v.DestinationLng != null
+            ? (int)DistanceM((double)latitude, (double)longitude, (double)v.DestinationLat, (double)v.DestinationLng)
+            : null;
+        v.LocationAddress = Cut(string.IsNullOrWhiteSpace(place) ? gps : place, 350);
+
         await _context.SaveChangesAsync();
         return Back($"Reached at {IstTime.Format(v.CheckInAtUtc.Value)}.", true);
     }
