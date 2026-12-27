@@ -55,6 +55,14 @@ public class SiteVisit : ITenantEntity
     [MaxLength(1000)]
     public string? FeedbackNotes { get; set; }
 
+    public int? PropertyId { get; set; }
+    [MaxLength(500)] public string? DestinationName { get; set; }
+    public decimal? DestinationLat { get; set; }
+    public decimal? DestinationLng { get; set; }
+    public int? ReachedDistanceM { get; set; }
+    [MaxLength(300)] public string? ManualReason { get; set; }
+    [MaxLength(300)] public string? CancelReason { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAtUtc { get; set; } = DateTime.UtcNow;
 }

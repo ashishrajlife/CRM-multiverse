@@ -168,7 +168,7 @@
                     <select name="status" class="form-select form-select-sm">
                         <option value="">All</option>
                         <option value="@SiteVisitStatus.Scheduled" selected="@(Model.StatusFilter == SiteVisitStatus.Scheduled)">Scheduled</option>
-                        <option value="@SiteVisitStatus.CheckedIn" selected="@(Model.StatusFilter == SiteVisitStatus.CheckedIn)">Checked In</option>
+                        <option value="@SiteVisitStatus.CheckedIn" selected="@(Model.StatusFilter == SiteVisitStatus.CheckedIn)">Reached</option>
                         <option value="@SiteVisitStatus.Completed" selected="@(Model.StatusFilter == SiteVisitStatus.Completed)">Completed</option>
                         <option value="@SiteVisitStatus.Cancelled" selected="@(Model.StatusFilter == SiteVisitStatus.Cancelled)">Cancelled</option>
                     </select>
@@ -198,7 +198,7 @@
                             <th>Project</th>
                             <th>Schedule &amp; Check-In/Out (IST)</th>
                             <th>Location</th>
-                            <th>Selfie</th>
+                            
                             <th>Action</th>
                         </tr>
                     </thead>
@@ -206,7 +206,7 @@
                         @if (!Model.Rows.Any())
                         {
                             <tr>
-                                <td colspan="7" class="py-4 text-muted">No site visits found for the selected filters.</td>
+                                <td colspan="6" class="py-4 text-muted">No site visits found for the selected filters.</td>
                             </tr>
                         }
                         else
@@ -235,7 +235,7 @@
                                     </td>
                                     <td>
                                         <div class="small"><strong>Scheduled:</strong> @r.ScheduledAtIst</div>
-                                        <div class="small"><strong>In:</strong> @r.CheckInAtIst &middot; <strong>Out:</strong> @r.CheckOutAtIst</div>
+                                        <div class="small"><strong>Reached:</strong> @r.CheckInAtIst &middot; <strong>Completed:</strong> @r.CheckOutAtIst</div>
                                         <div class="mt-1">
                                             @if (r.Status == SiteVisitStatus.Completed)
                                             {
@@ -243,7 +243,7 @@
                                             }
                                             else if (r.Status == SiteVisitStatus.CheckedIn)
                                             {
-                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Checked In</span>
+                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Reached</span>
                                             }
                                             else
                                             {
@@ -257,40 +257,33 @@
                                         </div>
                                     </td>
                                     <td>
-                                        @if (!string.IsNullOrWhiteSpace(r.SelfieUrl))
-                                        {
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-primary js-sv-selfie"
-                                                    data-url="@r.SelfieUrl"
-                                                    data-label="@r.VisitorName (@r.ExecutiveName)">
-                                                <i class="bi bi-image me-1"></i> View
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted small">No photo</span>
-                                        }
-                                    </td>
-                                    <td>
                                         <div class="d-flex justify-content-center gap-1 flex-wrap">
-                                            @if (r.Status != SiteVisitStatus.Completed)
+                                            @if (r.Status == SiteVisitStatus.Scheduled)
                                             {
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline-primary js-sv-checkin"
-                                                        data-id="@r.Id"
-                                                        data-visitor="@r.VisitorName">
-                                                    Check In
-                                                </button>
-                                                <button type="button"
-                                                        class="btn btn-sm btn-outline-success js-sv-complete"
-                                                        data-id="@r.Id"
-                                                        data-visitor="@r.VisitorName">
-                                                    Complete
-                                                </button>
+                                                if (r.UserId == Model.ViewerId)
+                                                {
+                                                    <button type="button" class="btn btn-sm btn-primary js-sv-reached" data-id="@r.Id">Reached</button>
+                                                }
+                                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#changeModal" data-id="@r.Id" data-visitor="@r.VisitorName" data-when="@r.ScheduledAtIst" data-place="@r.ProjectName">Change / Cancel</button>
+                                            }
+                                            else if (r.Status == SiteVisitStatus.CheckedIn)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-success js-sv-complete" data-id="@r.Id" data-visitor="@r.VisitorName">Complete</button>
                                             }
                                             else
                                             {
-                                                <span class="text-success small fw-semibold">Done</span>
+                                                <span class="small fw-semibold">@r.Status</span>
+                                            }
+                                            @if (Model.CanFilterEmployees)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-dark js-sv-edit" title="Edit"
+                                                        data-id="@r.Id" data-user="@r.UserId" data-lead="@r.LeadId" data-name="@r.VisitorName"
+                                                        data-phone="@r.VisitorPhone" data-when="@r.ScheduledIso" data-status="@r.Status"
+                                                        data-notes="@r.FeedbackNotes" data-place="@r.ProjectName"><i class="bi bi-pencil"></i></button>
+                                                <form method="post" asp-controller="SiteVisit" asp-action="Delete" asp-route-id="@r.Id"
+                                                      onsubmit="return confirm('Delete this site visit?')">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                                                </form>
                                             }
                                         </div>
                                     </td>
@@ -352,15 +345,25 @@
 
 <!-- Schedule Visit Modal -->
 <div class="modal fade" id="createVisitModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
-            <form method="post" asp-controller="SiteVisit" asp-action="Create">
+            <form method="post" asp-controller="SiteVisit" asp-action="Create" style="display:contents">
                 @Html.AntiForgeryToken()
                 <div class="modal-header">
                     <h6 class="modal-title mb-0">Schedule Site Visit</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <input type="hidden" name="id" id="fId" />
+                    <div class="mb-2 d-none" id="fStatusWrap">
+                        <label class="form-label small fw-semibold">Status</label>
+                        <select name="status" id="fStatus" class="form-select form-select-sm">
+                            <option value="@SiteVisitStatus.Scheduled">Scheduled</option>
+                            <option value="@SiteVisitStatus.CheckedIn">Reached</option>
+                            <option value="@SiteVisitStatus.Completed">Completed</option>
+                            <option value="@SiteVisitStatus.Cancelled">Cancelled</option>
+                        </select>
+                    </div>
                     @if (Model.CanFilterEmployees)
                     {
                         <div class="mb-2">
@@ -368,7 +371,7 @@
                             <select name="assignedUserId" class="form-select form-select-sm">
                                 @foreach (var emp in Model.Employees)
                                 {
-                                    <option value="@emp.Id" selected="@(emp.Id == (Model.SelectedUserId ?? 0))">@emp.Label</option>
+                                    <option value="@emp.Id" selected="@(emp.Id == (Model.SelectedUserId ?? Model.ViewerId))">@emp.Label</option>
                                 }
                             </select>
                         </div>
@@ -384,14 +387,19 @@
                         </select>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Project (Optional)</label>
-                        <select name="projectId" class="form-select form-select-sm">
-                            <option value="">-- Select Project --</option>
-                            @foreach (var pr in Model.Projects)
+                        <label class="form-label small fw-semibold">Location</label>
+                        <select name="destination" id="svDest" class="form-select form-select-sm" required>
+                            <option value="">-- Select Location --</option>
+                            @foreach (var d in Model.Destinations)
                             {
-                                <option value="@pr.Id">@pr.Name</option>
+                                <option value="@d.Value" data-address="@d.Address" disabled="@(!d.HasPin)">@(d.Value.StartsWith("project:") ? "Project" : "Property"): @d.Name@(d.HasPin ? "" : " (map pin missing)")</option>
                             }
+                            <option value="custom">Custom location</option>
                         </select>
+                    </div>
+                    <div id="svDestInfo" class="small text-muted mb-2"></div>
+                    <div id="svCustom" class="d-none mb-2">
+                        <partial name="_LocationPicker" model='("Custom", (decimal?)null, (decimal?)null, (string?)null, (string?)null)' />
                     </div>
                     <div class="row g-2 mb-2">
                         <div class="col-6">
@@ -415,46 +423,6 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary btn-sm">Save Visit</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-<!-- Check-In Modal -->
-<div class="modal fade" id="checkInVisitModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <form method="post" asp-controller="SiteVisit" asp-action="RecordCheckIn">
-                @Html.AntiForgeryToken()
-                <div class="modal-header">
-                    <h6 class="modal-title mb-0">Site Visit Check-In — <span id="ciVisitorLabel"></span></h6>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <input type="hidden" name="id" id="ciVisitId" />
-                    <div class="row g-2 mb-2">
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold">Latitude</label>
-                            <input type="number" step="any" name="latitude" id="ciLat" class="form-control form-control-sm" />
-                        </div>
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold">Longitude</label>
-                            <input type="number" step="any" name="longitude" id="ciLon" class="form-control form-control-sm" />
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Place / Location</label>
-                        <input type="text" name="locationAddress" id="ciPlace" class="form-control form-control-sm" placeholder="Site location or leave blank to resolve from GPS" />
-                    </div>
-                    <div>
-                        <label class="form-label small fw-semibold">Selfie URL (Optional)</label>
-                        <input type="text" name="selfieUrl" class="form-control form-control-sm" />
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm">Confirm Check-In</button>
                 </div>
             </form>
         </div>
@@ -485,53 +453,165 @@
     </div>
 </div>
 
-<!-- Selfie Modal -->
-<div class="modal fade" id="svSelfieModal" tabindex="-1" aria-hidden="true">
+<form id="reachForm" method="post" asp-controller="SiteVisit" asp-action="Reached">
+    <input type="hidden" name="id" /><input type="hidden" name="latitude" />
+    <input type="hidden" name="longitude" /><input type="hidden" name="accuracyMeters" />
+</form>
+
+<!-- Change Modal -->
+<div class="modal fade" id="changeModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+        <div class="modal-content border-0 rounded-4 shadow">
             <div class="modal-header">
-                <h6 class="modal-title mb-0" id="svSelfieLabel">Visit Selfie</h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <div>
+                    <h6 class="modal-title fw-bold mb-1" id="chName"></h6>
+                    <div class="small text-muted"><i class="bi bi-clock me-1"></i><span id="chWhen"></span></div>
+                    <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i><span id="chPlace"></span></div>
+                </div>
+                <button type="button" class="btn-close align-self-start" data-bs-dismiss="modal"></button>
             </div>
-            <div class="modal-body text-center">
-                <img id="svSelfieImg" src="" alt="Visit Selfie" class="img-fluid rounded" style="max-height:420px;" />
+            <div class="modal-body">
+                <ul class="nav nav-pills nav-fill gap-2 mb-3">
+                    <li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="pill" data-bs-target="#tabChange">Change</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link border" data-bs-toggle="pill" data-bs-target="#tabCancel">Cancel Visit</button></li>
+                    @if (Model.CanFilterEmployees)
+                    {
+                        <li class="nav-item"><button type="button" class="nav-link border" data-bs-toggle="pill" data-bs-target="#tabManual">Mark Reached (Manual)</button></li>
+                    }
+                </ul>
+                <div class="tab-content">
+                    <form method="post" asp-controller="SiteVisit" asp-action="Change" class="tab-pane fade show active" id="tabChange">
+                        <input type="hidden" name="id" class="js-ch-id" />
+                        <label class="form-label small fw-semibold">New Date &amp; Time (IST)</label>
+                        <input type="datetime-local" name="scheduledAtIst" class="form-control mb-3" />
+                        @if (Model.CanFilterEmployees)
+                        {
+                            <label class="form-label small fw-semibold">Assign To</label>
+                            <select name="assignedUserId" class="form-select mb-3">
+                                <option value="">Same person</option>
+                                @foreach (var e in Model.Employees) { <option value="@e.Id">@e.Label</option> }
+                            </select>
+                        }
+                        <button type="submit" class="btn btn-primary w-100">Save Changes</button>
+                    </form>
+                    <form method="post" asp-controller="SiteVisit" asp-action="Cancel" class="tab-pane fade" id="tabCancel">
+                        <input type="hidden" name="id" class="js-ch-id" />
+                        <label class="form-label small fw-semibold">Reason</label>
+                        <textarea name="reason" rows="3" maxlength="300" class="form-control mb-3" required></textarea>
+                        <button type="submit" class="btn btn-danger w-100">Cancel Visit</button>
+                    </form>
+                    @if (Model.CanFilterEmployees)
+                    {
+                        <form method="post" asp-controller="SiteVisit" asp-action="ManualReached" class="tab-pane fade" id="tabManual">
+                            <input type="hidden" name="id" class="js-ch-id" />
+                            <label class="form-label small fw-semibold">Reason</label>
+                            <textarea name="reason" rows="3" maxlength="300" class="form-control mb-3" required></textarea>
+                            <button type="submit" class="btn btn-warning w-100">Mark Reached (Manual)</button>
+                        </form>
+                    }
+                </div>
             </div>
         </div>
     </div>
 </div>
 
 <script>
-    document.addEventListener('click', function (e) {
-        const ciBtn = e.target.closest('.js-sv-checkin');
-        if (ciBtn) {
-            document.getElementById('ciVisitId').value = ciBtn.dataset.id || '';
-            document.getElementById('ciVisitorLabel').textContent = ciBtn.dataset.visitor || '';
-            document.getElementById('ciLat').value = '';
-            document.getElementById('ciLon').value = '';
-            document.getElementById('ciPlace').value = '';
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(function (pos) {
-                    document.getElementById('ciLat').value = pos.coords.latitude.toFixed(6);
-                    document.getElementById('ciLon').value = pos.coords.longitude.toFixed(6);
-                });
+    const svDest = document.getElementById('svDest');
+    const createModal = document.getElementById('createVisitModal');
+    const form = createModal.querySelector('form');
+    const createUrl = form.getAttribute('action');
+
+    function showDest() {
+        document.getElementById('svCustom').classList.toggle('d-none', svDest.value !== 'custom');
+        document.getElementById('svDestInfo').textContent = svDest.selectedOptions[0]?.dataset.address || '';
+    }
+    svDest.addEventListener('change', showDest);
+
+    function setMode(editing, keepText) {
+        form.reset();
+        form.setAttribute('action', editing ? '@Url.Action("Edit", "SiteVisit")' : createUrl);
+        createModal.querySelector('.modal-title').textContent = editing ? 'Edit Site Visit' : 'Schedule Site Visit';
+        document.getElementById('fStatusWrap').classList.toggle('d-none', !editing);
+        svDest.required = !editing;
+        svDest.options[0].textContent = editing ? 'Keep current: ' + keepText : '-- Select Location --';
+        document.getElementById('fId').value = '';
+        showDest();
+    }
+    document.querySelector('[data-bs-target="#createVisitModal"]').addEventListener('click', () => setMode(false));
+
+    document.getElementById('changeModal').addEventListener('show.bs.modal', e => {
+        const d = e.relatedTarget.dataset;
+        document.querySelectorAll('.js-ch-id').forEach(x => x.value = d.id);
+        document.getElementById('chName').textContent = d.visitor;
+        document.getElementById('chWhen').textContent = d.when;
+        document.getElementById('chPlace').textContent = d.place;
+    });
+
+    function reachSite(btn) {
+        if (!window.isSecureContext || !navigator.geolocation) {
+            alert('Location works only on HTTPS (or localhost). Open the HTTPS link.');
+            return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Getting location...';
+        let best = null, done = false, watch, timer;
+
+        const finish = err => {
+            if (done) return;
+            done = true;
+            navigator.geolocation.clearWatch(watch);
+            clearTimeout(timer);
+            if (!best) {
+                btn.disabled = false;
+                btn.textContent = 'Reached';
+                alert(err && err.code === 1
+                    ? 'Location is blocked. Click the lock icon near the address bar, allow Location, then reload.'
+                    : 'Location not found. Turn on GPS / Location in device settings and retry.');
+                return;
             }
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('checkInVisitModal')).show();
+            const f = document.getElementById('reachForm');
+            f.elements.id.value = btn.dataset.id;
+            f.elements.latitude.value = best.latitude.toFixed(6);
+            f.elements.longitude.value = best.longitude.toFixed(6);
+            f.elements.accuracyMeters.value = Math.round(best.accuracy);
+            f.submit();
+        };
+
+        watch = navigator.geolocation.watchPosition(p => {
+            if (!best || p.coords.accuracy < best.accuracy) best = p.coords;
+            if (best.accuracy <= 50) finish();
+        }, err => { if (err.code === 1) finish(err); },
+            { enableHighAccuracy: true, maximumAge: 0 });
+        timer = setTimeout(finish, 20000);
+    }
+
+    document.addEventListener('click', function (e) {
+        const edit = e.target.closest('.js-sv-edit');
+        if (edit) {
+            const d = edit.dataset;
+            setMode(true, d.place);
+            const el = form.elements;
+            el.id.value = d.id;
+            el.assignedUserId.value = d.user;
+            el.leadId.value = d.lead || '';
+            el.visitorName.value = d.name;
+            el.visitorPhone.value = d.phone;
+            el.scheduledAtIst.value = d.when;
+            el.status.value = d.status;
+            el.feedbackNotes.value = d.notes || '';
+            bootstrap.Modal.getOrCreateInstance(createModal).show();
             return;
         }
-
-        const compBtn = e.target.closest('.js-sv-complete');
-        if (compBtn) {
-            document.getElementById('compVisitId').value = compBtn.dataset.id || '';
-            document.getElementById('compVisitorLabel').textContent = compBtn.dataset.visitor || '';
+        const reach = e.target.closest('.js-sv-reached');
+        if (reach) {
+            reachSite(reach);
+            return;
+        }
+        const comp = e.target.closest('.js-sv-complete');
+        if (comp) {
+            document.getElementById('compVisitId').value = comp.dataset.id || '';
+            document.getElementById('compVisitorLabel').textContent = comp.dataset.visitor || '';
             bootstrap.Modal.getOrCreateInstance(document.getElementById('completeVisitModal')).show();
-            return;
-        }
-
-        const selfieBtn = e.target.closest('.js-sv-selfie');
-        if (selfieBtn) {
-            document.getElementById('svSelfieLabel').textContent = selfieBtn.dataset.label || 'Visit Selfie';
-            document.getElementById('svSelfieImg').src = selfieBtn.dataset.url || '';
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('svSelfieModal')).show();
         }
     });
 </script>

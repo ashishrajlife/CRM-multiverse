@@ -258,6 +258,9 @@ public class PropertiesController : Controller
         property.CreatedAt = DateTime.UtcNow;
         property.UpdatedAt = DateTime.UtcNow;
         property.CreatedBy = CurrentUserDisplay;
+        property.Latitude = vm.Property.Latitude;
+        property.Longitude = vm.Property.Longitude;
+        property.FullAddress = vm.Property.FullAddress;
         property.IsActive = true;
 
         _context.Properties.Add(property);
@@ -382,6 +385,9 @@ public async Task<IActionResult> Edit(PropertyEditViewModel vm, CancellationToke
     property.Notes = vm.Property.Notes;
     property.IsActive = vm.Property.IsActive;
     property.IsFeatured = vm.Property.IsFeatured;
+    property.Latitude = vm.Property.Latitude;
+    property.Longitude = vm.Property.Longitude;
+    property.FullAddress = vm.Property.FullAddress;
     property.UpdatedAt = DateTime.UtcNow;
 
     // Image deletions — only checkboxes

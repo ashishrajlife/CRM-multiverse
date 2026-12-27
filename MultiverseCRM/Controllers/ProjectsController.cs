@@ -225,6 +225,9 @@ public class ProjectsController : Controller
         project.CreatedAt = DateTime.UtcNow;
         project.UpdatedAt = DateTime.UtcNow;
         project.CreatedBy = CurrentUserDisplay;
+        project.Latitude = vm.Project.Latitude;
+        project.Longitude = vm.Project.Longitude;
+        project.FullAddress = vm.Project.FullAddress;
         project.IsActive = true;
 
         _context.Projects.Add(project);
@@ -396,6 +399,9 @@ public class ProjectsController : Controller
         project.TotalUnits = vm.Project.TotalUnits;
         project.IsFeatured = vm.Project.IsFeatured;
         project.IsActive = vm.Project.IsActive;
+        project.Latitude = vm.Project.Latitude;
+        project.Longitude = vm.Project.Longitude;
+        project.FullAddress = vm.Project.FullAddress;
         project.UpdatedAt = DateTime.UtcNow;
 
         // ─── Handle image deletions (keep only IDs in vm.KeepImageIds) ───

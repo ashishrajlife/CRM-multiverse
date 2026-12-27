@@ -58,6 +58,11 @@ public class Project : ITenantEntity
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+    [MaxLength(500)] public string? FullAddress { get; set; }
+    [MaxLength(200)] public string? GooglePlaceId { get; set; }
+
     [MaxLength(100)]
     public string? CreatedBy { get; set; }
 
