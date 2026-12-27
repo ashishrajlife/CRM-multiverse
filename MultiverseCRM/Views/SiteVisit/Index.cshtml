@@ -17,16 +17,21 @@
     .sv-avatar { width: 36px; height: 36px; border-radius: 50%; background: #e0edff; color: #1d4ed8; display: grid; place-items: center; font-weight: 700; flex: none; }
     .sv-place { max-width: 280px; font-size: .84rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-    #createVisitModal .modal-dialog { max-width: 95vw; width: 95vw; height: 92vh; margin: 4vh auto; }
-    #createVisitModal .modal-content { height: 100%; border: 0; border-radius: 18px; overflow: hidden; }
-    #createVisitModal .modal-body { overflow-y: auto; background: #f8fafc; }
+    #createVisitModal .modal-dialog { width: calc(100vw - 32px); max-width: 1400px; height: calc(100vh - 32px); min-height: 0; margin: 16px auto; }
+    #createVisitModal .modal-content { height: 100%; border: 0; border-radius: 18px; overflow: hidden; background: #fff; }
+    #createVisitModal form { display: flex; flex-direction: column; height: 100%; min-height: 0; margin: 0; }
+    #createVisitModal .modal-header, #createVisitModal .modal-footer { flex: 0 0 auto; background: #fff; }
+    #createVisitModal .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; background: #f8fafc; }
     #createVisitModal .sv-box { background: #fff; border: 1px solid #e9edf3; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
     #createVisitModal #locMap { height: 40vh !important; }
-    .flatpickr-calendar.inline { margin: 8px auto 0; box-shadow: none; }
+    .flatpickr-calendar.inline { margin: 8px auto 0; box-shadow: none; max-width: 100%; }
     .flatpickr-day.selected, .flatpickr-day.selected:hover { background: #2563eb; border-color: #2563eb; }
     .flatpickr-time input { font-size: 1.1rem; font-weight: 700; }
 
     @@media (max-width: 767px) {
+        #createVisitModal .modal-dialog { width: 100vw; height: 100dvh; margin: 0; }
+        #createVisitModal .modal-content { border-radius: 0; }
+        #createVisitModal .sv-box { padding: 12px; }
         .sv-table thead { display: none; }
         .sv-table, .sv-table tbody, .sv-table tr, .sv-table td { display: block; width: 100%; }
         .sv-table tbody tr { border-bottom: 8px solid #f1f5f9; }
@@ -169,14 +174,13 @@
                             <tr>
                                 <td data-label="Executive">
                                     <div class="d-flex align-items-center gap-2">
-                                        <span class="sv-avatar">@(r.ExecutiveName.Length > 0 ? r.ExecutiveName[..1].ToUpper() : "?")</span>
+                                        @* <span class="sv-avatar">@(r.ExecutiveName.Length > 0 ? r.ExecutiveName[..1].ToUpper() : "?")</span> *@
                                         <div><div class="fw-semibold">@r.ExecutiveName</div><div class="small text-muted">@r.RoleName</div></div>
                                     </div>
                                 </td>
                                 <td data-label="Visitor">
                                     <div class="fw-semibold">@r.VisitorName</div>
                                     <div class="small text-muted">@r.VisitorPhone</div>
-                                    @if (r.LeadId.HasValue) { <span class="badge bg-light text-dark border mt-1">Lead #@r.LeadId</span> }
                                 </td>
                                 <td data-label="Project / Property">
                                     <span class="badge bg-info-subtle text-info-emphasis mb-1">@r.SiteType</span>
@@ -193,7 +197,22 @@
                                 <td data-label="Location">
                                     <div class="sv-place" title="@r.Address">@(string.IsNullOrWhiteSpace(r.Address) ? "Location not added" : r.Address)</div>
                                     @if (r.MapUrl != null) { <a href="@r.MapUrl" target="_blank" rel="noopener" class="small text-decoration-none"><i class="bi bi-geo-alt-fill"></i> Open map</a> }
-                                    @if (r.DistanceM.HasValue) { <div class="small text-success">@r.DistanceM m from site</div> }
+                                    @if (r.DistanceM <= 200)
+                                    {
+                                        <div class="mt-2">
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                                <i class="bi bi-check-circle-fill me-1"></i>Reached
+                                            </span>
+                                        </div>
+                                    }
+                                    else if (r.DistanceM > 200)
+                                    {
+                                        <div class="small mt-2 text-danger">
+                                            <strong>Reached from:</strong> @r.PlaceName
+                                            @if (r.ReachedMapUrl != null) { <a href="@r.ReachedMapUrl" target="_blank" rel="noopener">Open map</a> }
+                                            <div>@r.DistanceM m away from the site</div>
+                                        </div>
+                                    }
                                 </td>
                                 <td>
                                         <div class="d-flex justify-content-center gap-1 flex-wrap">
@@ -294,7 +313,7 @@
                     <input type="hidden" name="id" id="fId" />
                     <input type="hidden" name="destination" id="svDest" />
                     <div class="row g-3">
-                        <div class="col-lg-8">
+                        <div class="col-xl-8">
                             <div class="sv-box">
                                 <div class="row g-3">
                                     <div class="col-md-6 d-none" id="fStatusWrap">
@@ -362,7 +381,10 @@
                                             <input type="checkbox" class="form-check-input" id="svUseCustom" />
                                             <label class="form-check-label fw-semibold" for="svUseCustom">Custom location</label>
                                         </div>
-                                        <div id="svDestInfo" class="small text-muted"></div>
+                                        <div id="svDestInfo" class="mt-2 d-none">
+                                            <span class="fw-bold text-dark">Visit location :&nbsp;</span>
+                                            <span id="svDestText" class="text-dark"></span>
+                                        </div>
                                     </div>
                                     <div id="svCustom" class="col-12 d-none">
                                         <partial name="_LocationPicker" model='("Custom", (decimal?)null, (decimal?)null, (string?)null, (string?)null)' />
@@ -370,7 +392,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-4">
+                        <div class="col-xl-4">
                             <div class="sv-box">
                                 <label class="form-label small fw-semibold">Scheduled Date &amp; Time (IST)</label>
                                 <input type="text" name="scheduledAtIst" id="svWhen" class="form-control text-center fw-bold" placeholder="Select date &amp; time" />
@@ -480,6 +502,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <script>
     const createModal = document.getElementById('createVisitModal');
+    document.body.appendChild(createModal); // layout ke andar phasne / backdrop ke peeche jaane se bachata hai
     const form = createModal.querySelector('form');
     const createUrl = form.getAttribute('action');
     const $id = id => document.getElementById(id);
@@ -507,9 +530,13 @@
         $id('svDest').value = custom ? 'custom'
             : option ? (chosen === svProperty ? 'property:' : 'project:') + chosen.value : '';
         const info = $id('svDestInfo');
+        const text = $id('svDestText');
         const noPin = !custom && option?.dataset.pin === '0';
-        info.textContent = custom || !option ? '' : noPin ? 'Map pin missing. Edit it and add the location.' : option.dataset.address;
-        info.classList.toggle('text-danger', noPin);
+        text.textContent = custom || !option ? ''
+            : noPin ? 'Map pin missing. Edit it and add the location.'
+            : option.dataset.address || 'Location not added';
+        text.classList.toggle('text-danger', noPin);
+        info.classList.toggle('d-none', custom || !option);
     }
 
     svProject.addEventListener('change', () => { filterProperties(); syncDest(); });
