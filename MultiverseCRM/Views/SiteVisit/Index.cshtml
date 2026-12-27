@@ -6,78 +6,31 @@
     int endPage = Math.Min(Model.TotalPages, Model.PageNumber + 2);
 }
 
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css" />
 <style>
-    .sv-card {
-        border-radius: 14px;
-        border: 1px solid #e9edf3;
-    }
+    .sv-card { border-radius: 14px; border: 1px solid #e9edf3; }
+    .sv-scroll-wrap { max-height: 560px; overflow: auto; }
+    .sv-table { margin: 0; }
+    .sv-table thead th { position: sticky; top: 0; z-index: 2; background: #f8fafc; color: #64748b; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; padding: 12px 16px; white-space: nowrap; border-bottom: 1px solid #e2e8f0; }
+    .sv-table tbody td { padding: 14px 16px; vertical-align: middle; border-bottom: 1px solid #eef2f6; }
+    .sv-table tbody tr:hover td { background: #f8fbff; }
+    .sv-avatar { width: 36px; height: 36px; border-radius: 50%; background: #e0edff; color: #1d4ed8; display: grid; place-items: center; font-weight: 700; flex: none; }
+    .sv-place { max-width: 280px; font-size: .84rem; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
-    .sv-scroll-wrap {
-        max-height: 520px;
-        overflow-y: auto;
-        overflow-x: auto;
-    }
-
-    .sv-table {
-        margin-bottom: 0;
-        border-collapse: separate;
-        border-spacing: 0;
-    }
-
-    .sv-table thead th {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-        color: #1e293b;
-        font-weight: 700;
-        font-size: 0.82rem;
-        text-align: center !important;
-        vertical-align: middle !important;
-        white-space: nowrap;
-        padding: 12px 14px;
-        border-bottom: 2px solid #cbd5e1;
-        border-right: 1px solid #e2e8f0;
-    }
-
-    .sv-table thead th:last-child {
-        border-right: 0;
-    }
-
-    .sv-table tbody td {
-        text-align: center !important;
-        vertical-align: middle !important;
-        padding: 12px 14px;
-        border-bottom: 1px solid #eef2f6;
-        border-right: 1px solid #f1f5f9;
-        color: #334155;
-    }
-
-    .sv-table tbody td:last-child {
-        border-right: 0;
-    }
-
-    .sv-table tbody tr:hover td {
-        background-color: #f8fbff;
-    }
-
-    .sv-place {
-        max-width: 260px;
-        margin: 0 auto;
-        line-height: 1.35;
-        font-weight: 500;
-        color: #0f172a;
-    }
-
-    #createVisitModal .modal-dialog { max-width: 85vw; width: 85vw; height: 85vh; margin: 7.5vh auto; }
-    #createVisitModal .modal-content { height: 100%; }
-    #createVisitModal .modal-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-content: start; overflow-y: auto; }
-    #createVisitModal #svCustom, #createVisitModal #svDestInfo { grid-column: 1 / -1; }
-    #createVisitModal #locMap { height: 45vh !important; }
+    #createVisitModal .modal-dialog { max-width: 95vw; width: 95vw; height: 92vh; margin: 4vh auto; }
+    #createVisitModal .modal-content { height: 100%; border: 0; border-radius: 18px; overflow: hidden; }
+    #createVisitModal .modal-body { overflow-y: auto; background: #f8fafc; }
+    #createVisitModal .sv-box { background: #fff; border: 1px solid #e9edf3; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+    #createVisitModal #locMap { height: 40vh !important; }
+    .flatpickr-calendar.inline { margin: 8px auto 0; box-shadow: none; }
+    .flatpickr-day.selected, .flatpickr-day.selected:hover { background: #2563eb; border-color: #2563eb; }
+    .flatpickr-time input { font-size: 1.1rem; font-weight: 700; }
 
     @@media (max-width: 767px) {
-        #createVisitModal .modal-dialog { width: 96vw; max-width: 96vw; height: 92vh; margin: 4vh auto; }
-        #createVisitModal .modal-body { grid-template-columns: 1fr; }
+        .sv-table thead { display: none; }
+        .sv-table, .sv-table tbody, .sv-table tr, .sv-table td { display: block; width: 100%; }
+        .sv-table tbody tr { border-bottom: 8px solid #f1f5f9; }
+        .sv-table tbody td[data-label]::before { content: attr(data-label); display: block; font-size: .68rem; text-transform: uppercase; color: #94a3b8; }
     }
 </style>
 
@@ -201,73 +154,48 @@
     <div class="card sv-card shadow-sm">
         <div class="card-body p-0">
             <div class="sv-scroll-wrap">
-                <table class="table table-hover sv-table">
+                <table class="table sv-table">
                     <thead>
-                        <tr>
-                            <th>Executive</th>
-                            <th>Visitor &amp; Lead</th>
-                            <th>Project</th>
-                            <th>Schedule &amp; Check-In/Out (IST)</th>
-                            <th>Location</th>
-                            
-                            <th>Action</th>
-                        </tr>
+                        <tr><th>Executive</th><th>Visitor &amp; Lead</th><th>Project / Property</th><th>Schedule &amp; Check-In/Out (IST)</th><th>Location</th><th class="text-center">Action</th></tr>
                     </thead>
                     <tbody>
                         @if (!Model.Rows.Any())
                         {
-                            <tr>
-                                <td colspan="6" class="py-4 text-muted">No site visits found for the selected filters.</td>
-                            </tr>
+                            <tr><td colspan="6" class="text-center py-5 text-muted">No site visits found for the selected filters.</td></tr>
                         }
-                        else
+                        @foreach (var r in Model.Rows)
                         {
-                            @foreach (var r in Model.Rows)
-                            {
-                                <tr>
-                                    <td>
-                                        <div class="fw-semibold text-dark">@r.ExecutiveName</div>
-                                        <div class="small text-muted">@r.RoleName</div>
-                                    </td>
-                                    <td>
-                                        <div class="fw-semibold text-dark">@r.VisitorName</div>
-                                        <div class="small text-muted">@r.VisitorPhone</div>
-                                        @if (r.LeadId.HasValue)
-                                        {
-                                            <span class="badge bg-light text-dark border mt-1">Lead #@r.LeadId</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <div class="fw-medium">@r.ProjectName</div>
-                                        @if (!string.IsNullOrWhiteSpace(r.FeedbackNotes))
-                                        {
-                                            <div class="small text-muted mt-1">@r.FeedbackNotes</div>
-                                        }
-                                    </td>
-                                    <td>
-                                        <div class="small"><strong>Scheduled:</strong> @r.ScheduledAtIst</div>
-                                        <div class="small"><strong>Reached:</strong> @r.CheckInAtIst &middot; <strong>Completed:</strong> @r.CheckOutAtIst</div>
-                                        <div class="mt-1">
-                                            @if (r.Status == SiteVisitStatus.Completed)
-                                            {
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle">Completed</span>
-                                            }
-                                            else if (r.Status == SiteVisitStatus.CheckedIn)
-                                            {
-                                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Reached</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@r.Status</span>
-                                            }
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="sv-place">
-                                            <i class="bi bi-geo-alt-fill text-primary me-1"></i>@r.PlaceName
-                                        </div>
-                                    </td>
-                                    <td>
+                            var tone = r.Status == SiteVisitStatus.Completed ? "success" : r.Status == SiteVisitStatus.CheckedIn ? "warning" : r.Status == SiteVisitStatus.Cancelled ? "danger" : "primary";
+                            <tr>
+                                <td data-label="Executive">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="sv-avatar">@(r.ExecutiveName.Length > 0 ? r.ExecutiveName[..1].ToUpper() : "?")</span>
+                                        <div><div class="fw-semibold">@r.ExecutiveName</div><div class="small text-muted">@r.RoleName</div></div>
+                                    </div>
+                                </td>
+                                <td data-label="Visitor">
+                                    <div class="fw-semibold">@r.VisitorName</div>
+                                    <div class="small text-muted">@r.VisitorPhone</div>
+                                    @if (r.LeadId.HasValue) { <span class="badge bg-light text-dark border mt-1">Lead #@r.LeadId</span> }
+                                </td>
+                                <td data-label="Project / Property">
+                                    <span class="badge bg-info-subtle text-info-emphasis mb-1">@r.SiteType</span>
+                                    <div class="fw-semibold">@r.ProjectName</div>
+                                    @if (r.SiteSub != "") { <div class="small text-muted">@r.SiteSub</div> }
+                                    @if (!string.IsNullOrWhiteSpace(r.FeedbackNotes)) { <div class="small text-muted fst-italic">@r.FeedbackNotes</div> }
+                                </td>
+                                <td data-label="Schedule (IST)">
+                                    <span class="badge rounded-pill bg-@(tone)-subtle text-@(tone)-emphasis mb-1">@(r.Status == SiteVisitStatus.CheckedIn ? "Reached" : r.Status)</span>
+                                    <div class="small fw-semibold">@r.ScheduledAtIst</div>
+                                    @if (r.CheckInAtIst != "—") { <div class="small text-muted">Reached: @r.CheckInAtIst</div> }
+                                    @if (r.CheckOutAtIst != "—") { <div class="small text-muted">Completed: @r.CheckOutAtIst</div> }
+                                </td>
+                                <td data-label="Location">
+                                    <div class="sv-place" title="@r.Address">@(string.IsNullOrWhiteSpace(r.Address) ? "Location not added" : r.Address)</div>
+                                    @if (r.MapUrl != null) { <a href="@r.MapUrl" target="_blank" rel="noopener" class="small text-decoration-none"><i class="bi bi-geo-alt-fill"></i> Open map</a> }
+                                    @if (r.DistanceM.HasValue) { <div class="small text-success">@r.DistanceM m from site</div> }
+                                </td>
+                                <td>
                                         <div class="d-flex justify-content-center gap-1 flex-wrap">
                                             @if (r.Status == SiteVisitStatus.Scheduled)
                                             {
@@ -290,7 +218,7 @@
                                                 <button type="button" class="btn btn-sm btn-outline-dark js-sv-edit" title="Edit"
                                                         data-id="@r.Id" data-user="@r.UserId" data-lead="@r.LeadId" data-name="@r.VisitorName"
                                                         data-phone="@r.VisitorPhone" data-when="@r.ScheduledIso" data-status="@r.Status"
-                                                        data-notes="@r.FeedbackNotes" data-place="@r.ProjectName"><i class="bi bi-pencil"></i></button>
+                                                        data-notes="@r.FeedbackNotes" data-project="@r.ProjectId" data-property="@r.PropertyId" data-place="@r.ProjectName"><i class="bi bi-pencil"></i></button>
                                                 <form method="post" asp-controller="SiteVisit" asp-action="Delete" asp-route-id="@r.Id"
                                                       onsubmit="return confirm('Delete this site visit?')">
                                                     <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
@@ -298,8 +226,7 @@
                                             }
                                         </div>
                                     </td>
-                                </tr>
-                            }
+                            </tr>
                         }
                     </tbody>
                 </table>
@@ -356,84 +283,108 @@
 
 <!-- Schedule Visit Modal -->
 <div class="modal fade" id="createVisitModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
-            <form method="post" asp-controller="SiteVisit" asp-action="Create" style="display:contents">
-                @Html.AntiForgeryToken()
+            <form method="post" asp-controller="SiteVisit" asp-action="Create" class="d-flex flex-column h-100">
                 <div class="modal-header">
-                    <h6 class="modal-title mb-0">Schedule Site Visit</h6>
+                    <h5 class="modal-title fw-bold">Schedule Site Visit</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body">
+                <div class="modal-body flex-grow-1">
                     <input type="hidden" name="id" id="fId" />
-                    <div class="mb-2 d-none" id="fStatusWrap">
-                        <label class="form-label small fw-semibold">Status</label>
-                        <select name="status" id="fStatus" class="form-select form-select-sm">
-                            <option value="@SiteVisitStatus.Scheduled">Scheduled</option>
-                            <option value="@SiteVisitStatus.CheckedIn">Reached</option>
-                            <option value="@SiteVisitStatus.Completed">Completed</option>
-                            <option value="@SiteVisitStatus.Cancelled">Cancelled</option>
-                        </select>
-                    </div>
-                    @if (Model.CanFilterEmployees)
-                    {
-                        <div class="mb-2">
-                            <label class="form-label small fw-semibold">Assign To</label>
-                            <select name="assignedUserId" class="form-select form-select-sm">
-                                @foreach (var emp in Model.Employees)
-                                {
-                                    <option value="@emp.Id" selected="@(emp.Id == (Model.SelectedUserId ?? Model.ViewerId))">@emp.Label</option>
-                                }
-                            </select>
+                    <input type="hidden" name="destination" id="svDest" />
+                    <div class="row g-3">
+                        <div class="col-lg-8">
+                            <div class="sv-box">
+                                <div class="row g-3">
+                                    <div class="col-md-6 d-none" id="fStatusWrap">
+                                        <label class="form-label small fw-semibold">Status</label>
+                                        <select name="status" class="form-select">
+                                            <option value="@SiteVisitStatus.Scheduled">Scheduled</option>
+                                            <option value="@SiteVisitStatus.CheckedIn">Reached</option>
+                                            <option value="@SiteVisitStatus.Completed">Completed</option>
+                                            <option value="@SiteVisitStatus.Cancelled">Cancelled</option>
+                                        </select>
+                                    </div>
+                                    @if (Model.CanFilterEmployees)
+                                    {
+                                        <div class="col-md-6">
+                                            <label class="form-label small fw-semibold">Assign To</label>
+                                            <select name="assignedUserId" class="form-select">
+                                                @foreach (var emp in Model.Employees)
+                                                {
+                                                    <option value="@emp.Id" selected="@(emp.Id == (Model.SelectedUserId ?? Model.ViewerId))">@emp.Label</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    }
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Lead (Optional)</label>
+                                        <select name="leadId" class="form-select">
+                                            <option value="">-- Select Lead --</option>
+                                            @foreach (var l in Model.Leads) { <option value="@l.Id" data-name="@l.Name" data-phone="@l.Phone">@l.Label</option> }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Visitor Name</label>
+                                        <input type="text" name="visitorName" class="form-control" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Visitor Phone</label>
+                                        <input type="tel" name="visitorPhone" class="form-control" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="sv-box">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Project</label>
+                                        <select id="svProject" class="form-select">
+                                            <option value="">-- Select Project --</option>
+                                            @foreach (var d in Model.Destinations.Where(d => d.Value.StartsWith("project:")))
+                                            {
+                                                <option value="@d.ProjectId" data-address="@d.Address" data-pin="@(d.HasPin ? 1 : 0)">@d.Name@(d.HasPin ? "" : " (map pin missing)")</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Property</label>
+                                        <select id="svProperty" class="form-select">
+                                            <option value="">-- Select Property --</option>
+                                            @foreach (var d in Model.Destinations.Where(d => d.Value.StartsWith("property:")))
+                                            {
+                                                <option value="@d.Value.Substring(9)" data-project="@d.ProjectId" data-address="@d.Address" data-pin="@(d.HasPin ? 1 : 0)">@d.Name@(d.HasPin ? "" : " (map pin missing)")</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <input type="checkbox" class="form-check-input" id="svUseCustom" />
+                                            <label class="form-check-label fw-semibold" for="svUseCustom">Custom location</label>
+                                        </div>
+                                        <div id="svDestInfo" class="small text-muted"></div>
+                                    </div>
+                                    <div id="svCustom" class="col-12 d-none">
+                                        <partial name="_LocationPicker" model='("Custom", (decimal?)null, (decimal?)null, (string?)null, (string?)null)' />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    }
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Lead (Optional)</label>
-                        <select name="leadId" class="form-select form-select-sm">
-                            <option value="">-- Select Lead --</option>
-                            @foreach (var l in Model.Leads)
-                            {
-                                <option value="@l.Id" data-name="@l.Name" data-phone="@l.Phone">@l.Label</option>
-                            }
-                        </select>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Location</label>
-                        <select name="destination" id="svDest" class="form-select form-select-sm" required>
-                            <option value="">-- Select Location --</option>
-                            @foreach (var d in Model.Destinations)
-                            {
-                                <option value="@d.Value" data-address="@d.Address" disabled="@(!d.HasPin)">@(d.Value.StartsWith("project:") ? "Project" : "Property"): @d.Name@(d.HasPin ? "" : " (map pin missing)")</option>
-                            }
-                            <option value="custom">Custom location</option>
-                        </select>
-                    </div>
-                    <div id="svDestInfo" class="small text-muted mb-2"></div>
-                    <div id="svCustom" class="d-none mb-2">
-                        <partial name="_LocationPicker" model='("Custom", (decimal?)null, (decimal?)null, (string?)null, (string?)null)' />
-                    </div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold">Visitor Name</label>
-                            <input type="text" name="visitorName" class="form-control form-control-sm" />
+                        <div class="col-lg-4">
+                            <div class="sv-box">
+                                <label class="form-label small fw-semibold">Scheduled Date &amp; Time (IST)</label>
+                                <input type="text" name="scheduledAtIst" id="svWhen" class="form-control text-center fw-bold" placeholder="Select date &amp; time" />
+                            </div>
+                            <div class="sv-box">
+                                <label class="form-label small fw-semibold">Notes</label>
+                                <textarea name="feedbackNotes" rows="4" class="form-control"></textarea>
+                            </div>
                         </div>
-                        <div class="col-6">
-                            <label class="form-label small fw-semibold">Visitor Phone</label>
-                            <input type="text" name="visitorPhone" class="form-control form-control-sm" />
-                        </div>
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label small fw-semibold">Scheduled Date &amp; Time (IST)</label>
-                        <input type="datetime-local" name="scheduledAtIst" class="form-control form-control-sm" required />
-                    </div>
-                    <div>
-                        <label class="form-label small fw-semibold">Notes</label>
-                        <textarea name="feedbackNotes" rows="2" class="form-control form-control-sm"></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary btn-sm">Save Visit</button>
+                    <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary px-4">Save Visit</button>
                 </div>
             </form>
         </div>
@@ -494,7 +445,7 @@
                     <form method="post" asp-controller="SiteVisit" asp-action="Change" class="tab-pane fade show active" id="tabChange">
                         <input type="hidden" name="id" class="js-ch-id" />
                         <label class="form-label small fw-semibold">New Date &amp; Time (IST)</label>
-                        <input type="datetime-local" name="scheduledAtIst" class="form-control mb-3" />
+                        <input type="text" name="scheduledAtIst" class="form-control mb-3 js-when" placeholder="Select date &amp; time" />
                         @if (Model.CanFilterEmployees)
                         {
                             <label class="form-label small fw-semibold">Assign To</label>
@@ -526,36 +477,74 @@
     </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <script>
-    const svDest = document.getElementById('svDest');
     const createModal = document.getElementById('createVisitModal');
     const form = createModal.querySelector('form');
     const createUrl = form.getAttribute('action');
+    const $id = id => document.getElementById(id);
+    const svProject = $id('svProject'), svProperty = $id('svProperty'), svCustomOn = $id('svUseCustom');
+    const allProperties = [...svProperty.options].slice(1);
 
-    function showDest() {
-        document.getElementById('svCustom').classList.toggle('d-none', svDest.value !== 'custom');
-        document.getElementById('svDestInfo').textContent = svDest.selectedOptions[0]?.dataset.address || '';
+    const pickerOptions = { enableTime: true, dateFormat: 'Y-m-d\\TH:i', altInput: true, altFormat: 'd M Y, h:i K', minuteIncrement: 5, disableMobile: true };
+    const when = flatpickr('#svWhen', { ...pickerOptions, inline: true });
+    flatpickr('.js-when', { ...pickerOptions, static: true, minDate: 'today' });
+
+    // project chuna to sirf usi ki properties
+    function filterProperties() {
+        const keep = svProperty.value;
+        const list = allProperties.filter(o => !svProject.value || o.dataset.project === svProject.value);
+        svProperty.replaceChildren(svProperty.options[0], ...list);
+        svProperty.value = list.some(o => o.value === keep) ? keep : '';
     }
-    svDest.addEventListener('change', showDest);
 
-    // lead chunte hi naam/phone aa jayega, phir bhi badal sakte hain
+    function syncDest() {
+        const custom = svCustomOn.checked;
+        svProject.disabled = svProperty.disabled = custom;
+        $id('svCustom').classList.toggle('d-none', !custom);
+        const chosen = svProperty.value ? svProperty : svProject;
+        const option = chosen.value ? chosen.selectedOptions[0] : null;
+        $id('svDest').value = custom ? 'custom'
+            : option ? (chosen === svProperty ? 'property:' : 'project:') + chosen.value : '';
+        const info = $id('svDestInfo');
+        const noPin = !custom && option?.dataset.pin === '0';
+        info.textContent = custom || !option ? '' : noPin ? 'Map pin missing. Edit it and add the location.' : option.dataset.address;
+        info.classList.toggle('text-danger', noPin);
+    }
+
+    svProject.addEventListener('change', () => { filterProperties(); syncDest(); });
+    svProperty.addEventListener('change', () => {
+        const p = svProperty.value ? svProperty.selectedOptions[0].dataset.project : '';
+        if (p) { svProject.value = p; filterProperties(); }
+        syncDest();
+    });
+    svCustomOn.addEventListener('change', syncDest);
+
     form.elements.leadId.addEventListener('change', e => {
         const o = e.target.selectedOptions[0];
         form.elements.visitorName.value = o.dataset.name || '';
         form.elements.visitorPhone.value = o.dataset.phone || '';
     });
 
-    function setMode(editing, keepText) {
+    function setMode(editing) {
         form.reset();
         form.setAttribute('action', editing ? '@Url.Action("Edit", "SiteVisit")' : createUrl);
         createModal.querySelector('.modal-title').textContent = editing ? 'Edit Site Visit' : 'Schedule Site Visit';
-        document.getElementById('fStatusWrap').classList.toggle('d-none', !editing);
-        svDest.required = !editing;
-        svDest.options[0].textContent = editing ? 'Keep current: ' + keepText : '-- Select Location --';
-        document.getElementById('fId').value = '';
-        showDest();
+        $id('fStatusWrap').classList.toggle('d-none', !editing);
+        $id('fId').value = '';
+        when.set('minDate', editing ? null : 'today');
+        when.clear();
+        filterProperties();
+        syncDest();
     }
     document.querySelector('[data-bs-target="#createVisitModal"]').addEventListener('click', () => setMode(false));
+
+    form.addEventListener('submit', e => {
+        const editing = $id('fId').value !== '';
+        const message = !$id('svWhen').value ? 'Please select date & time.'
+            : !editing && !$id('svDest').value ? 'Please select a project, property or custom location.' : '';
+        if (message) { e.preventDefault(); alert(message); }
+    });
 
     document.getElementById('changeModal').addEventListener('show.bs.modal', e => {
         const d = e.relatedTarget.dataset;
@@ -607,16 +596,21 @@
         const edit = e.target.closest('.js-sv-edit');
         if (edit) {
             const d = edit.dataset;
-            setMode(true, d.place);
+            setMode(true);
             const el = form.elements;
             el.id.value = d.id;
             el.assignedUserId.value = d.user;
             el.leadId.value = d.lead || '';
             el.visitorName.value = d.name;
             el.visitorPhone.value = d.phone;
-            el.scheduledAtIst.value = d.when;
+            when.setDate(d.when, true);
             el.status.value = d.status;
             el.feedbackNotes.value = d.notes || '';
+            svProject.value = d.project || '';
+            filterProperties();
+            svProperty.value = d.property || '';
+            syncDest();
+            el.destination.value = ''; // location badle bina purani hi rahegi
             bootstrap.Modal.getOrCreateInstance(createModal).show();
             return;
         }
