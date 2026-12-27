@@ -68,6 +68,17 @@
         font-weight: 500;
         color: #0f172a;
     }
+
+    #createVisitModal .modal-dialog { max-width: 85vw; width: 85vw; height: 85vh; margin: 7.5vh auto; }
+    #createVisitModal .modal-content { height: 100%; }
+    #createVisitModal .modal-body { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; align-content: start; overflow-y: auto; }
+    #createVisitModal #svCustom, #createVisitModal #svDestInfo { grid-column: 1 / -1; }
+    #createVisitModal #locMap { height: 45vh !important; }
+
+    @@media (max-width: 767px) {
+        #createVisitModal .modal-dialog { width: 96vw; max-width: 96vw; height: 92vh; margin: 4vh auto; }
+        #createVisitModal .modal-body { grid-template-columns: 1fr; }
+    }
 </style>
 
 <div class="container-fluid py-3">
@@ -382,7 +393,7 @@
                             <option value="">-- Select Lead --</option>
                             @foreach (var l in Model.Leads)
                             {
-                                <option value="@l.Id">@l.Label</option>
+                                <option value="@l.Id" data-name="@l.Name" data-phone="@l.Phone">@l.Label</option>
                             }
                         </select>
                     </div>
@@ -526,6 +537,13 @@
         document.getElementById('svDestInfo').textContent = svDest.selectedOptions[0]?.dataset.address || '';
     }
     svDest.addEventListener('change', showDest);
+
+    // lead chunte hi naam/phone aa jayega, phir bhi badal sakte hain
+    form.elements.leadId.addEventListener('change', e => {
+        const o = e.target.selectedOptions[0];
+        form.elements.visitorName.value = o.dataset.name || '';
+        form.elements.visitorPhone.value = o.dataset.phone || '';
+    });
 
     function setMode(editing, keepText) {
         form.reset();

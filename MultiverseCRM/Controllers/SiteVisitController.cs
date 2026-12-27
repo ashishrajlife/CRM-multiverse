@@ -79,7 +79,7 @@ public class SiteVisitController : Controller
     public record EmployeeOptionVm(int Id, string Label);
     public record DestOptionVm(string Value, string Name, string Address, bool HasPin);
     public record ProjectOptionVm(int Id, string Name);
-    public record LeadOptionVm(int Id, string Label);
+    public record LeadOptionVm(int Id, string Label, string Name, string Phone);
 
     private sealed record ViewerScopeContext(
         int TenantId,
@@ -230,7 +230,7 @@ public class SiteVisitController : Controller
         var leads = await ScopedLeads(ctx)
             .OrderByDescending(l => l.Id)
             .Take(200)
-            .Select(l => new LeadOptionVm(l.Id, string.IsNullOrWhiteSpace(l.Phone) ? l.FullName : $"{l.FullName} ({l.Phone})"))
+            .Select(l => new LeadOptionVm(l.Id, string.IsNullOrWhiteSpace(l.Phone) ? l.FullName : $"{l.FullName} ({l.Phone})", l.FullName, l.Phone))
             .ToListAsync();
 
         var vm = new SiteVisitDashboardVm

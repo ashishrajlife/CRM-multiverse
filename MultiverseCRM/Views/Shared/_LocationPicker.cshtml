@@ -3,10 +3,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
 
 <label class="form-label">Exact site location</label>
-<div class="input-group mb-2">
-    <input type="text" id="locQuery" class="form-control" placeholder="Search place, or paste 21.251400, 81.629600" />
-    <button type="button" id="locFind" class="btn btn-primary">Search</button>
-</div>
+<input type="text" id="locQuery" class="form-control mb-1" autocomplete="off" placeholder="Search place, or paste 21.251400, 81.629600" />
 <div id="locResults" class="list-group mb-2"></div>
 <textarea name="@(Model.Prefix).FullAddress" id="locAddress" class="form-control mb-2" rows="2" maxlength="500" placeholder="Full address">@Model.Address</textarea>
 <input type="hidden" name="@(Model.Prefix).Latitude" id="locLat" value="@Model.Lat?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
@@ -41,27 +38,42 @@
         const res = await fetch(`${api}/reverse?format=jsonv2&lat=${lat}&lon=${lng}`);
         if (res.ok) set(lat, lng, (await res.json()).display_name);
     }
+    let timer, ctrl;
     async function search() {
         const q = $("locQuery").value.trim();
         const box = $("locResults");
+        ctrl?.abort();
         box.innerHTML = "";
-        if (!q) return;
-        const m = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+        const m = q.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
         if (m) return fromPoint(+m[1], +m[2]);
-        const res = await fetch(`${api}/search?format=jsonv2&countrycodes=in&limit=5&q=${encodeURIComponent(q)}`);
-        const list = res.ok ? await res.json() : [];
-        if (!list.length) box.textContent = "Not found. Paste coordinates or move the pin.";
-        list.forEach(p => {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "list-group-item list-group-item-action small";
-            b.textContent = p.display_name;
-            b.onclick = () => { set(p.lat, p.lon, p.display_name); box.innerHTML = ""; };
-            box.appendChild(b);
-        });
+        if (q.length < 3) return;
+        ctrl = new AbortController();
+        try {
+            const res = await fetch(`https://photon.komoot.io/api/?limit=6&bbox=68.1,6.5,97.4,35.7&q=${encodeURIComponent(q)}`,
+                { signal: ctrl.signal });
+            const list = res.ok ? (await res.json()).features : [];
+            if (!list.length) box.textContent = "Not found. Paste coordinates or move the pin.";
+            list.forEach(f => {
+                const x = f.properties;
+                const label = [...new Set([x.name, x.housenumber, x.street, x.district, x.city, x.county, x.state, x.postcode]
+                    .filter(Boolean))].join(", ");
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "list-group-item list-group-item-action small";
+                b.textContent = label;
+                b.onclick = () => {
+                    set(f.geometry.coordinates[1], f.geometry.coordinates[0], label);
+                    $("locQuery").value = label;
+                    box.innerHTML = "";
+                };
+                box.appendChild(b);
+            });
+        } catch (e) {
+            if (e.name !== "AbortError") box.textContent = "Search failed. Please try again.";
+        }
     }
-    $("locFind").onclick = search;
-    $("locQuery").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); search(); } };
+    $("locQuery").oninput = () => { clearTimeout(timer); timer = setTimeout(search, 500); };
+    $("locQuery").onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
     marker.on("dragend", () => fromPoint(marker.getLatLng().lat, marker.getLatLng().lng));
     map.on("click", e => fromPoint(e.latlng.lat, e.latlng.lng));
     $("locHere").onclick = () => navigator.geolocation.getCurrentPosition(
