@@ -115,13 +115,16 @@
     <script>
         document.querySelectorAll('.rb-group').forEach(grp => {
             const toggle = grp.querySelector('.rb-group-toggle');
-            const cbs = grp.querySelectorAll('input[type=checkbox]');
+            const cbs = [...grp.querySelectorAll('input[type=checkbox]')];
             if (!toggle || !cbs.length) return;
+            const sync = () => toggle.textContent = cbs.every(cb => cb.checked) ? 'clear all' : 'select all';
             toggle.addEventListener('click', () => {
-                const allChecked = [...cbs].every(cb => cb.checked);
+                const allChecked = cbs.every(cb => cb.checked);
                 cbs.forEach(cb => cb.checked = !allChecked);
-                toggle.textContent = allChecked ? 'select all' : 'clear all';
+                sync();
             });
+            grp.addEventListener('change', sync);
+            sync();
         });
     </script>
 }
@@ -134,8 +137,8 @@
         display: flex; align-items: flex-start; justify-content: space-between;
         gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem;
     }
-    .page-title { margin: 0; font-weight: 700; font-size: clamp(1.3rem, 1.1rem + .6vw, 1.7rem); letter-spacing: -.02em; color: var(--ink); }
-    .page-sub { margin: .25rem 0 0; color: var(--ink-soft); font-size: .9rem; }
+    .page-title { margin: 0; font-weight: 700; font-size: 1.5rem; letter-spacing: -.02em; color: var(--ink); }
+    .page-sub { margin: .25rem 0 0; color: var(--ink-soft); font-size: .9375rem; }
 
     .form-grid {
         display: grid;
@@ -159,8 +162,8 @@
         border-radius: .9rem; font-size: 1.2rem; color: #fff;
         background: linear-gradient(135deg, #1E3A8A, #2F5BEA);
     }
-    .role-hero-name { font-weight: 700; font-size: 1.05rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .role-hero-meta { font-size: .8rem; color: var(--ink-soft); margin-top: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .role-hero-name { font-weight: 700; font-size: 1.125rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .role-hero-meta { font-size: .875rem; color: var(--ink-soft); margin-top: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
     .form-card, .side-card {
         background: var(--glass, #fff);
@@ -179,16 +182,16 @@
         border-radius: .75rem; font-size: 1rem;
         background: rgba(47, 91, 234, .12); color: #2F5BEA;
     }
-    .card-title { margin: 0; font-size: .98rem; font-weight: 700; color: var(--ink); }
-    .card-sub { margin: .2rem 0 0; font-size: .8rem; color: var(--ink-soft); }
+    .card-title { margin: 0; font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+    .card-sub { margin: .2rem 0 0; font-size: .875rem; color: var(--ink-soft); }
     .card-body { padding: 1.25rem; }
 
-    .form-label { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
+    .form-label { font-size: .8125rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .35rem; }
     .form-label .req { color: #dc2626; }
     .form-control, .form-select {
         min-height: 2.75rem; border-radius: .7rem;
         border: 1px solid var(--glass-border, #e5e7eb);
-        background-color: var(--glass, #fff); color: var(--ink); font-size: .92rem;
+        background-color: var(--glass, #fff); color: var(--ink); font-size: .9375rem;
     }
     .form-control:focus, .form-select:focus {
         border-color: #2F5BEA; box-shadow: 0 0 0 .22rem rgba(47, 91, 234, .16);
@@ -197,24 +200,24 @@
     .side-head {
         display: flex; align-items: center; gap: .5rem;
         padding: .85rem 1rem; border-bottom: 1px solid var(--glass-line, #eef1f6);
-        font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
+        font-size: .8125rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-soft);
     }
     .side-head i { color: #2F5BEA; }
-    .side-list { list-style: none; margin: 0; padding: .9rem 1rem; display: grid; gap: .55rem; font-size: .82rem; color: var(--ink-soft); }
+    .side-list { list-style: none; margin: 0; padding: .9rem 1rem; display: grid; gap: .55rem; font-size: .875rem; color: var(--ink-soft); }
     .side-list li { padding-left: 1.15rem; position: relative; line-height: 1.45; }
     .side-list li::before {
         content: ""; position: absolute; left: .25rem; top: .55rem;
         width: .4rem; height: .4rem; border-radius: 50%; background: #2F5BEA;
     }
     .side-list strong { color: var(--ink); }
-    .side-text { margin: 0; padding: .9rem 1rem; font-size: .82rem; color: var(--ink-soft); line-height: 1.5; }
+    .side-text { margin: 0; padding: .9rem 1rem; font-size: .875rem; color: var(--ink-soft); line-height: 1.5; }
     .side-text a { color: #2F5BEA; text-decoration: none; font-weight: 600; }
     .side-text a:hover { text-decoration: underline; }
 
     .form-actions { display: flex; gap: .6rem; justify-content: flex-end; padding: 0; }
     .form-actions .btn { min-height: 2.7rem; padding: 0 1.25rem; border-radius: .7rem; font-weight: 600; flex: 1; }
 
-    .validation-summary { border-radius: .8rem; font-size: .86rem; margin-bottom: 1rem; }
+    .validation-summary { border-radius: .8rem; font-size: .875rem; margin-bottom: 1rem; }
     .validation-summary ul { margin: 0; padding-left: 1.1rem; }
     .validation-summary-valid { display: none !important; }
 

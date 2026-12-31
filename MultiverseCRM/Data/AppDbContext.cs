@@ -47,6 +47,9 @@ public class AppDbContext : DbContext
     public DbSet<TenantIntegrationConfig> TenantIntegrationConfigs => Set<TenantIntegrationConfig>();
     public DbSet<IntegrationInboundLog> IntegrationInboundLogs => Set<IntegrationInboundLog>();
     public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
+    public DbSet<Geofence> Geofences => Set<Geofence>();
+    public DbSet<Holiday> Holidays => Set<Holiday>();
+    public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<MarketingCampaign> MarketingCampaigns => Set<MarketingCampaign>();
     public DbSet<MarketingTemplate> MarketingTemplates => Set<MarketingTemplate>();
     public DbSet<AdAccount> AdAccounts => Set<AdAccount>();

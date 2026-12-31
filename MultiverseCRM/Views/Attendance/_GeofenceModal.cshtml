@@ -1,0 +1,31 @@
+<div class="modal fade" id="geofenceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" method="post" asp-controller="Geofence" asp-action="Mark">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Mark the Geofence</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body row g-2">
+        <div class="col-12"><label class="form-label small">Site name</label><input name="name" class="form-control" required maxlength="100"></div>
+        <div class="col-6"><label class="form-label small">Latitude</label><input name="latitude" id="geoLat" type="number" step="any" class="form-control" required></div>
+        <div class="col-6"><label class="form-label small">Longitude</label><input name="longitude" id="geoLng" type="number" step="any" class="form-control" required></div>
+        <div class="col-12"><label class="form-label small">Radius (metres)</label><input name="radiusMeters" type="number" min="30" max="1000" value="100" class="form-control" required></div>
+        <div class="col-12"><button type="button" class="btn btn-outline-primary btn-sm" id="geoHere">Use my current location</button>
+          <div class="small text-muted mt-1" id="geoMsg">Stand at the office, or paste the coordinates from a map.</div></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary">Save geofence</button></div>
+    </form>
+  </div>
+</div>
+<script>
+document.getElementById('geoHere').onclick = function () {
+  var msg = document.getElementById('geoMsg');
+  msg.textContent = 'Getting location…';
+  navigator.geolocation.getCurrentPosition(function (p) {
+    document.getElementById('geoLat').value = p.coords.latitude.toFixed(6);
+    document.getElementById('geoLng').value = p.coords.longitude.toFixed(6);
+    msg.textContent = 'Accurate to about ' + Math.round(p.coords.accuracy) + ' m.';
+  }, function () { msg.textContent = 'Location unavailable. Allow access or type the coordinates.'; },
+  { enableHighAccuracy: true, timeout: 15000 });
+};
+</script>

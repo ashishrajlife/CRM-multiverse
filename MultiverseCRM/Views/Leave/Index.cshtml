@@ -1,0 +1,48 @@
+@model List<MultiverseCRM.Models.LeaveRequest>
+@{
+    ViewData["Title"] = "Leave";
+    var balance = (Dictionary<string, int>)ViewBag.Balance;
+    var names = (Dictionary<int, string>)ViewBag.Names;
+}
+<div class="container-fluid py-3">
+  <h4>Leave</h4>
+  @if (TempData["Message"] != null) { <div class="alert alert-info">@TempData["Message"]</div> }
+  <p>@foreach (var b in balance) { <span class="badge text-bg-light border me-2">@b.Key: @b.Value left</span> }</p>
+
+  <form method="post" asp-action="Apply" class="row g-2 mb-4">
+    <div class="col-md-2"><select name="leaveType" class="form-select">@foreach (var b in balance) { <option>@b.Key</option> }</select></div>
+    <div class="col-md-2"><input type="date" name="fromDate" class="form-control" required></div>
+    <div class="col-md-2"><input type="date" name="toDate" class="form-control" required></div>
+    <div class="col-md-4"><input name="reason" class="form-control" placeholder="Reason"></div>
+    <div class="col-md-2"><button class="btn btn-primary w-100">Apply</button></div>
+  </form>
+
+  @foreach (var (title, rows, canDecide) in new[] { ("My requests", Model, false), ("Team requests", (List<MultiverseCRM.Models.LeaveRequest>)ViewBag.Team, true) })
+  {
+    <h6>@title</h6>
+    <div class="table-responsive"><table class="table table-sm align-middle">
+      @foreach (var l in rows)
+      {
+        <tr><td>@names.GetValueOrDefault(l.UserId)</td><td>@l.LeaveType</td>
+          <td>@l.FromDate.ToString("dd MMM yyyy") to @l.ToDate.ToString("dd MMM yyyy") (@l.Days)</td><td>@l.Reason</td><td>@l.Status</td>
+          <td>@if (canDecide) {
+            <form method="post" asp-action="Decide" class="d-flex gap-1">
+              <input type="hidden" name="id" value="@l.Id">
+              <button name="approve" value="true" class="btn btn-sm btn-success">Approve</button>
+              <button name="approve" value="false" class="btn btn-sm btn-outline-danger">Reject</button>
+            </form> }</td></tr>
+      }
+    </table></div>
+  }
+
+  <h6>Holidays</h6>
+  <ul>@foreach (var h in ViewBag.Holidays) { <li>@h.Date.ToString("dd MMM yyyy"): @h.Name</li> }</ul>
+  @if ((bool)ViewBag.IsAdmin)
+  {
+    <form method="post" asp-action="AddHoliday" class="d-flex gap-2 flex-wrap">
+      <input type="date" name="date" class="form-control w-auto" required>
+      <input name="name" class="form-control w-auto" placeholder="Holiday name" required>
+      <button class="btn btn-outline-primary">Add holiday</button>
+    </form>
+  }
+</div>

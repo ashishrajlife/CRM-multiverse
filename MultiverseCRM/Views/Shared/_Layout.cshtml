@@ -241,6 +241,28 @@
             </a>
         </div>
     </aside>
+    <script>
+    (function () {
+        var sidebar = document.getElementById('appSidebar');
+        if (!sidebar) return;
+        var nav = sidebar.querySelector('.sidebar-nav');
+        var boxes = [sidebar, nav].filter(Boolean);
+        var key = 'sidebarScroll';
+
+        function restore() {
+            var saved = JSON.parse(sessionStorage.getItem(key) || '[]');
+            boxes.forEach(function (box, i) { box.scrollTop = saved[i] || 0; });
+        }
+        function save() {
+            sessionStorage.setItem(key, JSON.stringify(boxes.map(function (box) { return box.scrollTop; })));
+        }
+
+        restore();
+        document.addEventListener('DOMContentLoaded', restore);
+        sidebar.addEventListener('scroll', save, true);
+        sidebar.addEventListener('click', save, true);
+    })();
+</script>
 
         <div class="main-col">
             <header class="top-header">

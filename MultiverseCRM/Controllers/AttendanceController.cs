@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
@@ -12,6 +12,7 @@ using System.Text;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[ApiController, Authorize(AuthenticationSchemes = "MobileJwt"), Route("api/mobile/attendance")]
 public class AttendanceController : Controller
 {
     private const int DefaultPageSize = 12;
@@ -604,6 +605,9 @@ public class AttendanceController : Controller
     {
         var ctx = await BuildViewerScopeAsync();
         if (ctx == null)
+            return Forbid();
+
+        if (!ctx.CanConfigureOfficeTiming)
             return Forbid();
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
