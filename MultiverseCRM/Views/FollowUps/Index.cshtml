@@ -348,15 +348,6 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary btn-view-fu" data-id="@row.LeadId">
                             <img src="~/logos/eye.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> View
                         </button>
-
-                        <!-- Mark done: sirf open pe -->
-                        @if (!row.IsClosed)
-                        {
-                            <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
-                                <img src="~/logos/close.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Mark done
-                            </button>
-                        }
-
                         <!-- Reschedule: sabko -->
                         <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
                             <img src="~/logos/reschedule.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Reschedule
@@ -371,6 +362,14 @@
                                 <i class="bi bi-pencil-square me-1"></i> Edit
                             </button>
                         }
+                        <!-- Mark done: sirf open pe -->
+                        @if (!row.IsClosed)
+                        {
+                            <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
+                                <img src="~/logos/close.png" style="width:25px;height:25px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Mark done
+                            </button>
+                        }
+
                         @if (!row.IsClosed)
                         {
                             <button type="button" class="fu-action-icon btn-edit-fu" title="Edit follow-up"

@@ -23,26 +23,25 @@ public static class ModuleRegistry
 {
     public static readonly IReadOnlyList<ModuleDef> All = new List<ModuleDef>
     {
-        // ── Core ───────────────────────────────────────────────
-        new("Dashboard",  "Dashboard",  "Dashboard",  "bi-grid-1x2",     null, "leads.view",      4, "Core"),
-        new("Leads",      "Leads",      "Leads",      "bi-funnel",       null, "leads.view",      4, "Core"),
-        new("FollowUps",  "FollowUps",  "Follow-ups", "bi-alarm",        null, "followups.view",  4, "Core"),
-        new("Deals",      "Deals",      "Deals",      "bi-briefcase",    null, "deals.view",      3, "Core"),
-        new("Projects",   "Projects",   "Projects",   "bi-folder2-open", null, "projects.view",   3, "Core"),
-        new("Properties", "Properties", "Properties", "bi-house",        null, "properties.view", 3, "Core"),
+        new("Dashboard",  "Dashboard",  "Dashboard",  "bi-grid-1x2",     null, "leads.view",        4, "Core"),
+        new("Leads",      "Leads",      "Leads",      "bi-funnel",       null, "leads.view",        4, "Core"),
+        new("FollowUps",  "FollowUps",  "Follow-ups", "bi-alarm",        null, "followups.view",    4, "Core"),
+        new("Deals",      "Deals",      "Deals",      "bi-briefcase",    null, "deals.view",        3, "Core"),
+        new("Projects",   "Projects",   "Projects",   "bi-folder2-open", null, "projects.view",     3, "Core"),
+        new("Properties", "Properties", "Properties", "bi-house",        null, "properties.view",   3, "Core"),
 
-        // ── Financial (plan feature: Financial) ────────────────
         new("Quotations", "Quotations", "Quotations", "bi-file-earmark-text", "Financial", "quotations.view", 3, "Financial"),
         new("Invoices",   "Invoices",   "Invoices",   "bi-receipt",           "Financial", "invoices.view",   3, "Financial"),
-        new("Payments",   "Payments",   "Payments",   "bi-cash-coin",         "Financial", "financial.view",  2, "Financial"),
+        new("Payments",   "Payments",   "Payments",   "bi-cash-coin",         "Financial", "payments.view",   2, "Financial"),
 
-        // ── Plan add-ons ───────────────────────────────────────
-        new("Integrations", "Integrations", "Integrations",    "bi-plug",              "Integrations", "integrations.manage", 2, "Addon"),
-        new("Marketing",    "Marketing",    "Marketing",       "bi-megaphone",         "Marketing",    "marketing.view",      2, "Addon"),
-        new("Ads",          "Ads",          "Ads & Analytics", "bi-graph-up-arrow",    "Ads",          "ads.view",            2, "Addon"),
-        new("Attendance",   "Attendance",   "HR/Attendance",   "bi-calendar-check",    "Attendance",   "attendance.view",     2, "Addon"),
-        new("SiteVisits",   "SiteVisit",    "Site Visits",     "bi-geo-alt",           "SiteVisits",   "sitevisits.view",     3, "Addon"),
-        new("CallBook",     "ContactBook",  "Contact Book",    "bi-telephone-inbound", "CallBook",     "contactbook.view",    4, "Addon"),
+        new("Integrations", "Integrations", "Integrations",    "bi-plug",              "Integrations", "integrations.view", 2, "Addon"),
+        new("Marketing",    "Marketing",    "Marketing",       "bi-megaphone",         "Marketing",    "marketing.view",    2, "Addon"),
+        new("Ads",          "Ads",          "Ads & Analytics", "bi-graph-up-arrow",    "Ads",          "ads.view",          2, "Addon"),
+        new("Attendance",   "Attendance",   "HR/Attendance",   "bi-calendar-check",    "Attendance",   "attendance.view",   2, "Addon"),
+        new("SiteVisits",   "SiteVisit",    "Site Visits",     "bi-geo-alt",           "SiteVisits",   "sitevisits.view",   3, "Addon"),
+        new("CallBook",     "ContactBook",  "Contact Book",    "bi-telephone-inbound", "CallBook",     "contactbook.view",  4, "Addon"),
+
+        new("Admin",        "Admin",        "Admin & Settings", "bi-gear",             null,           "users.manage",      1, "Core"),
     };
 
     private static readonly Dictionary<string, ModuleDef> ByKey =

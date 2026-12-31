@@ -183,13 +183,14 @@ public class SuperAdminController : Controller
             LookupSeeder.Seed(_context, tenant.Id);
 
             // ═══ Sirf ek role: Admin (full permissions) ═══
+            // DataScope = "All" → Level derive hoga (AccessContext mein)
+            var adminTemplate = RoleTemplates.Templates["Admin"];
             var adminRole = new Role
             {
                 TenantId = tenant.Id,
                 Name = "Admin",
-                Description = "Full access to everything",
-                Level = 1,
-                DataScope = "All",
+                Description = adminTemplate.Description,
+                DataScope = adminTemplate.DataScope,   // "All"
                 IsSystem = true
             };
             _context.Roles.Add(adminRole);
@@ -257,8 +258,9 @@ public class SuperAdminController : Controller
                 r.Name,
                 r.Description,
                 r.IsSystem,
-                r.Level,
                 r.DataScope,
+                // Level derive karo DataScope se — view mein dikhana ho toh
+                Level = r.DataScope == "All" ? 1 : r.DataScope == "Team" ? 2 : 3,
                 PermissionCount = r.Permissions.Count
             })
             .ToListAsync();
@@ -526,7 +528,7 @@ public class SuperAdminController : Controller
 
         int addedCount = 0;
         int rolesUpdated = 0;
-        int levelFixedCount = 0;
+        int scopeFixedCount = 0;
 
         var allRoles = await _context.Roles.IgnoreQueryFilters().ToListAsync();
         var permMap = await _context.Permissions.ToDictionaryAsync(p => p.Key, p => p.Id);
@@ -538,15 +540,11 @@ public class SuperAdminController : Controller
 
             bool roleModified = false;
 
-            if (role.Level != template.Level)
-            {
-                role.Level = template.Level;
-                levelFixedCount++;
-                roleModified = true;
-            }
+            // Level retired — DataScope hi hierarchy
             if (role.DataScope != template.DataScope)
             {
                 role.DataScope = template.DataScope;
+                scopeFixedCount++;
                 roleModified = true;
             }
 
@@ -578,7 +576,7 @@ public class SuperAdminController : Controller
         return Json(new
         {
             success = true,
-            message = $"Fixed! {levelFixedCount} role levels updated, {addedCount} new permissions added across {rolesUpdated} roles."
+            message = $"Fixed! {scopeFixedCount} role data scopes updated, {addedCount} new permissions added across {rolesUpdated} roles."
         });
     }
 }

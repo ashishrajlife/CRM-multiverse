@@ -64,32 +64,16 @@ public class AccountController : Controller
 
         var roleName = user.Role?.Name ?? "";
 
-        int hierarchyLevel;
-        if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
-        {
-            hierarchyLevel = 1;
-        }
-        else if (user.Role?.Level > 0)
-        {
-            hierarchyLevel = user.Role.Level;
-        }
-        else
-        {
-            hierarchyLevel = RoleTemplates.Templates.TryGetValue(roleName, out var tpl)
-                ? tpl.Level
-                : 3;
-        }
-
+        // ═══ DataScope — single source of truth (Level is derived from this) ═══
+        // Priority: role.DataScope → template DataScope → "Own"
         var dataScope = !string.IsNullOrWhiteSpace(user.Role?.DataScope)
             ? user.Role!.DataScope
-            : (RoleTemplates.Templates.TryGetValue(roleName, out var t2) ? t2.DataScope : "Own");
+            : RoleTemplates.GetDataScope(roleName);
 
+        // Admin always gets "All" scope (defensive)
         if (string.Equals(roleName, "Admin", StringComparison.OrdinalIgnoreCase))
-        {
             dataScope = "All";
-        }
 
-        claims.Add(new Claim("HierarchyLevel", hierarchyLevel.ToString()));
         claims.Add(new Claim("DataScope", dataScope));
 
         // ═══ Permissions claims — role-based only ═══
@@ -128,7 +112,6 @@ public class AccountController : Controller
             role = user.Role?.Name ?? "User"
         });
     }
-
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("MyCookieAuth");

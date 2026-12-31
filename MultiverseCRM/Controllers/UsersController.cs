@@ -91,15 +91,6 @@ public class UsersController : Controller
             .OrderBy(r => r.Id)
             .ToListAsync();
 
-        var adminRole = roles.FirstOrDefault(r =>
-            string.Equals(r.Name, "Admin", StringComparison.OrdinalIgnoreCase));
-        if (adminRole != null && (adminRole.Level != 1 || adminRole.DataScope != "All"))
-        {
-            adminRole.Level = 1;
-            adminRole.DataScope = "All";
-            await _context.SaveChangesAsync();
-        }
-
         var vm = new AddUserViewModel
         {
             AvailableRoles = roles
@@ -169,15 +160,7 @@ public class UsersController : Controller
             ModelState.AddModelError("", $"Plan limit reached ({tenant.Plan.MaxUsers} users).");
 
         if (!ModelState.IsValid)
-            return View(vm);
-
-        if (role != null && string.Equals(role.Name, "Admin", StringComparison.OrdinalIgnoreCase)
-            && (role.Level != 1 || role.DataScope != "All"))
-        {
-            role.Level = 1;
-            role.DataScope = "All";
-            await _context.SaveChangesAsync();
-        }
+            return View(vm);        
 
         var user = new User
         {

@@ -127,6 +127,8 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+PermissionRegistry.ValidateAgainstModules();
+RoleTemplates.ValidateAgainstRegistry();
 // ─────────────────────────────────────────────────────────
 //  Migrate + seed on startup
 // ─────────────────────────────────────────────────────────

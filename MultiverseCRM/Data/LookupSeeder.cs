@@ -46,9 +46,9 @@ public static class LookupSeeder
          Add("Status", "Closed", "#ec4899");
           Add("Status", "Converted", "#ec4899");
 
-        Add("Priority", "Low", "#64748b");
-        Add("Priority", "Medium", "#f59e0b", def: true);
-        Add("Priority", "High", "#ef4444");
+        Add("Priority", "Hot", "#64748b");
+        Add("Priority", "Warm", "#f59e0b", def: true);
+        Add("Priority", "Cold", "#ef4444");
 
         foreach (var b in new[] { "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK" })
             Add("BHK", b);

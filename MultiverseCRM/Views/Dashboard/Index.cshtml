@@ -4,7 +4,8 @@
     var app = AppOpt.Value;
     var fullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
     var color = Model.Statuses.ToDictionary(o => o.Value, o => o.Color ?? "#64748b");
-    var href = Url.Action("Index", "Leads")!;
+    var href = Url.Action("Index", "Leads", new { unassigned = true }); 
+    
 
     var cards = new List<(string Label, int Value, string Icon, string Color)>
     {

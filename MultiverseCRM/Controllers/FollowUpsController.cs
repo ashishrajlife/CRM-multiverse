@@ -11,7 +11,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
-[RequirePermission("leads.view")]
+[RequireModule("FollowUps")]
 public class FollowUpsController : Controller
 {
     private readonly AppDbContext _context;
@@ -46,6 +46,7 @@ public class FollowUpsController : Controller
 
     private static DateTime TodayIst() => IstTime.ToIst(DateTime.UtcNow).Date;
     private static DateTime NowIst() => IstTime.ToIst(DateTime.UtcNow);
+
     private static string DueText(DateTime due, DateTime now, bool closed)
     {
         if (closed) return "—";
@@ -56,24 +57,21 @@ public class FollowUpsController : Controller
             : $"{Math.Max(1, (int)abs.TotalMinutes)}m";
         return span < TimeSpan.Zero ? $"{t} overdue" : $"in {t}";
     }
-    
-    private static string Fmt(DateTime d) =>
-    d.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture);
-    private const int OverdueAfterDays = 2;
 
-    // true  => marking a follow-up done also sets the lead's Status to "Closed Lead" (old behaviour)
-    // false => the lead's Status is left alone; only the follow-up is closed
+    private static string Fmt(DateTime d) =>
+        d.ToString("dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture);
+
+    private const int OverdueAfterDays = 2;
     private const bool CloseLeadStatusOnDone = true;
 
-    // Strongly-typed row used during filtering/sorting — no dynamic boxing.
     private sealed class LeadRow
     {
         public int FollowUpId { get; init; }
-        public int Id { get; init; }                // Lead id
+        public int Id { get; init; }
         public string? FullName { get; init; }
         public string? Phone { get; init; }
         public string? Email { get; init; }
-        public string? Status { get; init; }        // Lead status (shown in the Status column)
+        public string? Status { get; init; }
         public string? Priority { get; init; }
         public string? Staff { get; init; }
         public string? Project { get; init; }
@@ -87,6 +85,7 @@ public class FollowUpsController : Controller
         public string DueText { get; init; } = "";
     }
 
+    // ─── Index — view permission (class-level RequireModule se) ────────
     public async Task<IActionResult> Index(
         string tab = "all",
         string? search = null,
@@ -97,7 +96,7 @@ public class FollowUpsController : Controller
         int page = 1,
         int pageSize = 10,
         CancellationToken ct = default)
-       {
+    {
         tab = (tab ?? "all").ToLowerInvariant();
         if (tab != "today" && tab != "overdue" && tab != "upcoming"
             && tab != "all" && tab != "closed")
@@ -133,8 +132,8 @@ public class FollowUpsController : Controller
         foreach (var l in raw)
         {
             bool isClosed =
-            l.FuStatus == FollowUpStatus.Done ||
-            string.Equals(l.LeadStatus, "Closed", StringComparison.OrdinalIgnoreCase);
+                l.FuStatus == FollowUpStatus.Done ||
+                string.Equals(l.LeadStatus, "Closed", StringComparison.OrdinalIgnoreCase);
             var actualDiff = (l.DueDate.Date - today).Days;
             var displayDiff = actualDiff;
             bool isOverdue = !isClosed && l.DueDate < now;
@@ -161,12 +160,11 @@ public class FollowUpsController : Controller
             });
         }
 
-            var closedRows   = enriched.Where(l => l.IsClosed).ToList();
-            var overdueRows  = enriched.Where(l => !l.IsClosed && l.IsOverdue).ToList();
-            var todayRows    = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff == 0).ToList();
-            var upcomingRows = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff > 0).ToList();
+        var closedRows = enriched.Where(l => l.IsClosed).ToList();
+        var overdueRows = enriched.Where(l => !l.IsClosed && l.IsOverdue).ToList();
+        var todayRows = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff == 0).ToList();
+        var upcomingRows = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff > 0).ToList();
 
-      // Load Assigned Staff directly from Users table
         var staffOptions = await _context.Users
             .AsNoTracking()
             .Where(u => !string.IsNullOrWhiteSpace(u.FullName))
@@ -177,11 +175,11 @@ public class FollowUpsController : Controller
 
         IEnumerable<LeadRow> sourceRows = tab switch
         {
-            "overdue"  => overdueRows,
-            "today"    => todayRows,
+            "overdue" => overdueRows,
+            "today" => todayRows,
             "upcoming" => upcomingRows,
-            "closed"   => closedRows,
-            _          => enriched.Where(l => !l.IsClosed)
+            "closed" => closedRows,
+            _ => enriched.Where(l => !l.IsClosed)
         };
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -208,14 +206,10 @@ public class FollowUpsController : Controller
         bool asc = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase);
         sourceRows = sortBy switch
         {
-            "Name"     => asc ? sourceRows.OrderBy(l => l.FullName)
-                              : sourceRows.OrderByDescending(l => l.FullName),
-            "Status"   => asc ? sourceRows.OrderBy(l => l.Status)
-                              : sourceRows.OrderByDescending(l => l.Status),
-            "Priority" => asc ? sourceRows.OrderBy(l => l.Priority)
-                              : sourceRows.OrderByDescending(l => l.Priority),
-            _          => asc ? sourceRows.OrderBy(l => l.RemarkDate)
-                              : sourceRows.OrderByDescending(l => l.RemarkDate)
+            "Name" => asc ? sourceRows.OrderBy(l => l.FullName) : sourceRows.OrderByDescending(l => l.FullName),
+            "Status" => asc ? sourceRows.OrderBy(l => l.Status) : sourceRows.OrderByDescending(l => l.Status),
+            "Priority" => asc ? sourceRows.OrderBy(l => l.Priority) : sourceRows.OrderByDescending(l => l.Priority),
+            _ => asc ? sourceRows.OrderBy(l => l.RemarkDate) : sourceRows.OrderByDescending(l => l.RemarkDate)
         };
 
         var filteredList = sourceRows.ToList();
@@ -231,7 +225,7 @@ public class FollowUpsController : Controller
         var vmRows = pageRows.Select(l =>
         {
             DateTime rd = l.RemarkDate ?? today;
-           string bucket = l.IsClosed ? "closed"
+            string bucket = l.IsClosed ? "closed"
                 : l.IsOverdue ? "overdue"
                 : l.ActualDiff == 0 ? "today"
                 : "upcoming";
@@ -279,9 +273,10 @@ public class FollowUpsController : Controller
         return View(vm);
     }
 
-    // ─── Mark Done  (id = FollowUp id) ─────────────────────
+    // ─── Mark Done — manage permission ─────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> MarkDone(int id, CancellationToken ct)
     {
         try
@@ -309,9 +304,6 @@ public class FollowUpsController : Controller
                     lead.Status = "Closed";
                 }
 
-                fu.Status = FollowUpStatus.Done;
-                fu.CompletedAt = DateTime.UtcNow;
-
                 await _context.SaveChangesAsync(ct);
 
                 await _activity.LogAsync(
@@ -330,13 +322,16 @@ public class FollowUpsController : Controller
         }
     }
 
-    // ─── Reschedule  (id = FollowUp id) ────────────────────
+    // ─── Reschedule — manage permission ────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> Reschedule(int id, DateTime? newDate, string? remark, CancellationToken ct)
     {
         try
         {
+            Console.WriteLine($"[Reschedule] id={id}, newDate={newDate}, remark='{remark}'");
+
             if (string.IsNullOrWhiteSpace(remark))
                 return Json(new { ok = false, error = "Remark is required." });
 
@@ -346,17 +341,18 @@ public class FollowUpsController : Controller
             if (fu == null)
                 return Json(new { ok = false, error = "Follow-up not found" });
 
+            Console.WriteLine($"[Reschedule] found fu id={fu.Id}, status='{fu.Status}', dueDate={fu.DueDate}");
+
             var today = TodayIst();
             var target = newDate ?? NowIst();
             if (target.Date < today) target = NowIst();
 
-            // var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy, hh:mm tt}";
+            Console.WriteLine($"[Reschedule] target={target}");
+
             var cleanRemark = remark.Trim();
             if (cleanRemark.Length > 1000) cleanRemark = cleanRemark[..1000];
 
-            var newRemark = $"{cleanRemark}";
             fu.Remark = cleanRemark;
-
             fu.DueDate = target;
             fu.Status = FollowUpStatus.Pending;
             fu.CompletedAt = null;
@@ -364,30 +360,29 @@ public class FollowUpsController : Controller
 
             var lead = fu.Lead;
             lead.RemarkDate = target;
-            lead.LatestRemark = newRemark;
+            lead.LatestRemark = cleanRemark;
             lead.UpdatedAt = DateTime.UtcNow;
 
             await _context.SaveChangesAsync(ct);
+            Console.WriteLine($"[Reschedule] saved successfully");
 
-            await _activity.LogAsync(
-                entity: "Lead", action: "FollowUpRescheduled",
-                title: lead.FullName,
-                detail: $"New date: {target:dd MMM yyyy, hh:mm tt}",
-                url: Url.Action("Index", "FollowUps"),
-                entityId: lead.Id);
-
+            // ... activity log
             return Json(new { ok = true, newDate = target });
         }
         catch (Exception ex)
         {
+            Console.WriteLine($"[Reschedule] EXCEPTION: {ex.Message}");
+            Console.WriteLine($"[Reschedule] STACK: {ex.StackTrace}");
             return Json(new { ok = false, error = ex.Message });
         }
     }
-    // ─── Bulk  (ids = FollowUp ids) ────────────────────────
+
+    // ─── Bulk Action — manage permission ───────────────────
     public record BulkRequest(List<int> Ids, string Action, DateTime? NewDate);
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> BulkAction(
         [FromForm] List<int> ids,
         [FromForm(Name = "action")] string act,
@@ -434,9 +429,6 @@ public class FollowUpsController : Controller
                     {
                         l.Status = "Closed";
                     }
-
-                    f.Status = FollowUpStatus.Done;
-                    f.CompletedAt = DateTime.UtcNow;
                 }
             }
             else if (req.Action == "reschedule")
@@ -448,13 +440,11 @@ public class FollowUpsController : Controller
                 if (target.Date < today) target = NowIst();
 
                 affectedCount = followUps.Count;
-                // var rescheduleTag = $"Rescheduled to {target:dd MMM yyyy, hh:mm tt}";
                 var cleanRemark = remark.Trim();
                 if (cleanRemark.Length > 1000) cleanRemark = cleanRemark[..1000];
 
                 foreach (var f in followUps)
                 {
-                    var newRemark = $"{cleanRemark}";
                     f.Remark = cleanRemark;
                     f.DueDate = target;
                     f.Status = FollowUpStatus.Pending;
@@ -463,7 +453,7 @@ public class FollowUpsController : Controller
 
                     var l = f.Lead;
                     l.RemarkDate = target;
-                    l.LatestRemark = newRemark;
+                    l.LatestRemark = cleanRemark;
                     l.UpdatedAt = DateTime.UtcNow;
                 }
             }
@@ -489,7 +479,7 @@ public class FollowUpsController : Controller
         }
     }
 
-    // ─── View details (JSON for modal) — id = LEAD id ──────
+    // ─── Details — view permission (class-level) ───────────
     [HttpGet]
     public async Task<IActionResult> Details(int id, CancellationToken ct)
     {
@@ -498,42 +488,14 @@ public class FollowUpsController : Controller
             .Where(x => x.Id == id)
             .Select(x => new
             {
-                x.Id,
-                x.FullName,
-                x.Phone,
-                x.AltPhone,
-                x.Email,
-                x.City,
-                x.Location,
-                x.BirthDate,
-                x.Status,
-                x.Priority,
-                x.Staff,
-                x.SecondaryStaff,
-                x.Source,
-                x.PrimarySource,
-                x.ChannelPartner,
-                x.CustomerType,
-                x.CustomerCategory,
-                x.LookingFor,
-                x.Project,
-                x.BHK,
-                x.Furnished,
-                x.MinPrice,
-                x.MaxPrice,
-                x.Price,
-                x.MinArea,
-                x.MaxArea,
-                x.AreaSqft,
-                x.AreaUnit,
-                x.LatestRemark,
-                x.RemarkAssignedTo,
-                x.RemarkDate,
-                x.AdditionalRequirements,
-                x.Tags,
-                x.CreatedAt,
-                x.UpdatedAt,
-                x.AssignedAt
+                x.Id, x.FullName, x.Phone, x.AltPhone, x.Email, x.City,
+                x.Location, x.BirthDate, x.Status, x.Priority, x.Staff,
+                x.SecondaryStaff, x.Source, x.PrimarySource, x.ChannelPartner,
+                x.CustomerType, x.CustomerCategory, x.LookingFor, x.Project,
+                x.BHK, x.Furnished, x.MinPrice, x.MaxPrice, x.Price,
+                x.MinArea, x.MaxArea, x.AreaSqft, x.AreaUnit, x.LatestRemark,
+                x.RemarkAssignedTo, x.RemarkDate, x.AdditionalRequirements,
+                x.Tags, x.CreatedAt, x.UpdatedAt, x.AssignedAt
             })
             .FirstOrDefaultAsync(ct);
 
@@ -541,10 +503,10 @@ public class FollowUpsController : Controller
         return Json(new { ok = true, lead = l });
     }
 
-    // ─── Delete (id = FollowUp id; closed follow-ups only) ─
-    // Removes ONLY the follow-up row. The lead is never touched.
+    // ─── Delete — manage permission ────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         try
@@ -555,13 +517,20 @@ public class FollowUpsController : Controller
             if (fu == null)
                 return Json(new { ok = false, error = "Follow-up not found" });
 
-            if (fu.Status != FollowUpStatus.Done)
-                return Json(new { ok = false, error = "Only closed follow-ups can be deleted here." });
-
             var name = fu.Lead.FullName;
             var leadId = fu.LeadId;
 
             _context.FollowUps.Remove(fu);
+            var lead = fu.Lead;
+                var hasOtherFollowUps = await _context.FollowUps
+                    .AnyAsync(f => f.LeadId == lead.Id && f.Id != fu.Id && f.Status != FollowUpStatus.Done, ct);
+
+                if (!hasOtherFollowUps)
+                {
+                    lead.RemarkDate = null;
+                    lead.LatestRemark = null;
+                    lead.UpdatedAt = DateTime.UtcNow;
+                }
             await _context.SaveChangesAsync(ct);
 
             await _activity.LogAsync(
@@ -579,10 +548,10 @@ public class FollowUpsController : Controller
         }
     }
 
-    //---- Bulk Delete---------------
-
+    // ─── Bulk Delete — manage permission ───────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> BulkDelete([FromForm] List<int> ids, CancellationToken ct)
     {
         try
@@ -591,13 +560,14 @@ public class FollowUpsController : Controller
                 return Json(new { ok = false, error = "No follow-ups selected" });
 
             var rows = await _context.FollowUps
-                .Where(f => ids.Contains(f.Id) && f.Status == FollowUpStatus.Done)
-                .ToListAsync(ct);
+            .Where(f => ids.Contains(f.Id))
+            .ToListAsync(ct);
 
             if (rows.Count == 0)
                 return Json(new { ok = false, error = "Only closed follow-ups can be deleted here." });
 
-            _context.FollowUps.RemoveRange(rows);   // leads untouched
+            _context.FollowUps.RemoveRange(rows);
+            
             await _context.SaveChangesAsync(ct);
 
             await _activity.LogAsync(
@@ -614,41 +584,40 @@ public class FollowUpsController : Controller
         }
     }
 
-    // Export -- import ---------------
-    
+    // ─── Export — view permission (class-level) ────────────
     [HttpGet]
     public async Task<IActionResult> Export(
         string? tab = "all", string? search = null, string? staff = null, string? status = null,
         CancellationToken ct = default)
     {
-    var query = _context.FollowUps
-        .AsNoTracking()
-        .Include(f => f.Lead)
-        .AsQueryable();
+        var query = _context.FollowUps
+            .AsNoTracking()
+            .Include(f => f.Lead)
+            .AsQueryable();
 
-    if (string.Equals(tab, "closed", StringComparison.OrdinalIgnoreCase))
-        query = query.Where(f => f.Status == FollowUpStatus.Done);
-    else if (!string.IsNullOrWhiteSpace(tab) && tab != "all")
-        query = query.Where(f => f.Status != FollowUpStatus.Done);
+        if (string.Equals(tab, "closed", StringComparison.OrdinalIgnoreCase))
+            query = query.Where(f => f.Status == FollowUpStatus.Done);
+        else if (!string.IsNullOrWhiteSpace(tab) && tab != "all")
+            query = query.Where(f => f.Status != FollowUpStatus.Done);
 
-    if (!string.IsNullOrWhiteSpace(search))
-    {
-        var term = search.Trim();
-        query = query.Where(f =>
-            f.Lead.FullName.Contains(term) ||
-            f.Lead.Phone.Contains(term) ||
-            (f.Lead.Email != null && f.Lead.Email.Contains(term)));
-    }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(f =>
+                f.Lead.FullName.Contains(term) ||
+                f.Lead.Phone.Contains(term) ||
+                (f.Lead.Email != null && f.Lead.Email.Contains(term)));
+        }
 
-    if (!string.IsNullOrWhiteSpace(staff))
-        query = query.Where(f => (f.AssignedTo ?? f.Lead.Staff) == staff);
+        if (!string.IsNullOrWhiteSpace(staff))
+            query = query.Where(f => (f.AssignedTo ?? f.Lead.Staff) == staff);
 
-    var rows = await query.OrderBy(f => f.DueDate).ToListAsync(ct);
-    var bytes = _followUpImportExport.Export(rows);
+        var rows = await query.OrderBy(f => f.DueDate).ToListAsync(ct);
+        var bytes = _followUpImportExport.Export(rows);
 
-    return File(bytes,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        $"followups_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx");
+        return File(bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"followups_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx");
     }
 
     [HttpGet]
@@ -660,9 +629,11 @@ public class FollowUpsController : Controller
             "followups_import_sample.xlsx");
     }
 
+    // ─── Import — manage permission ────────────────────────
     [HttpPost]
     [RequestSizeLimit(20_000_000)]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> Import(IFormFile file, CancellationToken ct)
     {
         if (file == null || file.Length == 0)
@@ -687,15 +658,6 @@ public class FollowUpsController : Controller
         var leadsByPhone = leads
             .GroupBy(l => new string(l.Phone.Where(char.IsDigit).ToArray()))
             .ToDictionary(g => g.Key, g => g.First());
-
-        var vm = new
-        {
-            totalRows = parsed.Rows.Count,
-            insertedCount = 0,
-            skippedCount = 0,
-            errorCount = 0,
-            rows = new List<object>()
-        };
 
         var rowResults = new List<object>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -782,9 +744,10 @@ public class FollowUpsController : Controller
         });
     }
 
-   // ─── Edit follow-up (id = FollowUp id) ─────────────────
+    // ─── Edit — manage permission ──────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
     public async Task<IActionResult> Edit(int id, string? status, string? staff,
         DateTime? dueAt, string? remark, CancellationToken ct)
     {
@@ -806,6 +769,13 @@ public class FollowUpsController : Controller
             if (cleanRemark?.Length > 1000) cleanRemark = cleanRemark[..1000];
 
             var lead = fu.Lead;
+
+            // ═══ Staff change → Lead.Staff bhi update kar ═══
+            if (cleanStaff != null)
+            {
+                lead.Staff = cleanStaff;
+            }
+
             if (!string.IsNullOrWhiteSpace(status))
             {
                 var cleanStatus = status.Trim();
@@ -846,7 +816,8 @@ public class FollowUpsController : Controller
             await _activity.LogAsync(
                 entity: "Lead", action: "FollowUpUpdated",
                 title: lead.FullName,
-                detail: $"Due: {dueAt.Value:dd MMM yyyy, hh:mm tt} · Status: {lead.Status}",
+                detail: $"Due: {dueAt.Value:dd MMM yyyy, hh:mm tt} · Status: {lead.Status}" +
+                        (cleanStaff != null ? $" · Staff: {cleanStaff}" : ""),
                 url: Url.Action("Index", "FollowUps"),
                 entityId: lead.Id);
 
@@ -857,6 +828,4 @@ public class FollowUpsController : Controller
             return Json(new { ok = false, error = ex.Message });
         }
     }
-
-
 }
