@@ -330,8 +330,6 @@ public class FollowUpsController : Controller
     {
         try
         {
-            Console.WriteLine($"[Reschedule] id={id}, newDate={newDate}, remark='{remark}'");
-
             if (string.IsNullOrWhiteSpace(remark))
                 return Json(new { ok = false, error = "Remark is required." });
 
@@ -341,42 +339,47 @@ public class FollowUpsController : Controller
             if (fu == null)
                 return Json(new { ok = false, error = "Follow-up not found" });
 
-            Console.WriteLine($"[Reschedule] found fu id={fu.Id}, status='{fu.Status}', dueDate={fu.DueDate}");
-
             var today = TodayIst();
             var target = newDate ?? NowIst();
             if (target.Date < today) target = NowIst();
 
-            Console.WriteLine($"[Reschedule] target={target}");
-
             var cleanRemark = remark.Trim();
             if (cleanRemark.Length > 1000) cleanRemark = cleanRemark[..1000];
 
+            // ═══ Follow-up: Done → Pending (reschedule = re-open) ═══
             fu.Remark = cleanRemark;
             fu.DueDate = target;
             fu.Status = FollowUpStatus.Pending;
             fu.CompletedAt = null;
             fu.UpdatedAt = DateTime.UtcNow;
 
+            // ═══ Lead: Closed → Contacted (agar Closed tha) ═══
             var lead = fu.Lead;
             lead.RemarkDate = target;
             lead.LatestRemark = cleanRemark;
             lead.UpdatedAt = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync(ct);
-            Console.WriteLine($"[Reschedule] saved successfully");
+            if (string.Equals(lead.Status, "Closed", StringComparison.OrdinalIgnoreCase))
+            {
+                lead.Status = "Contacted";
+            }
 
-            // ... activity log
+            await _context.SaveChangesAsync(ct);
+
+            await _activity.LogAsync(
+                entity: "Lead", action: "FollowUpRescheduled",
+                title: lead.FullName,
+                detail: $"New date: {target:dd MMM yyyy, hh:mm tt}",
+                url: Url.Action("Index", "FollowUps"),
+                entityId: lead.Id);
+
             return Json(new { ok = true, newDate = target });
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[Reschedule] EXCEPTION: {ex.Message}");
-            Console.WriteLine($"[Reschedule] STACK: {ex.StackTrace}");
             return Json(new { ok = false, error = ex.Message });
         }
     }
-
     // ─── Bulk Action — manage permission ───────────────────
     public record BulkRequest(List<int> Ids, string Action, DateTime? NewDate);
 
@@ -455,6 +458,11 @@ public class FollowUpsController : Controller
                     l.RemarkDate = target;
                     l.LatestRemark = cleanRemark;
                     l.UpdatedAt = DateTime.UtcNow;
+
+                    if (string.Equals(l.Status, "Closed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        l.Status = "Contacted";
+                    }
                 }
             }
             else
@@ -744,7 +752,7 @@ public class FollowUpsController : Controller
         });
     }
 
-    // ─── Edit — manage permission ──────────────────────────
+  // ─── Edit — manage permission ──────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequirePermission("followups.manage")]
@@ -758,8 +766,6 @@ public class FollowUpsController : Controller
                 .FirstOrDefaultAsync(f => f.Id == id, ct);
             if (fu == null)
                 return Json(new { ok = false, error = "Follow-up not found" });
-            if (fu.Status == FollowUpStatus.Done)
-                return Json(new { ok = false, error = "Closed follow-up cannot be edited." });
             if (!dueAt.HasValue)
                 return Json(new { ok = false, error = "Follow-up date & time is required." });
 
@@ -776,14 +782,27 @@ public class FollowUpsController : Controller
                 lead.Staff = cleanStaff;
             }
 
+            // ═══ Status change → Lead.Status + Fu.Status dono sync ═══
             if (!string.IsNullOrWhiteSpace(status))
             {
                 var cleanStatus = status.Trim();
                 lead.Status = string.Equals(cleanStatus, LeadStatus.Converted, StringComparison.OrdinalIgnoreCase)
                     ? LeadStatus.Converted
                     : cleanStatus;
+
+                if (string.Equals(cleanStatus, "Closed", StringComparison.OrdinalIgnoreCase))
+                {
+                    fu.Status = FollowUpStatus.Done;
+                    fu.CompletedAt = DateTime.UtcNow;
+                }
+                else
+                {
+                    fu.Status = FollowUpStatus.Pending;
+                    fu.CompletedAt = null;
+                }
             }
 
+            // ═══ Date + remark update ═══
             if (string.Equals(lead.Status, LeadStatus.Converted, StringComparison.OrdinalIgnoreCase))
             {
                 var nowIst = NowIst();
