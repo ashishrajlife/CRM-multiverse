@@ -1,16 +1,17 @@
+
 # Build folders
 **/bin/
 **/obj/
 
-# Visual Studio
-.vs/
-**/.vs/
-*.user
-*.suo
-*.vsidx
-
-# Google credentials - NEVER COMMIT
+# Google credentials
 **/*service-account*.json
 **/*credentials*.json
 **/*google*.json
 **/multiversecrm-ff3d6c3df5fc.json
+
+# User-specific files
+.vs/
+*.user
+*.suo
+
+.vs/
