@@ -38,7 +38,9 @@
 
     @@media (max-width: 767.98px) {
         .fu-mobile-cards { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; }
-        .fu-table-wrap { display: none; }
+        /* hide only the table: pagination lives inside this wrapper */
+        .fu-table-wrap > .table-scroll-area { display: none; }
+        .fu-table-wrap.table-container { background: transparent; border: 0; box-shadow: none; }
         .fu-mobile-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(15, 23, 42, .05); min-width: 0; }
         .fu-mobile-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; padding-bottom: 12px; border-bottom: 1px solid #edf0f3; }
         .fu-mobile-card-head .lead-avatar { flex-shrink: 0; }
@@ -151,6 +153,46 @@
         .fu-filterbar .filter-actions { justify-self: stretch; }
         .fu-filterbar .filter-actions .btn { flex: 1; font-size: 13px; }
     }
+
+    /* ===== Small screens only: filter toggle, compact cards, bulk bar, modals ===== */
+    .lf-toggle, #bulkBar .bulk-all { display: none; }
+
+    @@media (max-width: 767.98px) {
+        .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+        .lf-toggle .lf-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 11px; }
+        .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+        .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+        .fu-filter-card:not(.open) { display: none; }
+
+        .fu-mobile-card { padding: 12px; }
+        .fu-mobile-card:has(.row-check:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        .fu-mobile-card .row-check { width: 22px; height: 22px; flex-shrink: 0; margin: 0; position: relative; z-index: 2; }
+        .fu-mobile-card-head { padding-bottom: 10px; }
+        .fu-mobile-card-body { gap: 10px; padding: 10px 0 0; }
+        .fu-mobile-info:last-child { grid-column: 1 / -1; }
+        .fu-mobile-info span.text-break, .fu-mobile-remark { display: none; }
+        .fu-mobile-actions { margin-top: 10px; padding-top: 10px; }
+        .fu-mobile-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; }
+        .fu-mobile-actions .btn-success img { margin: 0 !important; }
+
+        #bulkBar:not(.show) { display: none !important; }
+        #bulkBar.show { display: flex; position: fixed; top: auto; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; margin: 0; }
+        #bulkBar .bulk-count { width: auto; margin-right: auto; }
+        #bulkBar .bulk-all { display: inline-flex; }
+        #bulkBar #bulkClear { flex: 0 0 auto; }
+        #bulkBar .ms-auto { order: 5; width: 100%; margin-left: 0 !important; }
+        #bulkBar .ms-auto .btn, #bulkBar #bulkDelete { flex: 1 1 0; min-height: 42px; }
+        #bulkBar #bulkDelete { order: 6; flex-basis: 100%; }
+        .fu-page-has-selection { padding-bottom: 180px; }
+
+        .fu-table-wrap .table-footer { flex-direction: column; align-items: center; gap: .6rem; text-align: center; }
+        .fu-table-wrap .table-footer > div:last-of-type { width: auto; margin: 0 !important; justify-content: center; }
+        .fu-table-wrap .table-footer .pagination { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+
+        :is(#rescheduleModal, #editFuModal, #fuViewModal, #importFollowUpsModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; margin: .5rem auto !important; }
+    }
+
+    @@media (prefers-reduced-motion: reduce) { .lf-toggle .lf-chevron { transition: none; } }
 </style>
 
 <!-- ═══ STAT CARDS ═══ -->
@@ -236,7 +278,19 @@
 </div> *@
 
 <!-- ═══ FILTER BAR ═══ -->
-<div class="card border-0 shadow-sm mb-3">
+@{
+    var activeFilters = new[] { Model.Search, Model.StaffFilter, Model.StatusFilter, dateFrom, dateTo }
+        .Count(v => !string.IsNullOrEmpty(v));
+}
+<button type="button" class="lf-toggle" id="filterToggle" aria-expanded="false" aria-controls="fuFilterCard">
+    <i class="bi bi-funnel"></i> Filters
+    @if (activeFilters > 0)
+    {
+        <span class="lf-count">@activeFilters</span>
+    }
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+<div class="card border-0 shadow-sm mb-3 fu-filter-card" id="fuFilterCard">
     <div class="card-body p-2">
         <form method="get" asp-action="Index" class="fu-filterbar">
             <input type="hidden" name="tab" value="@Model.ActiveTab" />
@@ -289,6 +343,7 @@
 <div class="bulk-bar" id="bulkBar">
     <i class="bi bi-check2-square" style="color:#0D99FF;"></i>
     <span class="bulk-count"><strong id="bulkCount">0</strong> selected</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary bulk-all" id="bulkAll">Select all</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="bulkClear">
         <i class="bi bi-x-circle me-1"></i>Clear
     </button>
@@ -510,7 +565,7 @@
                                             <img src="~/logos/reschedule.png" alt="Reschedule" />
                                         </button> *@
 
-                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu title="Edit follow-up"
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu" title="Edit follow-up"
                                                     data-id="@row.FollowUpId"
                                                     data-name="@row.FullName"
                                                     data-status="@row.Status"
@@ -856,6 +911,7 @@
         const n = rowChecks().filter(c => c.checked).length;
         if (bulkBar) bulkBar.classList.toggle('show', n > 0);
         if (bulkCount) bulkCount.textContent = n;
+    document.body.classList.toggle('fu-page-has-selection', n > 0);
         if (selectAll) {
             const total = rowChecks().length;
             selectAll.checked = n > 0 && n === total;
@@ -874,6 +930,28 @@
         rowChecks().forEach(c => c.checked = false);
         updateBulkBar();
     });
+
+// ─── Small screens: select all, fixed bulk bar, filter toggle ───
+document.getElementById('bulkAll')?.addEventListener('click', () => {
+    rowChecks().forEach(c => c.checked = true);
+    updateBulkBar();
+});
+{
+    const smallScreen = window.matchMedia('(max-width: 767.98px)');
+    if (bulkBar) {
+        const home = document.createComment('bulkBar');
+        bulkBar.before(home);
+        const place = () => smallScreen.matches ? document.body.appendChild(bulkBar) : home.after(bulkBar);
+        smallScreen.addEventListener('change', () => { place(); updateBulkBar(); });
+        place();
+    }
+    const toggle = document.getElementById('filterToggle');
+    toggle?.addEventListener('click', () => {
+        const open = document.getElementById('fuFilterCard').classList.toggle('open');
+        toggle.setAttribute('aria-expanded', open);
+    });
+    window.addEventListener('pageshow', updateBulkBar);
+}
 
     // ─── Reschedule modal ─────────────────────────────────
     const modalEl = document.getElementById('rescheduleModal');

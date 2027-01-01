@@ -89,6 +89,19 @@
             <i class="bi bi-plus-lg me-1"></i> New Deal
         </button>
 
+        <button type="button" class="lf-toggle" id="filterToggle" aria-expanded="false" aria-controls="dealFilterForm">
+            <i class="bi bi-funnel"></i> Filters
+            @{
+                var activeFilters = new[] { Model.ActiveApprovalStatus == "All" ? null : Model.ActiveApprovalStatus, Model.ActiveStatus == "All" ? null : Model.ActiveStatus, Model.SearchTerm }
+                    .Count(v => !string.IsNullOrEmpty(v));
+            }
+            @if (activeFilters > 0)
+            {
+                <span class="lf-count">@activeFilters</span>
+            }
+            <i class="bi bi-chevron-down lf-chevron"></i>
+        </button>
+
         @* <select name="stage" class="form-select form-select-sm" style="max-width: 145px;">
             <option value="All" selected="@(Model.ActiveStage == "All")">All stages</option>
             @foreach (var s in stageOpts) {
@@ -145,6 +158,7 @@
         <div class="mobile-deal-card">
             <div class="mobile-card-header">
                 <div class="d-flex align-items-center gap-2">
+                    <input type="checkbox" class="form-check-input deal-checkbox" value="@d.Id" aria-label="Select deal @d.Id" />
                     <span class="lead-avatar">@Format.Initials(d.Lead?.FullName ?? d.Project ?? "D")</span>
                     <div>
                         @* <div class="fw-bold text-dark">@(d.Project ?? $"Deal #{d.Id}")</div> *@
@@ -205,6 +219,7 @@
         </span>
     </div>
     <div class="d-flex gap-2 ms-auto">
+        <button type="button" class="btn btn-outline-secondary btn-sm bulk-all" id="selectAllDealsMobile">Select all</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="clearDealSelection">Clear</button>
         <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteDeals">
             <i class="bi bi-trash me-1"></i> Delete Selected
@@ -678,6 +693,54 @@
     .deal-kpi-row {
         grid-template-columns: 1fr;
     }
+}
+
+/* ===== Small screens only: filter toggle, compact cards, bulk bar, modals ===== */
+.lf-toggle, #dealBulkBar .bulk-all { display: none; }
+
+@@media (max-width: 767.98px) {
+    #dealFilterForm { display: block; }
+    #dealFilterForm .filter-group { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+    #dealFilterForm .filter-group > button { flex: 1 1 0; min-height: 44px; margin: 0; }
+    #dealFilterForm .lf-toggle { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+    .lf-toggle .lf-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 11px; }
+    .lf-toggle .lf-chevron { transition: transform .2s ease; }
+    .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+    #dealFilterForm:not(.open) .filter-group > :not(button), #dealFilterForm:not(.open) .action-group { display: none; }
+    #dealFilterForm .filter-group > select, #dealFilterForm .search-wrap { flex: 1 1 100%; width: 100%; max-width: 100% !important; }
+    #dealFilterForm select, #dealFilterForm input[type="text"] { min-height: 40px; font-size: 16px; }
+    #dealFilterForm .action-group { display: flex; gap: 8px; width: 100%; margin-top: 8px; }
+    #dealFilterForm:not(.open) .action-group { display: none; }
+    #dealFilterForm .action-group .btn { flex: 1; min-height: 40px; }
+
+    .mobile-deal-card { padding: 12px; }
+    .mobile-deal-card:has(.deal-checkbox:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+    .mobile-deal-card .deal-checkbox { width: 22px; height: 22px; flex-shrink: 0; margin: 0; }
+    .mobile-card-header small { font-size: 15px; font-weight: 700; color: #0f172a; }
+    .mobile-card-value { padding: 8px 0; }
+    .mobile-card-grid { gap: 10px; padding: 10px 0; }
+    .mobile-card-grid > div:is(:nth-child(1), :nth-child(n+4):nth-child(-n+9)) { display: none; }
+    .mobile-card-footer { padding-top: 10px; }
+    .mobile-card-footer button { min-height: 42px; }
+
+    #dealBulkBar:not(.d-none) { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; position: fixed; top: auto; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; margin: 0; padding: 10px 12px; background: #fff; border: 1px solid #fecaca; border-radius: 12px; box-shadow: 0 8px 28px rgba(15,23,42,.22); }
+    #dealBulkBar > .ms-auto { width: 100%; flex-wrap: wrap; }
+    #dealBulkBar .bulk-all { display: inline-block; }
+    #dealBulkBar .ms-auto .btn { flex: 1; min-height: 40px; }
+    #dealBulkBar #bulkDeleteDeals { flex-basis: 100%; }
+    .deal-has-selection { padding-bottom: 180px; }
+
+    .deal-kpi-row { gap: .5rem; }
+    .deal-kpi-row .kpi-card .card-body { padding: .6rem; gap: .5rem; }
+    .deal-kpi-row .kpi-card .kpi-icon { width: 2rem; height: 2rem; font-size: .95rem; }
+    .deal-kpi-row .kpi-card .card-body > div:last-child > .fs-2 { font-size: 1.05rem !important; }
+
+    :is(#addDealModal, #editDealModal, #viewDealModal, #deleteDealModal, #rejectDealModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; margin: .5rem auto !important; }
+}
+
+/* Very narrow phones: keep the KPI cards two per row */
+@@media (max-width: 420px) {
+    .deal-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>
 
@@ -1217,11 +1280,12 @@
             const deleteButton = document.getElementById('bulkDeleteDeals');
             if (!selectAll || !bulkBar || !countLabel || !clearButton || !deleteButton) return;
 
-            const checkboxes = () => [...document.querySelectorAll('.deal-checkbox')];
+            const checkboxes = () => [...document.querySelectorAll('.deal-checkbox')].filter(cb => cb.getClientRects().length > 0);
             function updateSelection() {
                 const boxes = checkboxes();
                 const selected = boxes.filter(cb => cb.checked);
                 countLabel.textContent = selected.length;
+        document.body.classList.toggle('deal-has-selection', selected.length > 0);
                 bulkBar.classList.toggle('d-none', selected.length === 0);
                 selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
                 selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
@@ -1270,8 +1334,26 @@
                     deleteButton.innerHTML = originalHtml;
                 }
             });
+            // Small screens: select all, fixed bulk bar, filter toggle
+            document.getElementById('selectAllDealsMobile')?.addEventListener('click', () => {
+                checkboxes().forEach(cb => { cb.checked = true; });
+                updateSelection();
+            });
+            const smallScreen = window.matchMedia('(max-width: 767.98px)');
+            const home = document.createComment('dealBulkBar');
+            bulkBar.before(home);
+            const placeBar = () => smallScreen.matches ? document.body.appendChild(bulkBar) : home.after(bulkBar);
+            smallScreen.addEventListener('change', () => { placeBar(); updateSelection(); });
+            placeBar();
+            window.addEventListener('pageshow', updateSelection);
+
             updateSelection();
         })();
+
+        document.getElementById('filterToggle')?.addEventListener('click', function () {
+            const open = document.getElementById('dealFilterForm').classList.toggle('open');
+            this.setAttribute('aria-expanded', open);
+        });
 
         // Notes tooltip
         (() => {
