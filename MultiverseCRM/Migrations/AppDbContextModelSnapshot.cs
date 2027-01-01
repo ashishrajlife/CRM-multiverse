@@ -2120,6 +2120,9 @@ namespace MultiverseCRM.Migrations
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsShareEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<decimal?>("Latitude")
                         .HasPrecision(9, 6)
                         .HasColumnType("decimal(9,6)");
@@ -2156,6 +2159,18 @@ namespace MultiverseCRM.Migrations
                     b.Property<string>("ReraNumber")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ShareToken")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ShareTokenExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ShareViewCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SharedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Status")
                         .HasMaxLength(100)
