@@ -1438,15 +1438,50 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
 
             setImportBusy(true);
             try {
-                const res = await fetch(urls.import, { method: 'POST', body: fd });
+                const res = await fetch(urls.import, {
+                    method: 'POST',
+                    body: fd,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+
+                const contentType = res.headers.get('content-type') || '';
                 const text = await res.text();
-                if (!res.ok) {
-                    importErr.textContent = text || 'Import failed.';
+
+                // ═══ Non-JSON response (403 HTML, 500 HTML, etc.) ═══
+                if (!contentType.includes('application/json')) {
+                    importErr.textContent = res.status === 403
+                        ? 'Access denied Please confirm Permission for the Operation!.'
+                        : res.status === 401
+                            ? 'Session expired. Please sign in again.'
+                            : 'Import failed. Please try again.';
                     importErr.classList.remove('d-none');
                     return;
                 }
 
-                const d = JSON.parse(text);
+                // ═══ JSON parse ═══
+                let d;
+                try {
+                    d = JSON.parse(text);
+                } catch {
+                    importErr.textContent = 'Import failed. Invalid server response.';
+                    importErr.classList.remove('d-none');
+                    return;
+                }
+
+                // ═══ 403 / error response ═══
+                if (res.status === 403 || d.success === false) {
+                    importErr.textContent = d.message || 'Access denied Please confirm permission for the Operation!';
+                    importErr.classList.remove('d-none');
+                    return;
+                }
+
+                if (!res.ok) {
+                    importErr.textContent = d.message || 'Import failed.';
+                    importErr.classList.remove('d-none');
+                    return;
+                }
+
+                // ═══ Success ═══
                 const ok = d.insertedCount ?? 0, skip = d.skippedCount ?? 0, err = d.errorCount ?? 0;
                 bootstrap.Modal.getInstance(document.getElementById('importLeadModal'))?.hide();
 
@@ -1459,7 +1494,7 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
                     sessionStorage.setItem('crmFlash', JSON.stringify({
                         msg: `${ok} lead(s) imported successfully!${note}`, type: 'success'
                     }));
-                    location.reload();           // nayi leads table me dikhane ke liye
+                    location.reload();
                 } else {
                     crmToast('No leads were imported' + note + '.', 'error');
                 }

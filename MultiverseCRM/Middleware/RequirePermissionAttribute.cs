@@ -24,17 +24,15 @@ public class RequirePermissionAttribute : Attribute, IAuthorizationFilter
         {
             // AJAX request? JSON error
             if (context.HttpContext.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+            { context.Result = new JsonResult(new { success = false, message = "Access denied Please confirm Permission for the Operation!", redirect = "/Account/AccessDenied" })
             {
-                context.Result = new JsonResult(new { success = false, message = "Access denied." })
-                {
-                    StatusCode = 403
-                };
-                return;
-            }
-
-            // Normal request — 403 page ya redirect
-            context.Result = new RedirectToActionResult("AccessDenied", "Account", null);
+                StatusCode = 403
+            };
+            return;
         }
-        
+
+        context.Result = new RedirectToActionResult("AccessDenied", "Account", null);
+            }
+            
     }
 }
