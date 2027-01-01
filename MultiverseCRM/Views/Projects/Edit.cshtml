@@ -1,6 +1,6 @@
 @model MultiverseCRM.ViewModels.ProjectEditViewModel
 @{
-    ViewData["Title"] = "Edit — " + Model.Project.Name;
+    @* ViewData["Title"] = "Edit — " + Model.Project.Name; *@
     var p = Model.Project;
     var suggestions = new[]
     {
@@ -15,6 +15,36 @@
 }
 
 <partial name="_ProjectUi" />
+
+<style>
+/* Small screens only */
+@@media (max-width: 767.98px) {
+    .mv-head-bar { flex-wrap: wrap; gap: 8px; }
+    .mv-head-inline { flex-wrap: wrap; min-width: 0; max-width: 100%; row-gap: 4px; }
+    .mv-head-title { flex: 1 1 100%; order: 5; min-width: 0; font-size: 1.15rem; white-space: normal !important; overflow-wrap: anywhere; }
+    .mv-head-sep { display: none; }
+    .mv-head-loc { order: 6; max-width: 100%; white-space: normal !important; }
+    .mv-sec-title { flex-wrap: wrap; }
+    .mv-sec-title h6 { min-width: 0; flex: 1 1 0; }
+
+    [data-mv-form] .form-control, [data-mv-form] .form-select { min-height: 42px; font-size: 16px; }
+    [data-mv-form] .card-body { padding: 14px !important; }
+    [data-mv-form] .col-3 { width: 50%; }
+    .mv-drop-zone { padding: 16px 12px !important; }
+    .mv-drop-sub { display: none; }
+    .mv-drop-meta, .mv-drop-actions { flex-wrap: wrap; justify-content: center; }
+    .mv-drop-actions .btn { min-height: 40px; display: inline-flex; align-items: center; }
+    .mv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+    .mv-grid .mv-tile-x { width: 34px; height: 34px; display: grid; place-items: center; }
+    .mv-doc { min-width: 0; }
+    .mv-doc-name { overflow-wrap: anywhere; white-space: normal !important; }
+    [data-mv-form] > .col-12:has(> .mv-actionbar) { position: sticky; bottom: 0; z-index: 30; }
+    .mv-actionbar { background: #fff; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important; box-shadow: 0 -6px 18px rgba(15, 23, 42, .12); }
+    .mv-ab-note { display: none; }
+    .mv-ab-btns { display: flex; gap: 8px; width: 100%; }
+    .mv-ab-btns .btn { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+</style>
 
 <div class="mv-head-bar">
     <div class="mv-head-inline">
