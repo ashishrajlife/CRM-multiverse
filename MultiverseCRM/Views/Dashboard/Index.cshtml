@@ -32,39 +32,54 @@
         stops.Add($"#E5E7EB {acc.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}% 100%");
     var donutGradient = stops.Count > 0 ? $"conic-gradient({string.Join(",", stops)})" : "conic-gradient(#E5E7EB 0 100%)";
 }
-
-<div class="mb-4 d-flex justify-content-between align-items-end flex-wrap gap-2">
+<div class="mb-4 d-flex justify-content-between align-items-end flex-wrap gap-3">
     <div>
         <h3 class="fw-bold mb-1">Welcome back, @fullName</h3>
     </div>
     <form method="get" id="dashFilter" class="dx-filter">
-        <select name="range" id="dxRange" class="form-select form-select-sm" aria-label="Period">
-            @foreach (var o in new[] { ("all", "All time"), ("week", "Weekly"), ("month", "Monthly"), ("range", "Range") })
-            {
-                <option value="@o.Item1" selected="@((string)ViewBag.Range == o.Item1)">@o.Item2</option>
-            }
-        </select>
-        <span id="dxDates" class="dx-dates" hidden="@((string)ViewBag.Range != "range")">
-            <input type="date" name="from" id="dxFrom" value="@ViewBag.From" class="form-control form-control-sm" aria-label="From" />
-            <input type="date" name="to" id="dxTo" value="@ViewBag.To" class="form-control form-control-sm" aria-label="To" />
-        </span>
-       @if (ViewBag.IsAdmin == true || ViewBag.IsManager == true)
-        {
-            <select name="user" class="form-select form-select-sm" aria-label="User" onchange="this.form.submit()">
-                @if (ViewBag.IsAdmin == true)
+        <div class="dx-field">
+            <label for="dxRange" class="dx-label">Period</label>
+            <select name="range" id="dxRange" class="form-select form-select-sm">
+                @foreach (var o in new[] { ("all", "All time"), ("week", "Weekly"), ("month", "Monthly"), ("range", "Range") })
                 {
-                    <option value="">All users</option>
-                }
-                else
-                {
-                    <option value="">All team</option>
-                }
-                @foreach (var u in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Users)
-                {
-                    <option value="@u.Value" selected="@((string?)ViewBag.User == u.Value)">@u.Text</option>
+                    <option value="@o.Item1" selected="@((string)ViewBag.Range == o.Item1)">@o.Item2</option>
                 }
             </select>
+        </div>
+        <div class="dx-field" id="dxDates" hidden="@((string)ViewBag.Range != "range")">
+            <label for="dxFrom" class="dx-label">From</label>
+            <input type="date" name="from" id="dxFrom" value="@ViewBag.From" class="form-control form-control-sm" />
+        </div>
+        <div class="dx-field" id="dxDatesTo" hidden="@((string)ViewBag.Range != "range")">
+            <label for="dxTo" class="dx-label">To</label>
+            <input type="date" name="to" id="dxTo" value="@ViewBag.To" class="form-control form-control-sm" />
+        </div>
+        @if (ViewBag.IsAdmin == true || ViewBag.IsManager == true)
+        {
+            <div class="dx-field">
+                <label for="dxUser" class="dx-label">Team Member</label>
+                <select name="user" id="dxUser" class="form-select form-select-sm" onchange="this.form.submit()">
+                    @if (ViewBag.IsAdmin == true)
+                    {
+                        <option value="">All users</option>
+                    }
+                    else
+                    {
+                        <option value="">All team</option>
+                    }
+                    @foreach (var u in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Users)
+                    {
+                        <option value="@u.Value" selected="@((string?)ViewBag.User == u.Value)">@u.Text</option>
+                    }
+                </select>
+            </div>
         }
+        <div class="dx-field dx-field-actions">
+            <label class="dx-label">&nbsp;</label>
+            <button type="submit" class="btn btn-primary btn-sm dx-apply-btn">
+                <i class="bi bi-funnel-fill me-1"></i> Apply
+            </button>
+        </div>
     </form>
 </div>
 
@@ -102,15 +117,15 @@
 
 <!-- ═══ REPORTS ═══ -->
 <div class="row g-3 g-lg-4 mb-4">
-    <div class="@(ViewBag.IsAdmin == true ? "col-lg-7" : "col-12")">
+    <div class="col-12">
         <div class="card border-0 shadow-sm h-100 dash-widget"><div class="card-body p-4">
             <h6 class="fw-bold mb-3"><i class="bi bi-graph-up me-1 text-primary"></i> Lead Trend</h6>
             <div class="dx-chart"><canvas id="dxTrend"></canvas></div>
         </div></div>
     </div>
-    @if (ViewBag.IsAdmin == true)
+    @if (ViewBag.IsAdmin == true || ViewBag.IsManager == true)
     {
-        <div class="col-lg-5">
+        <div class="col-12">
             <div class="card border-0 shadow-sm h-100 dash-widget"><div class="card-body p-4">
                 <h6 class="fw-bold mb-3"><i class="bi bi-people me-1 text-primary"></i> Team Report</h6>
                 <div class="dx-chart"><canvas id="dxTeam"></canvas></div>
@@ -362,9 +377,90 @@
     </div>
 </div>
 <style>
-    .dx-filter, .dx-dates { display: flex; flex-wrap: wrap; gap: .5rem; }
-    .dx-dates[hidden] { display: none; }
-    .dx-filter .form-select, .dx-filter .form-control { width: auto; min-width: 9rem; border-radius: 5px; }
+    .dx-filter {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .75rem;
+        align-items: flex-end;
+    }
+    .dx-dates[hidden],
+    .dx-field[hidden] {
+        display: none;
+    }
+    .dx-field {
+        display: flex;
+        flex-direction: column;
+        gap: .25rem;
+        min-width: 0;
+    }
+    .dx-label {
+        font-size: .72rem;
+        font-weight: 700;
+        letter-spacing: .05em;
+        text-transform: uppercase;
+        color: var(--ink-soft, #64748b);
+        margin: 0;
+        padding: 0;
+        white-space: nowrap;
+    }
+    .dx-filter .form-select,
+    .dx-filter .form-control {
+        width: auto;
+        min-width: 9rem;
+        border-radius: 8px;
+        border: 1px solid var(--glass-border, #e5e7eb);
+        background-color: var(--glass, #fff);
+        color: var(--ink, #0f172a);
+        font-size: .875rem;
+        height: 2.25rem;
+        min-height: 2.25rem;
+        padding: 0 .7rem;
+    }
+    .dx-filter .form-select:focus,
+    .dx-filter .form-control:focus {
+        border-color: #4f46e5;
+        box-shadow: 0 0 0 .18rem rgba(79, 70, 229, .18);
+        outline: none;
+    }
+    .dx-field-actions .dx-apply-btn {
+        height: 2.25rem;
+        padding: 0 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: .82rem;
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        background: #4f46e5;
+        border-color: #4f46e5;
+        color: #fff;
+        transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+    .dx-field-actions .dx-apply-btn:hover {
+        background: #4338ca;
+        border-color: #4338ca;
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px -6px rgba(79, 70, 229, .6);
+    }
+    @@media (max-width: 575.98px) {
+        .dx-filter {
+            width: 100%;
+        }
+        .dx-field {
+            flex: 1 1 100%;
+        }
+        .dx-filter .form-select,
+        .dx-filter .form-control {
+            width: 100%;
+        }
+        .dx-field-actions {
+            flex: 1 1 100%;
+        }
+        .dx-field-actions .dx-apply-btn {
+            width: 100%;
+            justify-content: center;
+        }
+    }
     .dx-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
     .dx-mods .card { transition: translate .25s, scale .25s; }
     .dx-mods .card:hover { translate: 0 -2px; scale: 1.01; }
@@ -392,6 +488,7 @@
     range.addEventListener('change', () => {
         const custom = range.value === 'range';
         document.getElementById('dxDates').hidden = !custom;
+        document.getElementById('dxDatesTo').hidden = !custom;
         if (custom) from.focus(); else { from.value = to.value = ''; form.submit(); }
     });
     // End date chunte hi report load
