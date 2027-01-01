@@ -268,7 +268,7 @@ public class DashboardController : Controller
         var overdueCount = enriched.Count(x => x.displayDiff < 0);
 
         // ─── Report data ───
-        var trendEnd = end ?? today;
+        var trendEnd = end ?? today.AddDays(1);
         var trendStart = start ?? today.AddDays(-29);
         if ((trendEnd - trendStart).Days > 365) trendStart = trendEnd.AddDays(-365);
         var trendTo = trendEnd.AddDays(1);
@@ -281,8 +281,8 @@ public class DashboardController : Controller
         ViewBag.TrendLabels = days.Select(d => d.ToString("dd MMM")).ToArray();
         ViewBag.TrendValues = days.Select(d => daily.GetValueOrDefault(d)).ToArray();
 
-        if (isAdmin)
-        {
+            if (isAdmin || isManager)
+            {
                 var closedStatus = last?.Value;
                 var team = await leads
                     .Where(l => l.Staff != null && l.Staff != "")

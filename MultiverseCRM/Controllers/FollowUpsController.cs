@@ -104,7 +104,9 @@ public class FollowUpsController : Controller
         string sortBy = "RemarkDate",
         string sortOrder = "asc",
         int page = 1,
-        int pageSize = 10,
+        int pageSize = 25,
+        DateTime? dateFrom = null,
+        DateTime? dateTo = null,
         CancellationToken ct = default)
     {
         tab = (tab ?? "all").ToLowerInvariant();
@@ -112,7 +114,7 @@ public class FollowUpsController : Controller
             && tab != "all" && tab != "closed")
             tab = "all";
 
-        pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 10;
+        pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 25;
         page = Math.Max(1, page);
 
         var today = TodayIst();
@@ -220,6 +222,17 @@ public class FollowUpsController : Controller
         {
             sourceRows = sourceRows.Where(l =>
                 string.Equals(l.Status, status, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (dateFrom.HasValue)
+        {
+            var start = dateFrom.Value.Date;
+            sourceRows = sourceRows.Where(l => l.RemarkDate >= start);
+        }
+        if (dateTo.HasValue)
+        {
+            var end = dateTo.Value.Date.AddDays(1);
+            sourceRows = sourceRows.Where(l => l.RemarkDate < end);
         }
 
         bool asc = string.Equals(sortOrder, "asc", StringComparison.OrdinalIgnoreCase);
@@ -615,6 +628,7 @@ public class FollowUpsController : Controller
     [HttpGet]
     public async Task<IActionResult> Export(
         string? tab = "all", string? search = null, string? staff = null, string? status = null,
+        DateTime? dateFrom = null, DateTime? dateTo = null,
         CancellationToken ct = default)
     {
         var query = _context.FollowUps
@@ -638,6 +652,17 @@ public class FollowUpsController : Controller
 
         if (!string.IsNullOrWhiteSpace(staff))
             query = query.Where(f => (f.AssignedTo ?? f.Lead.Staff) == staff);
+
+        if (dateFrom.HasValue)
+        {
+            var start = dateFrom.Value.Date;
+            query = query.Where(f => f.DueDate >= start);
+        }
+        if (dateTo.HasValue)
+        {
+            var end = dateTo.Value.Date.AddDays(1);
+            query = query.Where(f => f.DueDate < end);
+        }
 
         var rows = await query.OrderBy(f => f.DueDate).ToListAsync(ct);
         var bytes = _followUpImportExport.Export(rows);

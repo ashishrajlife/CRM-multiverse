@@ -40,7 +40,7 @@ public sealed class RequireModuleAttribute : Attribute, IAsyncAuthorizationFilte
 
         if (context.HttpContext.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
         {
-            context.Result = new JsonResult(new { success = false, message = "Access denied." })
+            context.Result = new JsonResult(new { success = false, message = "Access denied Please confirm Permission for the Operation!" })
             {
                 StatusCode = 403
             };

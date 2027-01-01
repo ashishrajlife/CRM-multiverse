@@ -251,6 +251,50 @@
         border-right: 1px solid #f8fafc;
         vertical-align: middle;
     }
+    .lf-toggle, .m-all { display: none; }
+
+    @@media (max-width: 767.98px) {
+        .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+        .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+        .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+        .m-filter:not(.open) { display: none !important; }
+        .m-filter :is(.form-control, .form-select), .m-filter .btn { min-height: 40px; font-size: 16px; }
+        .m-all { display: inline-block; }
+
+        .m-tpl, .m-tpl tbody { display: block; width: 100%; min-width: 0; }
+        .m-tpl thead { display: none; }
+        .m-tpl tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; margin: 8px; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .m-tpl tbody tr:has(input[type="checkbox"]:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        .m-tpl tbody tr > td { display: block; min-width: 0; padding: 4px 0; border: 0; text-align: left !important; overflow-wrap: anywhere; white-space: normal; }
+        .m-tpl tbody tr > td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        .m-tpl input[type="checkbox"] { width: 22px; height: 22px; }
+        .m-tpl tbody tr > td:nth-child(1):not([colspan]) { display: none; }
+        .m-tpl tbody tr > td:nth-child(2):not([colspan]) { grid-column: 1; grid-row: 1; }
+        .m-tpl tbody tr > td:nth-child(3):not([colspan]) { grid-column: 2; grid-row: 1; }
+        .m-tpl tbody tr > td:nth-child(4):not([colspan]) { grid-column: 1 / -1; }
+        .m-tpl tbody tr > td:nth-child(5):not([colspan]) { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid #eef2f7; }
+
+        #broadcastLeadsTable, #broadcastLeadsTable tbody { display: block; width: 100%; min-width: 0; }
+        #broadcastLeadsTable thead { display: none; }
+        #broadcastLeadsTable tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; margin: 8px; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        #broadcastLeadsTable tbody tr:has(input[type="checkbox"]:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        #broadcastLeadsTable tbody tr > td { display: block; min-width: 0; padding: 4px 0; border: 0; text-align: left !important; overflow-wrap: anywhere; white-space: normal; }
+        #broadcastLeadsTable tbody tr > td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        #broadcastLeadsTable input[type="checkbox"] { width: 22px; height: 22px; }
+        #broadcastLeadsTable tbody tr > td:nth-child(1):not([colspan]) { grid-column: 1; grid-row: 1; }
+        #broadcastLeadsTable tbody tr > td:nth-child(2):not([colspan]) { display: none; }
+        #broadcastLeadsTable tbody tr > td:nth-child(3):not([colspan]) { grid-column: 2; grid-row: 1; }
+        #broadcastLeadsTable tbody tr > td:nth-child(4):not([colspan]) { grid-column: 3; grid-row: 1; justify-self: end; }
+        #broadcastLeadsTable tbody tr > td:nth-child(5):not([colspan]) { grid-column: 1 / -1; grid-row: 2; max-height: 4.6em; overflow: hidden; }
+        #broadcastLeadsTable tbody tr > td:nth-child(6):not([colspan]) { grid-column: 1 / -1; grid-row: 3; }
+        #broadcastLeadsTable tbody tr > td:nth-child(6) .btn { width: 100%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+        .table-responsive { max-height: none !important; overflow: visible !important; }
+        #bcActions.has-selection { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; margin: 0; padding: 10px 12px; background: #fff; border: 1px solid #bfdbfe; border-radius: 12px; box-shadow: 0 8px 28px rgba(15, 23, 42, .22); }
+        #bcActions.has-selection > * { flex: 1 1 100%; justify-content: center; }
+        #bcActions .btn { min-height: 40px; }
+        #bcActions.has-selection ~ .table-responsive { margin-bottom: 200px; }
+    }
 </style>
 
 <div class="container-fluid py-3">
@@ -442,7 +486,7 @@
             <span><i class="bi bi-collection-fill text-primary me-1"></i> Saved Templates (@templatesWithMedia.Count)</span>
         </div>
         <div class="table-responsive" style="max-height: 270px; overflow: auto;">
-            <table class="bc-table">
+            <table class="bc-table m-tpl">
                 <thead>
                     <tr>
                         <th style="width: 50px;">#</th>
@@ -530,7 +574,11 @@
             <span class="badge bg-success-subtle text-success border border-success-subtle">@Model.MatchedLeadsCount.ToString("N0") Leads Matched</span>
         </div>
         <div class="p-3">
-            <form method="get" asp-controller="Marketing" asp-action="Broadcast" class="row g-2 align-items-end mb-3">
+<button type="button" class="lf-toggle" data-filter="bcFilter" aria-controls="bcFilter" aria-expanded="@(Model.SelectedTemplateId.HasValue ? "false" : "true")">
+    <i class="bi bi-funnel"></i> Filters
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+            <form method="get" asp-controller="Marketing" asp-action="Broadcast" class="row g-2 align-items-end mb-3 m-filter @(Model.SelectedTemplateId.HasValue ? "" : "open")" id="bcFilter">
                 <div class="col-12 col-md-4">
                     <label class="form-label small fw-semibold mb-1">Template</label>
                     <select name="templateId" id="bcastTplSelect" class="form-select form-select-sm" required>
@@ -568,7 +616,8 @@
 
             @if (Model.SelectedTemplateId.HasValue)
             {
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 bg-light border mb-3">
+                <button type="button" class="btn btn-outline-secondary btn-sm mb-2 m-all" data-all="selectAllBroadcastLeads">Select all</button>
+<div id="bcActions" class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-3 bg-light border mb-3">
                     <form method="post" asp-controller="Marketing" asp-action="StartBulkBroadcast" id="bulkStartForm"
                           class="d-flex flex-wrap align-items-center gap-2 m-0">
                         @Html.AntiForgeryToken()
@@ -723,6 +772,21 @@
 </div>
 
 @section Scripts {
+<script>
+    document.querySelectorAll('.lf-toggle').forEach(btn => btn.addEventListener('click', () => {
+        const open = document.getElementById(btn.dataset.filter).classList.toggle('open');
+        btn.setAttribute('aria-expanded', open);
+    }));
+    document.querySelectorAll('.m-all').forEach(btn => btn.addEventListener('click', () => {
+        const all = document.getElementById(btn.dataset.all);
+        if (!all) return;
+        all.checked = true;
+        all.dispatchEvent(new Event('change', { bubbles: true }));
+    }));
+    document.addEventListener('change', () => {
+        document.getElementById('bcActions')?.classList.toggle('has-selection', !!document.querySelector('.bcast-lead-cb:checked'));
+    });
+</script>
     <script>
         // ═══════════════════════════════════════════════════════
         // Toast notifications (matches Marketing / Leads site.css)

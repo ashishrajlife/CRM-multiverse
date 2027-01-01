@@ -1,6 +1,6 @@
 @model MultiverseCRM.ViewModels.ProjectDetailViewModel
 @{
-    ViewData["Title"] = Model.Project.Name;
+    @* ViewData["Title"] = Model.Project.Name; *@
     var p = Model.Project;
     var heroImg = Model.Images.FirstOrDefault(i => i.IsHero) ?? Model.Images.FirstOrDefault();
     var images = Model.Images.Where(i => i == heroImg).Concat(Model.Images.Where(i => i != heroImg)).ToList();
@@ -19,6 +19,35 @@
 }
 
 <partial name="_ProjectUi" />
+
+<style>
+/* Small screens only */
+@@media (max-width: 767.98px) {
+    .mv-head-bar { flex-wrap: wrap; gap: 8px; }
+    .mv-head-inline { padding: 15px; flex-wrap: wrap; min-width: 0; max-width: 100%; row-gap: 4px; }
+    .mv-head-title { margin-top: 20px; flex: 1 1 100%; order: 5; min-width: 0; font-size: 1.15rem; white-space: normal !important; overflow-wrap: anywhere; }
+    .mv-head-sep { display: none; }
+    .mv-head-loc { order: 6; max-width: 100%; white-space: normal !important; }
+    .mv-sec-title { flex-wrap: wrap; }
+    .mv-sec-title h6 { min-width: 0; flex: 1 1 0; }
+
+    .mv-head-inline .pc-status { display: inline-flex !important; order: 7; margin-top: 20px; margin-bottom:20px; }
+    .mv-head-bar > .d-flex { width: 100%; }
+    .mv-head-bar > .d-flex > .btn, .mv-head-bar > .d-flex > form { flex: 1; }
+    .mv-head-bar > .d-flex .btn { width: 100%; min-height: 42px; display: inline-flex; align-items: center; justify-content: center; }
+    .mv-stage { height: auto !important; min-height: 0 !important; aspect-ratio: 4 / 3; }
+    .mv-stage-img { width: 100%; height: 100%; object-fit: cover; }
+    .mv-stage-hint { display: none; }
+    .mv-thumbs { display: flex !important; flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
+    .mv-thumb { flex: 0 0 64px; height: 48px; }
+    .mv-sticky { position: static !important; }
+    .mv-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 0; }
+    .mv-fact { min-width: 0; margin: 0; }
+    .mv-fact dd { overflow-wrap: anywhere; margin-bottom: 0; }
+    .mv-price-big { font-size: 1.35rem; overflow-wrap: anywhere; }
+    .mv-doc-name { overflow-wrap: anywhere; white-space: normal !important; }
+}
+</style>
 
 <div class="mv-head-bar">
     <div class="mv-head-inline">

@@ -4,11 +4,16 @@
     ViewData["Title"] = "Follow-ups";
     var baseUrl = Url.Action("Index", "FollowUps")!;
 
+    string? dateFrom = Context.Request.Query["dateFrom"];
+    string? dateTo = Context.Request.Query["dateTo"];
+
     string PageUrl(int p) =>
         $"{baseUrl}?tab={Model.ActiveTab}" +
         (string.IsNullOrEmpty(Model.Search) ? "" : $"&search={Uri.EscapeDataString(Model.Search)}") +
         (string.IsNullOrEmpty(Model.StaffFilter) ? "" : $"&staff={Uri.EscapeDataString(Model.StaffFilter!)}") +
         (string.IsNullOrEmpty(Model.StatusFilter) ? "" : $"&status={Uri.EscapeDataString(Model.StatusFilter!)}") +
+        (string.IsNullOrEmpty(dateFrom) ? "" : $"&dateFrom={Uri.EscapeDataString(dateFrom)}") +
+        (string.IsNullOrEmpty(dateTo) ? "" : $"&dateTo={Uri.EscapeDataString(dateTo)}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
     var statusColor = (await Lookups.GetAsync("Status")).ToDictionary(o => o.Value, o => o.Color ?? "#64748b");
    var istNowIso = MultiverseCRM.Services.IstTime.ToIst(DateTime.UtcNow).ToString("yyyy-MM-ddTHH:mm");
@@ -33,7 +38,9 @@
 
     @@media (max-width: 767.98px) {
         .fu-mobile-cards { display: flex; flex-direction: column; gap: .75rem; padding: .75rem; }
-        .fu-table-wrap { display: none; }
+        /* hide only the table: pagination lives inside this wrapper */
+        .fu-table-wrap > .table-scroll-area { display: none; }
+        .fu-table-wrap.table-container { background: transparent; border: 0; box-shadow: none; }
         .fu-mobile-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(15, 23, 42, .05); min-width: 0; }
         .fu-mobile-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; padding-bottom: 12px; border-bottom: 1px solid #edf0f3; }
         .fu-mobile-card-head .lead-avatar { flex-shrink: 0; }
@@ -121,12 +128,77 @@
     .kpi-card .card-body { padding: .6rem !important; gap: .5rem !important; }
     .kpi-card .fs-2 { font-size: 1.4rem !important; }
 }
+
+    /* Filter bar - same look as Leads */
+    .fu-filterbar { display: grid; grid-template-columns: minmax(0, 220px) repeat(2, minmax(0, 150px)) repeat(2, minmax(0, 200px)) minmax(max-content, 1fr); gap: 8px; align-items: end; }
+    .fu-filterbar .fu-field { min-width: 0; }
+    .fu-filterbar .form-label { display: block; margin: 0 0 4px; white-space: nowrap; text-transform: uppercase; }
+    .fu-filterbar .form-select, .fu-filterbar .form-control, .fu-filterbar .input-group-text, .fu-filterbar .filter-actions .btn { height: 32px; min-height: 32px; margin: 0; font-size: 13px; }
+    .fu-filterbar .input-group { flex-wrap: nowrap; }
+    .fu-filterbar .fu-date { background: #fff; cursor: pointer; }
+    .flatpickr-calendar.fp-compact { width: 252px; padding: 0; font-size: 12px; }
+    .fp-compact .flatpickr-innerContainer, .fp-compact .flatpickr-rContainer, .fp-compact .flatpickr-weekdays, .fp-compact .flatpickr-days, .fp-compact .dayContainer { width: 250px; min-width: 250px; max-width: 250px; }
+    .fp-compact .flatpickr-day { height: 30px; line-height: 30px; max-width: 34px; }
+    .fu-filterbar .filter-actions { display: flex; gap: 6px; justify-self: end; }
+    .fu-filterbar .filter-actions .btn { padding: 0 10px; white-space: nowrap; }
+
+    @@media (max-width: 991.98px) {
+        .fu-filterbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .fu-filterbar .fu-search, .fu-filterbar .filter-actions { grid-column: 1 / -1; }
+    }
+
+    @@media (max-width: 767.98px) {
+        .fu-filterbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .fu-filterbar .form-select, .fu-filterbar .form-control, .fu-filterbar .input-group-text, .fu-filterbar .filter-actions .btn { height: 40px; font-size: 16px; }
+        .fu-filterbar .filter-actions { justify-self: stretch; }
+        .fu-filterbar .filter-actions .btn { flex: 1; font-size: 13px; }
+    }
+
+    /* ===== Small screens only: filter toggle, compact cards, bulk bar, modals ===== */
+    .lf-toggle, #bulkBar .bulk-all { display: none; }
+
+    @@media (max-width: 767.98px) {
+        .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+        .lf-toggle .lf-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 11px; }
+        .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+        .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+        .fu-filter-card:not(.open) { display: none; }
+
+        .fu-mobile-card { padding: 12px; }
+        .fu-mobile-card:has(.row-check:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        .fu-mobile-card .row-check { width: 22px; height: 22px; flex-shrink: 0; margin: 0; position: relative; z-index: 2; }
+        .fu-mobile-card-head { padding-bottom: 10px; }
+        .fu-mobile-card-body { gap: 10px; padding: 10px 0 0; }
+        .fu-mobile-info:last-child { grid-column: 1 / -1; }
+        .fu-mobile-info span.text-break, .fu-mobile-remark { display: none; }
+        .fu-mobile-actions { margin-top: 10px; padding-top: 10px; }
+        .fu-mobile-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; }
+        .fu-mobile-actions .btn-success img { margin: 0 !important; }
+
+        #bulkBar:not(.show) { display: none !important; }
+        #bulkBar.show { display: flex; position: fixed; top: auto; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; margin: 0; }
+        #bulkBar .bulk-count { width: auto; margin-right: auto; }
+        #bulkBar .bulk-all { display: inline-flex; }
+        #bulkBar #bulkClear { flex: 0 0 auto; }
+        #bulkBar .ms-auto { order: 5; width: 100%; margin-left: 0 !important; }
+        #bulkBar .ms-auto .btn, #bulkBar #bulkDelete { flex: 1 1 0; min-height: 42px; }
+        #bulkBar #bulkDelete { order: 6; flex-basis: 100%; }
+        .fu-page-has-selection { padding-bottom: 180px; }
+
+        .fu-table-wrap .table-footer { flex-direction: column; align-items: center; gap: .6rem; text-align: center; }
+        .fu-table-wrap .table-footer > div:last-of-type { width: auto; margin: 0 !important; justify-content: center; }
+        .fu-table-wrap .table-footer .pagination { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+
+        :is(#rescheduleModal, #editFuModal, #fuViewModal, #importFollowUpsModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; margin: .5rem auto !important; }
+    }
+
+    @@media (prefers-reduced-motion: reduce) { .lf-toggle .lf-chevron { transition: none; } }
 </style>
 
 <!-- ═══ STAT CARDS ═══ -->
 <div class="row g-2 g-lg-3 mb-4">
     <div class="col-6 col-md">
-        <a href="@Url.Action("Index", new { tab = "all", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+        <a href="@Url.Action("Index", new { tab = "all", search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "all" ? "kpi-active" : "")" style="--c:#4f46e5">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-list-check"></i></div>
@@ -139,7 +211,7 @@
         </a>
     </div>
     @* <div class="col-6 col-md">
-        <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+        <a href="@Url.Action("Index", new { tab = "today", search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "today" ? "kpi-active" : "")" style="--c:#f59e0b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-alarm-fill"></i></div>
@@ -152,7 +224,7 @@
         </a>
     </div> *@
     <div class="col-6 col-md">
-        <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+        <a href="@Url.Action("Index", new { tab = "overdue", search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "overdue" ? "kpi-active" : "")" style="--c:#ef4444">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
@@ -165,7 +237,7 @@
         </a>
     </div>
     <div class="col-6 col-md">
-        <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+        <a href="@Url.Action("Index", new { tab = "upcoming", search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "upcoming" ? "kpi-active" : "")" style="--c:#14b8a6">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-calendar-week-fill"></i></div>
@@ -178,7 +250,7 @@
         </a>
     </div>
     <div class="col-6 col-md">
-        <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
+        <a href="@Url.Action("Index", new { tab = "closed", search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, pageSize = Model.PageSize })" class="text-decoration-none">
             <div class="card border-0 shadow-sm h-100 card-hover kpi-card @(Model.ActiveTab == "closed" ? "kpi-active" : "")" style="--c:#64748b">
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
@@ -199,26 +271,40 @@
 
     <a id="exportBtn" class="btn btn-outline-secondary btn-sm px-3"
        href="@Url.Action("Export", "FollowUps", new {
-           tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter, status = Model.StatusFilter,
+           tab = Model.ActiveTab, search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, status = Model.StatusFilter,
        })">
         <i class="bi bi-download me-1"></i> Export
     </a>
 </div> *@
 
 <!-- ═══ FILTER BAR ═══ -->
-<div class="card border-0 shadow-sm mb-3">
+@{
+    var activeFilters = new[] { Model.Search, Model.StaffFilter, Model.StatusFilter, dateFrom, dateTo }
+        .Count(v => !string.IsNullOrEmpty(v));
+}
+<button type="button" class="lf-toggle" id="filterToggle" aria-expanded="false" aria-controls="fuFilterCard">
+    <i class="bi bi-funnel"></i> Filters
+    @if (activeFilters > 0)
+    {
+        <span class="lf-count">@activeFilters</span>
+    }
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+<div class="card border-0 shadow-sm mb-3 fu-filter-card" id="fuFilterCard">
     <div class="card-body p-2">
-        <form method="get" asp-action="Index" class="row g-2 align-items-end">
+        <form method="get" asp-action="Index" class="fu-filterbar">
             <input type="hidden" name="tab" value="@Model.ActiveTab" />
+            <input type="hidden" name="sortBy" value="@Model.SortBy" />
+            <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
             <input type="hidden" name="pageSize" value="@Model.PageSize" />
-            <div class="col-12 col-lg-4">
+            <div class="fu-field fu-search">
                 <label class="form-label small mb-1">Search</label>
                 <div class="input-group input-group-sm">
                     <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
                     <input type="text" name="search" value="@Model.Search" class="form-control border-start-0" placeholder="Name, phone, email, status…" />
                 </div>
             </div>
-            <div class="col-6 col-md-3 col-lg-2">
+            <div class="fu-field">
                 <label class="form-label small mb-1">Status</label>
                 <select name="status" class="form-select form-select-sm">
                     <option value="">All status</option>
@@ -228,7 +314,7 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-3 col-lg-2">
+            <div class="fu-field">
                 <label class="form-label small mb-1">Staff</label>
                 <select name="staff" class="form-select form-select-sm">
                     <option value="">All staff</option>
@@ -238,18 +324,17 @@
                     }
                 </select>
             </div>
-            <div class="col-6 col-md-3 col-lg-2">
-                <label class="form-label small mb-1">Sort</label>
-                <select name="sortBy" class="form-select form-select-sm">
-                    <option value="RemarkDate" selected="@(Model.SortBy == "RemarkDate")">Follow-up date</option>
-                    <option value="Name" selected="@(Model.SortBy == "Name")">Name</option>
-                    <option value="Status" selected="@(Model.SortBy == "Status")">Status</option>
-                    <option value="Priority" selected="@(Model.SortBy == "Priority")">Priority</option>
-                </select>
+            <div class="fu-field">
+                <label class="form-label small mb-1" for="dateFrom">From</label>
+                <input type="text" autocomplete="off" class="form-control form-control-sm fu-date" id="dateFrom" name="dateFrom" value="@dateFrom" />
             </div>
-            <div class="col-12 col-md-3 col-lg-2 d-flex gap-2 filter-actions">
-                <button type="submit" class="btn btn-sm btn-primary flex-fill"></i>Filter</button>
-                <a href="@Url.Action("Index", new { tab = Model.ActiveTab })" class="btn btn-sm btn-outline-secondary flex-fill">Reset</a>
+            <div class="fu-field">
+                <label class="form-label small mb-1" for="dateTo">To</label>
+                <input type="text" autocomplete="off" class="form-control form-control-sm fu-date" id="dateTo" name="dateTo" value="@dateTo" />
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-search me-1"></i>Search</button>
+                <a href="@Url.Action("Index", new { tab = Model.ActiveTab })" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1"></i>Reset</a>
             </div>
         </form>
     </div>
@@ -258,6 +343,7 @@
 <div class="bulk-bar" id="bulkBar">
     <i class="bi bi-check2-square" style="color:#0D99FF;"></i>
     <span class="bulk-count"><strong id="bulkCount">0</strong> selected</span>
+    <button type="button" class="btn btn-sm btn-outline-secondary bulk-all" id="bulkAll">Select all</button>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="bulkClear">
         <i class="bi bi-x-circle me-1"></i>Clear
     </button>
@@ -479,7 +565,7 @@
                                             <img src="~/logos/reschedule.png" alt="Reschedule" />
                                         </button> *@
 
-                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu title="Edit follow-up"
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu" title="Edit follow-up"
                                                     data-id="@row.FollowUpId"
                                                     data-name="@row.FullName"
                                                     data-status="@row.Status"
@@ -519,7 +605,7 @@
                         <select class="form-select form-select-sm records-select" onchange="window.location.href=this.value">
                             @foreach (var size in new[] { 10, 25, 50, 100 })
                             {
-                                <option value="@Url.Action("Index", new { tab = Model.ActiveTab, search = Model.Search, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, page = 1, pageSize = size })" selected="@(Model.PageSize == size)">@size</option>
+                                <option value="@Url.Action("Index", new { tab = Model.ActiveTab, search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, sortBy = Model.SortBy, sortOrder = Model.SortOrder, page = 1, pageSize = size })" selected="@(Model.PageSize == size)">@size</option>
                             }
                         </select>
                         <span class="small text-muted text-nowrap">entries</span>
@@ -825,6 +911,7 @@
         const n = rowChecks().filter(c => c.checked).length;
         if (bulkBar) bulkBar.classList.toggle('show', n > 0);
         if (bulkCount) bulkCount.textContent = n;
+    document.body.classList.toggle('fu-page-has-selection', n > 0);
         if (selectAll) {
             const total = rowChecks().length;
             selectAll.checked = n > 0 && n === total;
@@ -844,6 +931,28 @@
         updateBulkBar();
     });
 
+// ─── Small screens: select all, fixed bulk bar, filter toggle ───
+document.getElementById('bulkAll')?.addEventListener('click', () => {
+    rowChecks().forEach(c => c.checked = true);
+    updateBulkBar();
+});
+{
+    const smallScreen = window.matchMedia('(max-width: 767.98px)');
+    if (bulkBar) {
+        const home = document.createComment('bulkBar');
+        bulkBar.before(home);
+        const place = () => smallScreen.matches ? document.body.appendChild(bulkBar) : home.after(bulkBar);
+        smallScreen.addEventListener('change', () => { place(); updateBulkBar(); });
+        place();
+    }
+    const toggle = document.getElementById('filterToggle');
+    toggle?.addEventListener('click', () => {
+        const open = document.getElementById('fuFilterCard').classList.toggle('open');
+        toggle.setAttribute('aria-expanded', open);
+    });
+    window.addEventListener('pageshow', updateBulkBar);
+}
+
     // ─── Reschedule modal ─────────────────────────────────
     const modalEl = document.getElementById('rescheduleModal');
     const dateInput = document.getElementById('rescheduleDate');
@@ -854,6 +963,22 @@
     let pendingReschedule = [];
     const fpResched = initDt12(dateInput, { minDate: null });
     const fpEdit = initDt12(document.getElementById('editFuDue'));
+
+    // From / To: date-only picker, same as Leads
+    const [fromFp, toFp] = ['dateFrom', 'dateTo'].map(id => {
+        const fp = flatpickr(document.getElementById(id), { dateFormat: 'Y-m-d', altInput: true, altFormat: 'd M Y', disableMobile: true });
+        fp.calendarContainer.classList.add('fp-compact');
+        fp.altInput.id = id + 'Display';
+        document.querySelector(`label[for="${id}"]`).htmlFor = fp.altInput.id;
+        return fp;
+    });
+    const linkRange = (source, target, limit) => {
+        const apply = dates => target.set(limit, dates[0] || null);
+        source.config.onChange.push(apply);
+        apply(source.selectedDates);
+    };
+    linkRange(fromFp, toFp, 'minDate');
+    linkRange(toFp, fromFp, 'maxDate');
 
     function openRescheduleModal(ids) {
         pendingReschedule = ids.slice();
@@ -994,31 +1119,39 @@
         editFuModal?.show();
     });
 
-    document.getElementById('editFuSave')?.addEventListener('click', async function () {
-        const dueAt = document.getElementById('editFuDue').value;
-        if (!dueAt) { crmToast('Please pick follow-up date & time.', 'error'); return; }
-
-        const orig = this.innerHTML;
-        this.disabled = true;
-        this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
-        try {
-            await postForm('/FollowUps/Edit', {
-                id: editFuId,
-                status: document.getElementById('editFuStatus').value,
-                staff: document.getElementById('editFuStaff').value,
-                dueAt,
-                remark: document.getElementById('editFuRemark').value
-            });
-            editFuModal?.hide();
-            flashToast('Follow-up updated!', 'success', 5000);
-            window.location.reload();
-        } catch (err) {
-            console.error('[FollowUps] Edit failed:', err);
-            crmToast('Update failed: ' + err.message, 'error');
-            this.disabled = false;
-            this.innerHTML = orig;
+        async function postForm(url, params) {
+        const body = new URLSearchParams();
+        for (const [k, v] of Object.entries(params)) {
+            if (Array.isArray(v)) v.forEach(x => body.append(k, x));
+            else if (v !== null && v !== undefined) body.append(k, v);
         }
-    });
+        body.append('__RequestVerificationToken', csrf);
+
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                'RequestVerificationToken': csrf,
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: body.toString()
+        });
+
+        const text = await res.text();
+        let data;
+        try { data = JSON.parse(text); }
+        catch { data = { ok: false, error: `Server returned non-JSON (${res.status}): ${text.slice(0, 120)}` }; }
+
+        if (!res.ok || data.ok === false) {
+            // ═══ Redirect to AccessDenied page if server provided ═══
+            if (data.redirect) {
+                window.location.href = data.redirect;
+                return new Promise(() => {});   // never resolves — page navigates away
+            }
+            throw new Error(data.error || data.title || `HTTP ${res.status}`);
+        }
+        return data;
+    }
 
     // ─── Copy phone ───────────────────────────────────────
     document.addEventListener('click', async function (e) {

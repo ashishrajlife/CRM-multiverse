@@ -11,6 +11,7 @@
     var coreModules = access.Visible("Core").ToList();
     var financialModules = access.Visible("Financial").ToList();
     var addonModules = access.Visible("Addon").ToList();
+    var settingsModules = access.Visible("Settings").ToList();
 
     var showFinancial = financialModules.Any();
     var financialControllers = financialModules.Select(m => m.Controller).ToArray();
@@ -230,15 +231,15 @@
             }
         }
 
-        @* @if (canSeeSettings)
+        @foreach (var m in settingsModules)
         {
             <li class="nav-item">
-                <a asp-controller="Users" asp-action="Index"
-                class="nav-link @(cc == "Users" ? "active" : "")">
-                    <i class="bi bi-gear"></i><span>Settings</span>
+                <a asp-controller="@m.Controller" asp-action="@m.Action"
+                class="nav-link @(string.Equals(cc, m.Controller, StringComparison.OrdinalIgnoreCase) ? "active" : "")">
+                    <i class="bi @m.Icon"></i><span>@m.Label</span>
                 </a>
             </li>
-        } *@
+        }
 
         </ul>
         <!-- 3. Fixed Footer (Logout) -->

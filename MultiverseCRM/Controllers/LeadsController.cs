@@ -54,7 +54,7 @@ public class LeadsController : Controller
 
     private IQueryable<Lead> BuildFilteredQuery(
         string? status, string? search, string? sortBy, string? sortOrder,
-        string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null)
+        string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null, string? priority = null)
     {
         var query = _context.Leads.AsNoTracking().AsQueryable();
 
@@ -70,7 +70,7 @@ public class LeadsController : Controller
         if (!string.IsNullOrWhiteSpace(status) && status != "All")
             query = query.Where(l => l.Status == status);
 
-                    query = ApplyStaffAndVisitedFilters(query, staff, visitedFrom, visitedTo);
+                    query = ApplyStaffAndVisitedFilters(query, staff, visitedFrom, visitedTo, priority);
 
         // Sort (match the exact strings Index uses)
         sortBy ??= "CreatedAt";
@@ -95,7 +95,7 @@ public class LeadsController : Controller
     string sortBy = "CreatedAt", string sortOrder = "desc",
     int page = 1, int pageSize = 25,
     bool unassigned = false,
-    string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null)
+    string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null, string? priority = null)
 {
     // Base query
     var query = _context.Leads.AsQueryable();
@@ -119,7 +119,7 @@ public class LeadsController : Controller
     if (!string.IsNullOrWhiteSpace(status) && status != "All")
         query = query.Where(l => l.Status == status);
 
-       query = ApplyStaffAndVisitedFilters(query, staff, visitedFrom, visitedTo);
+       query = ApplyStaffAndVisitedFilters(query, staff, visitedFrom, visitedTo, priority);
 
     if (unassigned)
         query = query.Where(l => l.Staff == null || l.Staff == "");
@@ -221,6 +221,7 @@ public class LeadsController : Controller
         
         ViewBag.Unassigned = unassigned;
         ViewBag.Staff = staff;
+        ViewBag.Priority = priority;
         ViewBag.VisitedFrom = visitedFrom?.ToString("yyyy-MM-dd");
         ViewBag.VisitedTo = visitedTo?.ToString("yyyy-MM-dd");
 
@@ -229,7 +230,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.create")]
+  [RequirePermission("leads.manage")] 
     public async Task<IActionResult> Create(Lead lead)
     {
         var limit = await _limits.CheckLeadsAsync();
@@ -425,7 +426,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.create")]
+  [RequirePermission("leads.manage")] 
     public async Task<IActionResult> Edit(Lead lead)
     {
         if (ModelState.IsValid)
@@ -969,7 +970,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.delete")]
+    [RequirePermission("leads.manage")]
     public async Task<IActionResult> DeleteMany(string ids)
     {
         bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
@@ -1108,9 +1109,9 @@ public class LeadsController : Controller
     [HttpGet]
     [RequirePermission("leads.view")]
     public async Task<IActionResult> Export(string? status, string? search, string? sortBy, string? sortOrder,
-        string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null)
+        string? staff = null, DateTime? visitedFrom = null, DateTime? visitedTo = null, string? priority = null)
     {
-        var leads = await BuildFilteredQuery(status, search, sortBy, sortOrder, staff, visitedFrom, visitedTo).ToListAsync();
+        var leads = await BuildFilteredQuery(status, search, sortBy, sortOrder, staff, visitedFrom, visitedTo, priority).ToListAsync();
         var bytes = _importExport.Export(leads);
         var fileName = $"leads_{DateTime.UtcNow:yyyyMMdd_HHmmss}.xlsx";
         return File(bytes,
@@ -1121,7 +1122,7 @@ public class LeadsController : Controller
     [HttpPost]
     [RequestSizeLimit(20_000_000)] // 20 MB
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.create")]
+    [RequirePermission("leads.manage")]
     public async Task<IActionResult> Import(IFormFile file)
     {
         if (file == null || file.Length == 0)
@@ -1266,10 +1267,13 @@ public class LeadsController : Controller
     }
 
         private static IQueryable<Lead> ApplyStaffAndVisitedFilters(
-        IQueryable<Lead> query, string? staff, DateTime? visitedFrom, DateTime? visitedTo)
+        IQueryable<Lead> query, string? staff, DateTime? visitedFrom, DateTime? visitedTo, string? priority)
     {
         if (!string.IsNullOrWhiteSpace(staff))
             query = query.Where(l => l.Staff == staff);
+
+        if (!string.IsNullOrWhiteSpace(priority))
+            query = query.Where(l => l.Priority == priority);
 
         if (visitedFrom.HasValue)
         {

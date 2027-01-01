@@ -195,11 +195,6 @@ public class DealsController : Controller
             foreach (var tag in t.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 tagSet.Add(tag);
 
-        var boardDeals = await FilteredQuery(stage, status, search, owner, sortBy, sortOrder)
-            .Include(d => d.Lead)
-            .Take(500)
-            .ToListAsync();
-
         // ---- Leads dropdown for the create/edit modal ----
         // Only leads with no deal attached yet OR the deal currently editing.
         var leadsWithDeals = await _context.Deals
@@ -209,7 +204,7 @@ public class DealsController : Controller
 
         var allLeads = await _context.Leads
             .OrderByDescending(l => l.CreatedAt)
-            .Take(1000)
+            .Take(200)
             .Select(l => new { l.Id, l.FullName, l.Phone, l.Status })
             .ToListAsync();
 

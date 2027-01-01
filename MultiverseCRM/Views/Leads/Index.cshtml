@@ -16,6 +16,7 @@
     var lastRow = Math.Min(Model.Page * Model.PageSize, Model.FilteredCount);
     var staffOpts = (ViewBag.StaffOptions as IEnumerable<string>) ?? Enumerable.Empty<string>();
     string? fStaff = ViewBag.Staff as string;
+    string? fPriority = ViewBag.Priority as string;
     string? fFrom = ViewBag.VisitedFrom as string;
     string? fTo = ViewBag.VisitedTo as string;
 
@@ -63,6 +64,7 @@
         $"{baseUrl}?status={Uri.EscapeDataString(Model.ActiveStatus ?? "All")}" +
         (string.IsNullOrEmpty(Model.SearchTerm) ? "" : $"&search={Uri.EscapeDataString(Model.SearchTerm)}") +
         (string.IsNullOrEmpty(fStaff) ? "" : $"&staff={Uri.EscapeDataString(fStaff)}") +
+        (string.IsNullOrEmpty(fPriority) ? "" : $"&priority={Uri.EscapeDataString(fPriority)}") +
         (string.IsNullOrEmpty(fFrom) ? "" : $"&visitedFrom={fFrom}") +
         (string.IsNullOrEmpty(fTo) ? "" : $"&visitedTo={fTo}") +
         $"&sortBy={Model.SortBy}&sortOrder={Model.SortOrder}&page={p}&pageSize={Model.PageSize}";
@@ -397,127 +399,90 @@
 }
 #matchLeadContent .table td { vertical-align: middle; }
 
-/* Leads filter redesign */
-.leads-filters {
-    display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 14px;
-    padding: 16px;
-    background: #fff;
-    border: 1px solid #e2e8f0;
-    border-radius: 10px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, .035);
+/* Leads filter bar */
+.lead-filterbar { display: grid; grid-template-columns: repeat(3, minmax(0, 150px)) repeat(2, minmax(0, 250px)) minmax(max-content, 1fr); gap: 8px; align-items: end; }
+.lead-filterbar .lf-field { min-width: 0; }
+.lead-filterbar .form-label { display: block; margin: 0 0 4px; white-space: nowrap; }
+.lead-filterbar .form-select, .lead-filterbar input.form-control, .lead-filterbar .filter-actions .btn { width: 100%; min-width: 0; height: 32px; min-height: 32px; margin: 0; font-size: 13px; }
+.lead-filterbar input.lf-date { background: #fff; cursor: pointer; }
+.lead-filterbar .filter-actions { display: flex; gap: 6px; justify-self: end; }
+.lead-filterbar .filter-actions .btn { width: auto; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; white-space: nowrap; }
+
+/* Compact date-only calendar */
+.flatpickr-calendar.fp-compact { width: 252px; padding: 0; font-size: 12px; }
+.fp-compact .flatpickr-innerContainer, .fp-compact .flatpickr-rContainer, .fp-compact .flatpickr-weekdays, .fp-compact .flatpickr-days { width: 250px; }
+.fp-compact .dayContainer { width: 250px; min-width: 250px; max-width: 250px; }
+.fp-compact .flatpickr-day { height: 30px; line-height: 30px; max-width: 34px; }
+
+@@media (max-width: 991.98px) {
+    .lead-filterbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .lead-filterbar .filter-actions { grid-column: 1 / -1; }
 }
 
-.leads-filters .filter-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 150px;
+/* Mobile / webview */
+@@media (max-width: 767.98px) {
+    .lead-filterbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lead-filterbar .form-select, .lead-filterbar input.form-control, .lead-filterbar .filter-actions .btn { height: 40px; font-size: 16px; }
+    .lead-filterbar .filter-actions { justify-self: stretch; }
+    .lead-filterbar .filter-actions .btn { flex: 1; font-size: 13px; }
+
+    .leads-toolbar > div, .leads-toolbar .leads-search { width: 100%; max-width: 100% !important; }
+    .leads-toolbar > div .btn { flex: 1; min-height: 38px; }
+    .leads-search .input-group { min-width: 0; }
+
+    .table-scroll-area { max-height: none !important; overflow: visible; }
+    .premium-table, .premium-table tbody, .premium-table tr, .premium-table td { display: block; width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+    .premium-table thead { display: none; }
+    .premium-table tr { border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 12px; padding: 8px 12px; background: #fff; }
+    .premium-table tbody td { position: static !important; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 7px 0 !important; border: 0; white-space: normal !important; text-align: right; overflow-wrap: anywhere; }
+    .premium-table td[data-label]::before { content: attr(data-label); flex: 0 0 38%; text-align: left; font-size: 11px; font-weight: 700; color: #64748b; }
+
+    .premium-table tbody td:not([data-label]) { justify-content: flex-start; text-align: left; }
+    .premium-table tbody td .text-truncate, .premium-table tbody td.text-truncate { white-space: normal !important; overflow: visible; max-width: 100% !important; }
+    .table-footer { flex-direction: column; gap: 10px; }
+    .table-footer .pagination { flex-wrap: wrap; justify-content: center; }
+}
+/* ===== Small screens only: filter toggle, compact lead cards, bulk bar ===== */
+.lf-toggle, .bulk-all { display: none; }
+
+@@media (max-width: 767.98px) {
+    .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+    .lf-toggle .lf-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 11px; }
+    .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+    .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+    .lead-filter-card:not(.open) { display: none; }
+
+    .leads-page .table-container { background: transparent; border: 0; box-shadow: none; }
+    .leads-page .premium-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; position: relative; padding: 12px; border-radius: 12px; }
+    .leads-page .premium-table tbody tr:has(.lead-checkbox:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+    .leads-page .premium-table tbody td { display: none; border: 0; padding: 6px 0 !important; text-align: left; }
+
+    .leads-page .premium-table tbody td.checkbox-column { display: block; position: absolute !important; top: 8px; left: 6px; z-index: 20; width: 36px !important; min-width: 36px !important; padding: 6px !important; background: transparent; }
+    .leads-page .premium-table .checkbox-column input { width: 20px; height: 20px; }
+    .leads-page .premium-table tbody td.name-column { display: block; grid-column: 1 / -1; padding: 0 0 10px 38px !important; border-bottom: 1px solid #eef2f7; border-right: 0; z-index: auto; background: transparent; }
+    .leads-page .name-column .lead-contact { flex-wrap: wrap; margin-top: 4px; font-size: 13px; }
+
+    .leads-page .premium-table tbody td:is([data-label="Status"], [data-label="Priority"], [data-label="Primary Staff"], [data-label="FollowUp Date"], [data-label="Price / Budget"]) { display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 3px; font-size: 13px; }
+    .leads-page .premium-table tbody td[data-label]::before { flex: none; }
+    .leads-page .premium-table tbody td[data-label="Price / Budget"] { grid-column: 1 / -1; }
+
+    .leads-page .premium-table tbody td.actions-column { display: block; grid-column: 1 / -1; padding: 10px 0 0 !important; border-top: 1px solid #eef2f7; }
+    .leads-page .actions-column .row-actions { display: grid !important; grid-template-columns: repeat(4, 1fr); width: 100%; }
+    .leads-page .actions-column .row-actions button { width: 100%; height: 42px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f8fafc; }
+    .leads-page .premium-table tbody td[colspan] { display: block; grid-column: 1 / -1; text-align: center; }
+
+    #bulkBar:not(.show) { display: none !important; }
+    #bulkBar.show { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; position: fixed; top: auto; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; margin: 0; padding: 10px 12px; background: #fff; border: 1px solid #fecaca; border-radius: 12px; box-shadow: 0 8px 28px rgba(15, 23, 42, .22); }
+    #bulkBar .bulk-count { font-weight: 700; }
+    #bulkBar .bulk-all { display: inline-block; margin-left: auto; }
+    #bulkBar #bulkDeleteBtn { order: 5; flex: 1 1 100%; min-height: 42px; }
+    .leads-page.has-selection { padding-bottom: 130px; }
+
+    /* Centre the lead modals */
+    :is(#addLeadModal, #editLeadModal, #viewLeadModal, #importLeadModal, #matchLeadModal, #deleteLeadModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; margin: .5rem auto !important; }
 }
 
-.leads-filters .filter-label {
-    display: block;
-    font-size: 12px;
-    font-weight: 700;
-    color: #64748b;
-    letter-spacing: .035em;
-    margin: 0;
-}
-
-.leads-filters .form-select,
-.leads-filters input[type="date"] {
-    border-radius: 0px;
-    background-color: #fff;
-    padding-top: 5px;
-    color: #334155;
-    font-size: 14px;
-    font-weight: 500;
-    box-shadow: none;
-    transition: border-color .2s ease, box-shadow .2s ease;
-}
-
-.leads-filters .form-select {
-    min-width: 155px;
-}
-
-.leads-filters input[type="date"] {
-    width: 100%;
-}
-
-.leads-filters .form-select:focus,
-.leads-filters input[type="date"]:focus {
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, .10);
-    outline: none;
-}
-
-.leads-filters .filter-range {
-    min-width: 290px;
-}
-
-.leads-filters .filter-range-inputs {
-    display: flex;
-    align-items: flex-end;
-    gap: 9px;
-}
-
-.leads-filters .date-filter-item {
-    flex: 1;
-    min-width: 0;
-}
-
-.leads-filters .date-box {
-    display: block;
-    width: 100%;
-}
-
-.leads-filters .date-range-separator {
-    height: 36px;
-    display: flex;
-    align-items: center;
-    color: #94a3b8;
-    font-size: 13px;
-}
-
-.leads-filters .filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.leads-filters .filter-actions .btn {
-    height: 36px;
-    padding: 0 15px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 600;
-    border-radius: 7px;
-}
-
-@@media (max-width: 650px) {
-    .leads-filters {
-        gap: 12px;
-    }
-
-    .leads-filters .filter-field {
-        flex: 1 1 calc(50% - 12px);
-        min-width: 130px;
-    }
-
-    .leads-filters .filter-range {
-        flex: 1 1 100%;
-        min-width: 0;
-    }
-
-    .leads-filters .filter-actions {
-        flex: 1 1 100%;
-    }
-}
-
+@@media (prefers-reduced-motion: reduce) { .lf-toggle .lf-chevron { transition: none; } }
 </style>
 
 <div id="exportOverlay" class="crm-overlay" role="status" aria-live="polite">
@@ -546,7 +511,7 @@
             asp-route-search="@Model.SearchTerm"
             asp-route-sortBy="@Model.SortBy"
             asp-route-sortOrder="@Model.SortOrder"
-            asp-route-staff="@fStaff"
+            asp-route-staff="@fStaff" asp-route-priority="@fPriority"
             asp-route-visitedFrom="@fFrom"
             asp-route-visitedTo="@fTo">
                 <span class="label"><i class="bi bi-download me-1"></i> Export</span>
@@ -563,6 +528,7 @@
         <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
         <input type="hidden" name="pageSize" value="@Model.PageSize" />
         <input type="hidden" name="staff" value="@fStaff" />
+        <input type="hidden" name="priority" value="@fPriority" />
         <input type="hidden" name="visitedFrom" value="@fFrom" />
         <input type="hidden" name="visitedTo" value="@fTo" />
         <div class="input-group input-group-sm">
@@ -588,6 +554,7 @@
             data-bs-target="#deleteLeadModal">
         <i class="bi bi-trash me-1"></i> Delete selected
     </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm bulk-all" id="bulkAllBtn">Select all</button>
         <button type="button" class="btn btn-outline-secondary btn-sm" id="bulkClearBtn">Clear</button>
     </div>
 
@@ -605,8 +572,21 @@
 
 
 <!-- Filters -->
-<form method="get" class="leads-filters mb-3">
-
+@{
+    var activeFilters = new[] { Model.ActiveStatus == "All" ? null : Model.ActiveStatus, fStaff, fPriority, fFrom, fTo }
+        .Count(v => !string.IsNullOrEmpty(v));
+}
+<button type="button" class="lf-toggle" id="filterToggle" aria-expanded="false" aria-controls="leadFilterCard">
+    <i class="bi bi-funnel"></i> Filters
+    @if (activeFilters > 0)
+    {
+        <span class="lf-count">@activeFilters</span>
+    }
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+<div class="card border-0 shadow-sm mb-3 lead-filter-card" id="leadFilterCard">
+    <div class="card-body p-2">
+        <form method="get" class="lead-filterbar">
     <input type="hidden" name="search" value="@Model.SearchTerm" />
     <input type="hidden" name="sortBy" value="@Model.SortBy" />
     <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
@@ -617,12 +597,9 @@
         <input type="hidden" name="unassigned" value="true" />
     }
 
-    <!-- Status -->
-    <div class="filter-field">
-        <label class="filter-label" for="fStatus">
-            STATUS
-        </label>
-        <select id="fStatus" name="status" class="form-select form-select-sm">
+            <div class="lf-field">
+                <label class="form-label small mb-1" for="fStatus">STATUS</label>
+                <select id="fStatus" name="status" class="form-select form-select-sm">
             @foreach (var s in tabs)
             {
                 <option value="@s.Name" selected="@(Model.ActiveStatus == s.Name)">
@@ -630,14 +607,10 @@
                 </option>
             }
         </select>
-    </div>
-
-    <!-- Staff -->
-    <div class="filter-field">
-        <label class="filter-label" for="fStaff">
-            ASSIGNED STAFF
-        </label>
-        <select id="fStaff" name="staff" class="form-select form-select-sm">
+            </div>
+            <div class="lf-field">
+                <label class="form-label small mb-1" for="fStaff">ASSIGNED STAFF</label>
+                <select id="fStaff" name="staff" class="form-select form-select-sm">
             <option value="">All Staff</option>
             @foreach (var st in staffOpts)
             {
@@ -646,47 +619,27 @@
                 </option>
             }
         </select>
-    </div>
-
-    <!-- Visited Date -->
-    <div class="filter-field filter-range">
-        <div class="filter-range-inputs">
-            <div class="date-filter-item">
-                <label class="filter-label mb-1" for="visitedFrom">
-                    From
-                </label>
-                <label class="date-box">
-                    <input type="date"
-                           id="visitedFrom"
-                           name="visitedFrom"
-                           value="@fFrom"
-                           max="@fTo" />
-                </label>
             </div>
-
-            <div class="date-range-separator">
-                <i class="bi bi-arrow-right"></i>
+            <div class="lf-field">
+                <label class="form-label small mb-1" for="fPriority">PRIORITY</label>
+                <select id="fPriority" name="priority" class="form-select form-select-sm">
+                    <option value="">All Priority</option>
+                    @foreach (var pr in priorityColor.Keys)
+                    {
+                        <option value="@pr" selected="@(fPriority == pr)">@pr</option>
+                    }
+                </select>
             </div>
-
-            <div class="date-filter-item">
-                <label class="filter-label mb-1" for="visitedTo">
-                    To
-                </label>
-                <label class="date-box">
-                    <input type="date"
-                           id="visitedTo"
-                           name="visitedTo"
-                           value="@fTo"
-                           min="@fFrom" />
-                </label>
+            <div class="lf-field">
+                <label class="form-label small mb-1" for="visitedFrom">From</label>
+                <input type="text" autocomplete="off" class="form-control form-control-sm lf-date" id="visitedFrom" name="visitedFrom" value="@fFrom" />
             </div>
-
-        </div>
-    </div>
-
-    <!-- Actions -->
-    <div class="filter-actions">
-        <button type="submit" class="btn btn-primary btn-sm">
+            <div class="lf-field">
+                <label class="form-label small mb-1" for="visitedTo">To</label>
+                <input type="text" autocomplete="off" class="form-control form-control-sm lf-date" id="visitedTo" name="visitedTo" value="@fTo" />
+            </div>
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary btn-sm">
             <i class="bi bi-search me-1"></i>
             Search
         </button>
@@ -696,9 +649,10 @@
             <i class="bi bi-arrow-counterclockwise me-1"></i>
             Reset
         </a>
+            </div>
+        </form>
     </div>
-
-</form>
+</div>
 
 @if (ViewBag.Unassigned == true)
 {
@@ -726,7 +680,7 @@
                     <th>Status</th>
                     <th style="min-width: 11.5rem;">
                         <a class="sort-header" asp-action="Index"                      
-                        asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
+                        asp-route-staff="@fStaff" asp-route-priority="@fPriority" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
                         asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
                         asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                             Visited <i class="bi @SortIcon("CreatedAt")"></i>
@@ -739,7 +693,7 @@
                     <th>Latest Remark</th>
                     <th>
                         <a class="sort-header" asp-action="Index"
-                                                   asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
+                                                   asp-route-staff="@fStaff" asp-route-priority="@fPriority" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
                            asp-route-sortBy="RemarkDate" asp-route-sortOrder="@NextOrder("RemarkDate")"
                            asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                             FollowUp Date <i class="bi @SortIcon("RemarkDate")"></i>
@@ -754,7 +708,7 @@
                     <th>Price / Budget</th>
                     <th>
                         <a class="sort-header" asp-action="Index"
-                                                   asp-route-staff="@fStaff" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
+                                                   asp-route-staff="@fStaff" asp-route-priority="@fPriority" asp-route-visitedFrom="@fFrom" asp-route-visitedTo="@fTo"
                            asp-route-sortBy="AreaSqft" asp-route-sortOrder="@NextOrder("AreaSqft")"
                            asp-route-status="@Model.ActiveStatus" asp-route-search="@Model.SearchTerm">
                             Area <i class="bi @SortIcon("AreaSqft")"></i>
@@ -829,6 +783,7 @@
                             {
                                 <span class="text-muted">--</span>
                             }
+                        </td>
                             <td data-label="Campaign">
                                     @if (!string.IsNullOrWhiteSpace(campaignLabel) && campaignLabel != "-")
                                     {
@@ -945,7 +900,7 @@
                         </td>
 
                         <td class="cell-range" data-label="Area">@AreaText(lead)</td>
-                        <td class="text-center">
+                        <td class="text-center actions-column">
                             <div class="row-actions d-inline-flex gap-2">
                             <button type="button" class="btn btn-sm btn-outline-primary btn-view-lead"
                                     data-lead="@LeadJson(lead)"
@@ -1019,6 +974,7 @@
                 <input type="hidden" name="sortOrder" value="@Model.SortOrder" />
                 <input type="hidden" name="page" value="1" />
                 <input type="hidden" name="staff" value="@fStaff" />
+                <input type="hidden" name="priority" value="@fPriority" />
                 <input type="hidden" name="visitedFrom" value="@fFrom" />
                 <input type="hidden" name="visitedTo" value="@fTo" />
 
@@ -1274,7 +1230,32 @@
             bulkCount.textContent = n + ' selected';
             selectAll.checked = all.length > 0 && n === all.length;
             selectAll.indeterminate = n > 0 && n < all.length;
+            document.querySelector('.leads-page').classList.toggle('has-selection', n > 0);
         }
+
+        // Small screens: table header is hidden, so "Select all" lives in the bulk bar
+        document.getElementById('bulkAllBtn')?.addEventListener('click', () => {
+            rowChecks().forEach(c => c.checked = true);
+            refreshBulkUI();
+        });
+
+        // Keep the bar fixed to the viewport on phones, whatever the parent layout does
+        const smallScreen = window.matchMedia('(max-width: 767.98px)');
+        const bulkHome = document.createComment('bulkBar');
+        bulkBar.before(bulkHome);
+        const placeBulkBar = () => smallScreen.matches ? document.body.appendChild(bulkBar) : bulkHome.after(bulkBar);
+        smallScreen.addEventListener('change', placeBulkBar);
+        placeBulkBar();
+
+        // Filter expand / collapse
+        const filterToggle = document.getElementById('filterToggle');
+        filterToggle?.addEventListener('click', () => {
+            const open = document.getElementById('leadFilterCard').classList.toggle('open');
+            filterToggle.setAttribute('aria-expanded', open);
+        });
+
+        // Restore selection state after browser Back
+        window.addEventListener('pageshow', refreshBulkUI);
 
         selectAll?.addEventListener('change', () => {
             rowChecks().forEach(c => c.checked = selectAll.checked);
@@ -1537,15 +1518,50 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
 
             setImportBusy(true);
             try {
-                const res = await fetch(urls.import, { method: 'POST', body: fd });
+                const res = await fetch(urls.import, {
+                    method: 'POST',
+                    body: fd,
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                });
+
+                const contentType = res.headers.get('content-type') || '';
                 const text = await res.text();
-                if (!res.ok) {
-                    importErr.textContent = text || 'Import failed.';
+
+                // ═══ Non-JSON response (403 HTML, 500 HTML, etc.) ═══
+                if (!contentType.includes('application/json')) {
+                    importErr.textContent = res.status === 403
+                        ? 'Access denied Please confirm Permission for the Operation!.'
+                        : res.status === 401
+                            ? 'Session expired. Please sign in again.'
+                            : 'Import failed. Please try again.';
                     importErr.classList.remove('d-none');
                     return;
                 }
 
-                const d = JSON.parse(text);
+                // ═══ JSON parse ═══
+                let d;
+                try {
+                    d = JSON.parse(text);
+                } catch {
+                    importErr.textContent = 'Import failed. Invalid server response.';
+                    importErr.classList.remove('d-none');
+                    return;
+                }
+
+                // ═══ 403 / error response ═══
+                if (res.status === 403 || d.success === false) {
+                    importErr.textContent = d.message || 'Access denied Please confirm permission for the Operation!';
+                    importErr.classList.remove('d-none');
+                    return;
+                }
+
+                if (!res.ok) {
+                    importErr.textContent = d.message || 'Import failed.';
+                    importErr.classList.remove('d-none');
+                    return;
+                }
+
+                // ═══ Success ═══
                 const ok = d.insertedCount ?? 0, skip = d.skippedCount ?? 0, err = d.errorCount ?? 0;
                 bootstrap.Modal.getInstance(document.getElementById('importLeadModal'))?.hide();
 
@@ -1558,7 +1574,7 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
                     sessionStorage.setItem('crmFlash', JSON.stringify({
                         msg: `${ok} lead(s) imported successfully!${note}`, type: 'success'
                     }));
-                    location.reload();           // nayi leads table me dikhane ke liye
+                    location.reload();
                 } else {
                     crmToast('No leads were imported' + note + '.', 'error');
                 }
@@ -1716,6 +1732,25 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
 
         document.querySelectorAll('.js-dt12').forEach(el => initDt12(el));
 
+        // From / To: same picker as Follow-ups, date only
+        const [fromFp, toFp] = ['visitedFrom', 'visitedTo'].map(id => {
+            const el = document.getElementById(id);
+            const fp = flatpickr(el, { enableTime: false, dateFormat: 'Y-m-d', altInput: true, altFormat: 'd M Y', disableMobile: true });
+            fp.calendarContainer.classList.add('fp-compact');
+            if (fp.altInput) {
+                fp.altInput.id = id + 'Display';
+                document.querySelector(`label[for="${id}"]`).htmlFor = fp.altInput.id;
+            }
+            return fp;
+        });
+        const linkRange = (source, target, limit) => {
+            const apply = dates => target.set(limit, dates[0] || null);
+            source.config.onChange.push(apply);
+            apply(source.selectedDates);
+        };
+        linkRange(fromFp, toFp, 'minDate');
+        linkRange(toFp, fromFp, 'maxDate');
+
         document.getElementById('addLeadModal')?.addEventListener('hidden.bs.modal', () => {
             document.querySelector('#addLeadModal .js-dt12')?._flatpickr?.clear();
         });
@@ -1740,40 +1775,26 @@ document.getElementById('bulkDeleteBtn')?.addEventListener('click', function (e)
         if (!scrollArea || !table) return;
 
         function adjustTableHeight() {
+            const thead = table.querySelector('thead');
+            const rows = Array.from(table.querySelectorAll('tbody tr')).filter(r => r.cells.length > 1);
 
-    const tbody = table.querySelector('tbody');
-    const thead = table.querySelector('thead');
+            // Card layout (small screens) and empty list: no height limit
+            if (!thead || !rows.length || window.matchMedia('(max-width: 767.98px)').matches) {
+                scrollArea.style.maxHeight = '';
+                return;
+            }
 
-    if (!tbody || !thead) return;
+            // Never less than 10 rows, and fill the screen when zoomed out
+            const rowsHeight = rows.slice(0, 10)
+                .reduce((total, r) => total + r.getBoundingClientRect().height, 0);
+            const footer = document.querySelector('.leads-page .table-footer');
+            const avail = window.innerHeight
+                - scrollArea.getBoundingClientRect().top
+                - (footer ? footer.offsetHeight : 0) - 24;
 
-    const rows = Array.from(tbody.querySelectorAll('tr'))
-        .filter(row => row.cells.length > 1);
-
-    const headerHeight = thead.getBoundingClientRect().height;
-
-    // Maximum 10 rows visible
-   scrollArea.style.maxHeight = Math.ceil(headerHeight + rowsHeight + 8) + 'px';
-
-    if (visibleRows === 0) {
-        scrollArea.style.maxHeight = 'none';
-        return;
-    }
-
-    const rowsHeight = rows
-        .slice(0, visibleRows)
-        .reduce((total, row) => {
-            return total + row.getBoundingClientRect().height;
-        }, 0);
-
-       // Fill the screen when zoomed out (never less than 10 rows)
-    const footer = document.querySelector('.leads-page .table-footer');
-    const avail = window.innerHeight
-        - scrollArea.getBoundingClientRect().top
-        - (footer ? footer.offsetHeight : 0) - 24;
-
-    scrollArea.style.maxHeight =
-        Math.max(Math.ceil(headerHeight + rowsHeight + 8), avail) + 'px';
-}
+            scrollArea.style.maxHeight =
+                Math.max(Math.ceil(thead.getBoundingClientRect().height + rowsHeight + 8), avail) + 'px';
+        }
 
         adjustTableHeight();
 

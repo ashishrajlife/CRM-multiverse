@@ -140,13 +140,81 @@
     min-height: 0;
     overflow-y: auto !important;
 }
+
+    /* ===== Small screens only ===== */
+    .lf-toggle { display: none; }
+
+    @@media (max-width: 767.98px) {
+        .inv-head, .inv-head > div:last-child { width: 100%; }
+        .inv-head > div:last-child .btn { flex: 1; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+        .inv-head .text-muted.small { display: none; }
+        .inv-kpis { --bs-gutter-x: .5rem; --bs-gutter-y: .5rem; }
+        .inv-kpi-card { padding: 10px 12px; height: 100%; }
+        .inv-kpi-card .fs-5 { font-size: 1.05rem !important; overflow-wrap: anywhere; }
+        .inv-kpi-card > div:last-child { display: none; }
+
+        .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+        .lf-toggle .lf-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 11px; }
+        .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+        .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+        .inv-filter:not(.open) { display: none; }
+        .inv-filter :is(.form-control, .form-select) { min-height: 40px; font-size: 16px; }
+        .inv-filter .btn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+        /* Invoice list as cards */
+        .inv-table-wrap { background: transparent; border: 0; overflow: visible; }
+        .inv-table, .inv-table tbody { display: block; }
+        .inv-table thead { display: none; }
+        .inv-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; margin-bottom: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .inv-table tbody tr > td { display: block; min-width: 0; padding: 5px 0; border: 0; overflow-wrap: anywhere; }
+        .inv-table tbody tr > td:nth-child(1), .inv-table tbody tr > td:nth-child(4) { display: none; }
+        .inv-table tbody tr > td:nth-child(2) { grid-column: 1; grid-row: 1; font-size: 13px; }
+        .inv-table tbody tr > td:nth-child(8) { grid-column: 2; grid-row: 1; justify-self: end; text-align: right; }
+        .inv-table tbody tr > td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }
+        .inv-table tbody tr > td:nth-child(6) { grid-column: 1; grid-row: 3; font-size: 14px; }
+        .inv-table tbody tr > td:nth-child(7) { grid-column: 2; grid-row: 3; text-align: right; }
+        .inv-table tbody tr > td:nth-child(5) { grid-column: 1 / -1; grid-row: 4; }
+        .inv-table tbody tr > td:nth-child(9) { grid-column: 1 / -1; grid-row: 5; padding-top: 8px; border-top: 1px solid #eef2f7; }
+        .inv-table tbody tr > td[colspan] { display: block; grid-column: 1 / -1; grid-row: auto; }
+        .inv-table td:nth-child(9) > div { display: flex !important; gap: 6px !important; }
+        .inv-table td:nth-child(9) .btn { flex: 1; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+        .inv-pager { justify-content: center !important; text-align: center; border-radius: 12px; }
+        .inv-pager > div:last-child { flex-wrap: wrap; justify-content: center; }
+        .inv-pager .pagination { flex-wrap: wrap; justify-content: center; }
+
+        /* Invoice builder modal */
+        #invoiceBuilderModal .modal-dialog.modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; max-width: calc(100% - 1rem) !important; height: auto !important; min-height: 0; margin: .5rem auto !important; }
+        #invoiceBuilderModal .modal-content.modal-content { height: calc(100dvh - 1rem); max-height: calc(100dvh - 1rem); }
+        #invoiceBuilderModal .modal-body { padding: 10px; }
+        #invoiceBuilderModal .modal-body :is(input.form-control, .form-select) { min-height: 40px; font-size: 16px; }
+        #invoiceBuilderModal .field-dropdown-menu { width: 100% !important; min-width: 0; max-height: 50vh; }
+        #invoiceBuilderModal .modal-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+        #invoiceBuilderModal .modal-footer > * { width: 100%; margin: 0; min-height: 40px; }
+        #invoiceBuilderModal .modal-footer > div .btn { flex: 1; }
+
+        /* Line items as small cards */
+        #invItemsTable, #invItemsTable tbody { display: block; width: 100%; }
+        #invItemsTable thead { display: none; }
+        #invItemsTable tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; border-bottom: 1px solid #e2e8f0; }
+        #invItemsTable tbody td { display: block; min-width: 0; padding: 0; border: 0; text-align: left !important; }
+        #invItemsTable tbody td::before { display: block; font-size: 11px; font-weight: 600; color: #64748b; }
+        #invItemsTable tbody td:nth-child(1) { grid-column: 1; grid-row: 1; }
+        #invItemsTable tbody td:nth-child(7) { grid-column: 2; grid-row: 1; justify-self: end; }
+        #invItemsTable tbody td:nth-child(2) { grid-column: 1 / -1; }
+        #invItemsTable tbody td:nth-child(1)::before { content: "Bill"; }
+        #invItemsTable tbody td:nth-child(2)::before { content: "Description"; }
+        #invItemsTable tbody td:nth-child(3)::before { content: "Qty"; }
+        #invItemsTable tbody td:nth-child(4)::before { content: "Unit"; }
+        #invItemsTable tbody td:nth-child(5)::before { content: "Rate (₹)"; }
+        #invItemsTable tbody td:nth-child(6)::before { content: "Amount (₹)"; }
+    }
 </style>
 
 @Html.AntiForgeryToken()
 
 <div class="container-fluid px-0">
     <!-- Top Action Bar -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="inv-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <h5 class="mb-0 fw-bold">Invoices &amp; Billing</h5>
             <div class="text-muted small">Generate PDF bills from Deals, customize included bill fields, and share via WhatsApp</div>
@@ -165,7 +233,7 @@
     </div>
 
     <!-- KPI Cards -->
-    <div class="row g-3 mb-3">
+    <div class="row g-3 mb-3 inv-kpis">
         <div class="col-6 col-md-3">
             <div class="inv-kpi-card">
                 <div class="text-muted small">Total Billed</div>
@@ -197,7 +265,19 @@
     </div>
 
     <!-- Filters -->
-    <form method="get" asp-controller="Invoices" asp-action="Index" class="card border-0 shadow-sm mb-3">
+    @{
+        var activeFilters = new[] { Model.SearchTerm, Model.ActiveStatus == "All" ? null : Model.ActiveStatus, Model.ActiveApprovalStatus == "All" ? null : Model.ActiveApprovalStatus }
+            .Count(v => !string.IsNullOrEmpty(v));
+    }
+    <button type="button" class="lf-toggle" id="invFilterToggle" aria-expanded="false" aria-controls="invFilterForm">
+        <i class="bi bi-funnel"></i> Filters
+        @if (activeFilters > 0)
+        {
+            <span class="lf-count">@activeFilters</span>
+        }
+        <i class="bi bi-chevron-down lf-chevron"></i>
+    </button>
+    <form method="get" asp-controller="Invoices" asp-action="Index" class="card border-0 shadow-sm mb-3 inv-filter" id="invFilterForm">
         <div class="card-body py-2 px-3">
             <div class="row g-2 align-items-end">
                 <div class="col-md-4">
@@ -395,7 +475,7 @@
         </div>
 
         <!-- Pagination Bar -->
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top bg-light">
+        <div class="inv-pager d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top bg-light">
             <div class="small text-muted">
                 Showing <strong>@firstRow–@lastRow</strong> of <strong>@Model.FilteredCount</strong> (Page @Model.Page of @Model.TotalPages)
             </div>
@@ -757,6 +837,12 @@
 </div><!-- /modal -->
 
 @section Scripts {
+<script>
+    document.getElementById('invFilterToggle')?.addEventListener('click', function () {
+        const open = document.getElementById('invFilterForm').classList.toggle('open');
+        this.setAttribute('aria-expanded', open);
+    });
+</script>
 <script>
 (function () {
     'use strict';

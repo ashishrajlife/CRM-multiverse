@@ -135,6 +135,79 @@
 
     /* S.No column */
     .q-sno { width: 50px; text-align: center; font-variant-numeric: tabular-nums; color: #64748b; font-weight: 600; }
+
+    /* ===== Small screens only ===== */
+    .lf-toggle, #qBulkBar .bulk-all { display: none; }
+
+    @@media (max-width: 767.98px) {
+        .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+        .lf-toggle .lf-count { min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #2563eb; color: #fff; font-size: 11px; }
+        .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+        .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+        .q-filter:not(.open) { display: none; }
+        .q-filter .q-filter-group { flex: 1 1 45%; min-width: 0; }
+        .q-filter .q-filter-group:first-of-type, .q-filter .q-filter-actions { flex: 1 1 100%; }
+        .q-filter input, .q-filter select { min-height: 40px; font-size: 16px; }
+        .q-filter input[name="search"] { min-width: 0; width: 100%; }
+        .q-filter input[type="date"] { width: 100%; }
+        .q-filter-actions .btn { flex: 1; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+
+        .q-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+        .q-stat { padding: .55rem .7rem; }
+        .q-stat-label { font-size: .68rem; }
+        .q-stat-value { font-size: 1.05rem; overflow-wrap: anywhere; }
+        .q-stat-sub { display: none; }
+
+        .q-table { background: transparent; border: 0; overflow: visible; }
+        .q-table table, .q-table tbody { display: block; }
+        .q-table thead { display: none; }
+        .q-table tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 10px; margin-bottom: 10px; padding: 10px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .q-table tbody tr.selected { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        .q-table tbody tr > td { padding: 4px 0; border: 0; background: transparent; box-shadow: none; width: auto; min-width: 0; overflow-wrap: anywhere; }
+        .q-table tbody tr > td:nth-child(2), .q-table tbody tr > td:nth-child(5) { display: none; }
+        .q-table tbody tr > td.q-check { grid-column: 1; grid-row: 1; padding: 4px 0; }
+        .q-table .q-check input { width: 22px; height: 22px; }
+        .q-table tbody tr > td:nth-child(3) { grid-column: 2; grid-row: 1; align-self: center; }
+        .q-table tbody tr > td:nth-child(8) { grid-column: 3; grid-row: 1; align-self: center; }
+        .q-table tbody tr > td:nth-child(4) { grid-column: 1 / -1; grid-row: 2; }
+        .q-table tbody tr > td:nth-child(6) { grid-column: 1 / 3; grid-row: 3; }
+        .q-table tbody tr > td:nth-child(7) { grid-column: 3; grid-row: 3; align-self: center; font-size: 1rem; }
+        .q-table tbody tr > td:nth-child(9) { grid-column: 1 / -1; grid-row: 4; padding-top: 8px; border-top: 1px solid #eef2f7; }
+        .q-table tbody tr > td[colspan] { grid-column: 1 / -1; grid-row: auto; }
+        .q-actions { gap: 6px; }
+        .q-actions .q-btn { flex: 1; width: auto; height: 40px; border-color: #e2e8f0; background: #f8fafc; }
+
+        #qBulkBar.show { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; flex-wrap: wrap; margin: 0; box-shadow: 0 8px 28px rgba(15, 23, 42, .22); }
+        #qBulkBar .bulk-actions { width: 100%; margin: 0; flex-wrap: wrap; }
+        #qBulkBar .bulk-all { display: inline-block; }
+        #qBulkBar .btn { flex: 1; min-height: 40px; }
+        #qBulkBar #qBulkDeleteBtn { order: 5; flex-basis: 100%; }
+        .q-has-selection { padding-bottom: 180px; }
+
+        /* Modals */
+        :is(#createQuotationModal, #editQuotationModal, #viewQuotationModal, #deleteQuotationModal, #rejectQuotationModal, #approveShareModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; max-width: calc(100% - 1rem) !important; margin: .5rem auto !important; }
+        :is(#createQuotationModal, #editQuotationModal, #viewQuotationModal) .modal-content { max-height: calc(100dvh - 1rem) !important; }
+        :is(#createQuotationModal, #editQuotationModal, #viewQuotationModal) .modal-body { padding: 12px; }
+        :is(#createQuotationModal, #editQuotationModal) :is(.form-control, .form-select) { min-height: 40px; font-size: 16px; }
+        :is(#createQuotationModal, #editQuotationModal) .modal-footer { flex-wrap: nowrap; gap: 8px; }
+        :is(#createQuotationModal, #editQuotationModal) .modal-footer .btn { flex: 1; min-height: 42px; margin: 0; }
+
+        /* Line items become small cards */
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable), :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody { display: block; width: 100%; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) thead { display: none; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 10px; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td { display: block; min-width: 0; padding: 0; border: 0; text-align: left !important; overflow-wrap: anywhere; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td::before { display: block; font-size: 11px; font-weight: 600; color: #64748b; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(1) { grid-column: 1 / -1; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(1)::before { content: "Description"; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(2)::before { content: "Qty"; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(3)::before { content: "Unit"; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(4)::before { content: "Rate"; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(5)::before { content: "Amount"; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td:nth-child(6) { justify-self: end; align-self: end; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        :is(#createItemsTable, #editItemsTable, #vqItemsTable) tbody td[colspan]::before { content: none; }
+    }
 </style>
 
 <form id="antiForgeryForm" method="post" style="display:none;">@Html.AntiForgeryToken()</form>
@@ -144,7 +217,10 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <h4 class="mb-0 fw-bold"></i>Quotations</h4>
+           <button type="button" class="btn btn-primary btn-sm px-3"
+                    data-bs-toggle="modal" data-bs-target="#createQuotationModal">
+                <i class="bi bi-plus-lg me-1"></i> New Quotation
+            </button>
     </div>
      <div class="d-flex gap-2 flex-wrap">
      @* <a asp-action="Report" class="btn btn-outline-secondary btn-sm">
@@ -164,10 +240,7 @@
                 data-bs-toggle="modal" data-bs-target="#createQuotationModal">
             <i class="bi bi-plus-lg me-1"></i> New Quotation
         </button>  *@
-            <button type="button" class="btn btn-primary btn-sm px-3"
-                    data-bs-toggle="modal" data-bs-target="#createQuotationModal">
-                <i class="bi bi-plus-lg me-1"></i> New Quotation
-            </button>
+         
     </div>
 </div>
 
@@ -201,7 +274,19 @@
 </div>
 
 <!-- FILTERS -->
-<form method="get" asp-action="Index" class="q-filter">
+@{
+    var activeFilters = new[] { Model.SearchTerm, Model.ActiveApprovalStatus == "All" ? null : Model.ActiveApprovalStatus, Convert.ToString((object?)ViewBag.DateFrom), Convert.ToString((object?)ViewBag.DateTo) }
+        .Count(v => !string.IsNullOrEmpty(v));
+}
+<button type="button" class="lf-toggle" id="qFilterToggle" aria-expanded="false" aria-controls="qFilterForm">
+    <i class="bi bi-funnel"></i> Filters
+    @if (activeFilters > 0)
+    {
+        <span class="lf-count">@activeFilters</span>
+    }
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+<form method="get" asp-action="Index" class="q-filter" id="qFilterForm">
     <div class="q-filter-group">
         <label class="q-filter-label" for="qSearch">Search</label>
         <input id="qSearch" type="text" name="search" value="@Model.SearchTerm"
@@ -257,6 +342,7 @@
         <button type="button" class="btn btn-sm btn-danger" id="qBulkDeleteBtn">
             <i class="bi bi-trash me-1"></i>Delete Selected
         </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary bulk-all" id="qBulkAllBtn">Select all</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="qBulkClearBtn">Clear</button>
     </div>
 </div>
@@ -1082,6 +1168,7 @@
             const boxes = checkboxes();
             const selected = boxes.filter(cb => cb.checked);
             countLabel.textContent = selected.length;
+            document.body.classList.toggle('q-has-selection', selected.length > 0);
             bulkBar.classList.toggle('show', selected.length > 0);
             selectAll.checked = boxes.length > 0 && selected.length === boxes.length;
             selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
@@ -1141,6 +1228,23 @@
                 deleteButton.innerHTML = oldHtml;
             }
         });
+
+        // Small screens: select all, fixed bulk bar, filter toggle
+        document.getElementById('qBulkAllBtn')?.addEventListener('click', () => {
+            checkboxes().forEach(cb => { cb.checked = true; });
+            updateSelection();
+        });
+        const smallScreen = window.matchMedia('(max-width: 767.98px)');
+        const home = document.createComment('qBulkBar');
+        bulkBar.before(home);
+        const placeBar = () => smallScreen.matches ? document.body.appendChild(bulkBar) : home.after(bulkBar);
+        smallScreen.addEventListener('change', placeBar);
+        placeBar();
+        document.getElementById('qFilterToggle')?.addEventListener('click', function () {
+            const open = document.getElementById('qFilterForm').classList.toggle('open');
+            this.setAttribute('aria-expanded', open);
+        });
+        window.addEventListener('pageshow', updateSelection);
 
         updateSelection();
     })();

@@ -560,6 +560,91 @@
         border-top: 1px solid var(--mkt-border);
         padding: 12px 18px;
     }
+    .lf-toggle, .m-all { display: none; }
+
+    @@media (max-width: 767.98px) {
+        .lf-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin-bottom: 10px; padding: 0 14px; background: #fff; border: 1px solid #dce2ea; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; }
+        .lf-toggle .lf-chevron { margin-left: auto; transition: transform .2s ease; }
+        .lf-toggle[aria-expanded="true"] .lf-chevron { transform: rotate(180deg); }
+        .m-filter:not(.open) { display: none !important; }
+        .m-filter :is(.form-control, .form-select), .m-filter .btn { min-height: 40px; font-size: 16px; }
+        .m-all { display: inline-block; }
+
+        #campaignsTable, #campaignsTable tbody { display: block; width: 100%; min-width: 0; }
+        #campaignsTable thead { display: none; }
+        #campaignsTable tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; margin: 8px; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        #campaignsTable tbody tr:has(input[type="checkbox"]:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        #campaignsTable tbody tr > td { display: block; min-width: 0; padding: 4px 0; border: 0; text-align: left !important; overflow-wrap: anywhere; white-space: normal; }
+        #campaignsTable tbody tr > td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        #campaignsTable input[type="checkbox"] { width: 22px; height: 22px; }
+        #campaignsTable tbody tr > td:nth-child(1):not([colspan]) { grid-column: 1 / 3; grid-row: 1; }
+        #campaignsTable tbody tr > td:nth-child(2):not([colspan]) { display: none; }
+        #campaignsTable tbody tr > td:nth-child(3):not([colspan]) { display: none; }
+        #campaignsTable tbody tr > td:nth-child(4):not([colspan]) { grid-row: 2; }
+        #campaignsTable tbody tr > td:nth-child(5):not([colspan]) { grid-row: 2; }
+        #campaignsTable tbody tr > td:nth-child(6):not([colspan]) { grid-row: 2; }
+        #campaignsTable tbody tr > td:nth-child(7):not([colspan]) { display: none; }
+        #campaignsTable tbody tr > td:nth-child(8):not([colspan]) { display: none; }
+        #campaignsTable tbody tr > td:nth-child(9):not([colspan]) { grid-column: 3; grid-row: 1; justify-self: end; }
+        #campaignsTable tbody tr > td:nth-child(10):not([colspan]) { grid-column: 1 / -1; grid-row: 3; padding-top: 8px; border-top: 1px solid #eef2f7; }
+        #campaignsTable tbody tr > td:nth-child(4):not([colspan])::before { content: "Budget"; display: block; font-size: 11px; font-weight: 600; color: #64748b; }
+        #campaignsTable tbody tr > td:nth-child(5):not([colspan])::before { content: "Leads"; display: block; font-size: 11px; font-weight: 600; color: #64748b; }
+        #campaignsTable tbody tr > td:nth-child(6):not([colspan])::before { content: "CPL"; display: block; font-size: 11px; font-weight: 600; color: #64748b; }
+
+        .m-hooks, .m-hooks tbody { display: block; width: 100%; min-width: 0; }
+        .m-hooks thead { display: none; }
+        .m-hooks tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; margin: 8px; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .m-hooks tbody tr:has(input[type="checkbox"]:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        .m-hooks tbody tr > td { display: block; min-width: 0; padding: 4px 0; border: 0; text-align: left !important; overflow-wrap: anywhere; white-space: normal; }
+        .m-hooks tbody tr > td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        .m-hooks input[type="checkbox"] { width: 22px; height: 22px; }
+        .m-hooks tbody tr > td:nth-child(1):not([colspan]) { grid-column: 1; grid-row: 1; }
+        .m-hooks tbody tr > td:nth-child(2):not([colspan]) { display: none; }
+        .m-hooks tbody tr > td:nth-child(3):not([colspan]) { grid-column: 2; grid-row: 1; }
+        .m-hooks tbody tr > td:nth-child(4):not([colspan]) { grid-column: 1 / -1; }
+        .m-hooks tbody tr > td:nth-child(5):not([colspan]) { grid-column: 1 / -1; }
+
+        .m-tpl, .m-tpl tbody { display: block; width: 100%; min-width: 0; }
+        .m-tpl thead { display: none; }
+        .m-tpl tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; margin: 8px; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .m-tpl tbody tr:has(input[type="checkbox"]:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        .m-tpl tbody tr > td { display: block; min-width: 0; padding: 4px 0; border: 0; text-align: left !important; overflow-wrap: anywhere; white-space: normal; }
+        .m-tpl tbody tr > td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        .m-tpl input[type="checkbox"] { width: 22px; height: 22px; }
+        .m-tpl tbody tr > td:nth-child(1):not([colspan]) { grid-column: 1; grid-row: 1; }
+        .m-tpl tbody tr > td:nth-child(2):not([colspan]) { display: none; }
+        .m-tpl tbody tr > td:nth-child(3):not([colspan]) { grid-column: 2; grid-row: 1; }
+        .m-tpl tbody tr > td:nth-child(4):not([colspan]) { grid-column: 3; grid-row: 1; }
+        .m-tpl tbody tr > td:nth-child(5):not([colspan]) { grid-column: 1 / -1; grid-row: 2; padding-top: 8px; border-top: 1px solid #eef2f7; }
+
+        #broadcastTable, #broadcastTable tbody { display: block; width: 100%; min-width: 0; }
+        #broadcastTable thead { display: none; }
+        #broadcastTable tbody tr { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; margin: 8px; padding: 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+        #broadcastTable tbody tr:has(input[type="checkbox"]:checked) { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; }
+        #broadcastTable tbody tr > td { display: block; min-width: 0; padding: 4px 0; border: 0; text-align: left !important; overflow-wrap: anywhere; white-space: normal; }
+        #broadcastTable tbody tr > td[colspan] { grid-column: 1 / -1; text-align: center !important; }
+        #broadcastTable input[type="checkbox"] { width: 22px; height: 22px; }
+        #broadcastTable tbody tr > td:nth-child(1):not([colspan]) { grid-column: 1; grid-row: 1; }
+        #broadcastTable tbody tr > td:nth-child(2):not([colspan]) { display: none; }
+        #broadcastTable tbody tr > td:nth-child(3):not([colspan]) { grid-column: 2; grid-row: 1; }
+        #broadcastTable tbody tr > td:nth-child(4):not([colspan]) { grid-column: 3; grid-row: 1; justify-self: end; }
+        #broadcastTable tbody tr > td:nth-child(5):not([colspan]) { grid-column: 1 / -1; grid-row: 2; max-height: 4.6em; overflow: hidden; }
+        #broadcastTable tbody tr > td:nth-child(6):not([colspan]) { grid-column: 1 / -1; grid-row: 3; }
+        #broadcastTable tbody tr > td:nth-child(6) .btn { width: 100%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+        .mkt-grid-scroll, .table-responsive { max-height: none !important; overflow: visible !important; }
+        .mkt-toolbar.m-filter.open { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+        .mkt-toolbar .mkt-search-wrap, .mkt-toolbar select { width: 100% !important; max-width: 100%; }
+        .mkt-card-header { flex-wrap: wrap; gap: 8px; }
+        .mkt-kpi-card { padding: 10px 12px; height: 100%; }
+        .mkt-kpi-value { font-size: 1.1rem; overflow-wrap: anywhere; }
+        .mkt-kpi-sub { display: none; }
+        .mkt-table-footer { flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+        .mkt-table-footer .pagination { flex-wrap: wrap; justify-content: center; }
+        #tplBulkBar.is-visible, #bcastBulkBar.is-visible { display: flex; justify-content: center; position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 1040; margin: 0; padding: 10px 12px; background: #fff; border: 1px solid #bfdbfe; border-radius: 12px; box-shadow: 0 8px 28px rgba(15, 23, 42, .22); }
+        :is(#tplBulkBar, #bcastBulkBar) .btn { min-height: 40px; display: inline-flex; align-items: center; }
+        :is(#newCampaignModal, #viewTemplateModal, #editTemplateModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; margin: .5rem auto !important; }
+    }
 </style>
 
 <div class="container-fluid py-3 mkt-shell">
@@ -661,7 +746,11 @@
     @if (Model.ActiveTab == "campaigns")
     {
         <div class="mkt-card">
-            <div class="mkt-toolbar">
+<button type="button" class="lf-toggle" data-filter="campaignFilter" aria-controls="campaignFilter" aria-expanded="false">
+    <i class="bi bi-funnel"></i> Filters
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+            <div class="mkt-toolbar m-filter" id="campaignFilter">
                 <div class="mkt-search-wrap">
                     <i class="bi bi-search"></i>
                     <input type="text"
@@ -895,7 +984,7 @@ Content-Type: application/json
                 <h2 class="mkt-card-title"><i class="bi bi-link-45deg text-primary"></i> Campaign Endpoints (@Model.WebhookCampaigns.Count)</h2>
             </div>
             <div class="mkt-grid-scroll">
-                <table class="mkt-table">
+                <table class="mkt-table m-hooks">
                     <thead>
                         <tr>
                             <th class="text-start">Campaign</th>
@@ -1024,6 +1113,7 @@ Content-Type: application/json
                             <input type="hidden" name="ids" id="bulkTplIds" />
                             <div class="mkt-bulk-bar" id="tplBulkBar">
                                 <span class="small fw-bold text-primary" id="tplBulkCount">0 selected</span>
+                                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill m-all" data-all="selectAllTemplates">Select all</button>
                                 <button type="submit" class="btn btn-danger btn-sm py-0 px-2 rounded-pill">
                                     <i class="bi bi-trash3 me-1"></i> Delete
                                 </button>
@@ -1032,7 +1122,7 @@ Content-Type: application/json
                     </div>
 
                     <div class="mkt-grid-scroll flex-grow-1" style="max-height: 360px;">
-                        <table class="mkt-table">
+                        <table class="mkt-table m-tpl">
                             <thead>
                                 <tr>
                                     <th style="width: 40px;">
@@ -1129,6 +1219,7 @@ Content-Type: application/json
 
                 <div class="mkt-bulk-bar" id="bcastBulkBar">
                     <span class="small fw-bold text-primary" id="bcastBulkCount">0 selected</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 rounded-pill m-all" data-all="selectAllBroadcast">Select all</button>
                     <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 rounded-pill" id="btnCopySelectedMsgs">
                         <i class="bi bi-clipboard me-1"></i> Copy Messages
                     </button>
@@ -1139,7 +1230,11 @@ Content-Type: application/json
             </div>
 
             <div class="p-3">
-                <form method="get" asp-controller="Marketing" asp-action="Index" class="row g-2 align-items-end mb-3">
+<button type="button" class="lf-toggle" data-filter="mktBcFilter" aria-controls="mktBcFilter" aria-expanded="@(Model.BroadcastTemplateId.HasValue ? "false" : "true")">
+    <i class="bi bi-funnel"></i> Filters
+    <i class="bi bi-chevron-down lf-chevron"></i>
+</button>
+                <form method="get" asp-controller="Marketing" asp-action="Index" class="row g-2 align-items-end mb-3 m-filter @(Model.BroadcastTemplateId.HasValue ? "" : "open")" id="mktBcFilter">
                     <input type="hidden" name="tab" value="broadcast" />
                     <input type="hidden" name="page" value="1" />
                     <input type="hidden" name="pageSize" value="@Model.BroadcastPageSize" />
@@ -1510,6 +1605,18 @@ Content-Type: application/json
 </div>
 
 @section Scripts {
+<script>
+    document.querySelectorAll('.lf-toggle').forEach(btn => btn.addEventListener('click', () => {
+        const open = document.getElementById(btn.dataset.filter).classList.toggle('open');
+        btn.setAttribute('aria-expanded', open);
+    }));
+    document.querySelectorAll('.m-all').forEach(btn => btn.addEventListener('click', () => {
+        const all = document.getElementById(btn.dataset.all);
+        if (!all) return;
+        all.checked = true;
+        all.dispatchEvent(new Event('change', { bubbles: true }));
+    }));
+</script>
     <script>
         // ═══════════════════════════════════════════════════════
         // Toast notifications (matches Leads page & site.css)
