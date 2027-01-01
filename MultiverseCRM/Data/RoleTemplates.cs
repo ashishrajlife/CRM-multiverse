@@ -23,9 +23,7 @@ public static class RoleTemplates
                 "sitevisits.view", "sitevisits.manage",
                 "contactbook.view", "contactbook.manage",
                 "users.view", "users.manage",
-                "roles.view", "roles.manage",
-                "settings.manage",
-                "reports.view"
+                "roles.view", "roles.manage"
             }
         ),
         ["Manager"] = (
@@ -44,9 +42,7 @@ public static class RoleTemplates
                 "marketing.view", "marketing.manage",
                 "attendance.view", "attendance.manage", "attendance.approve",
                 "sitevisits.view", "sitevisits.manage",
-                "contactbook.view", "contactbook.manage",
-                "users.view",
-                "reports.view"
+                "contactbook.view", "contactbook.manage"
             }
         ),
         ["Telecaller"] = (

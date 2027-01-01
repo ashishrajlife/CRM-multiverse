@@ -11,7 +11,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
-[RequireAnyPermission("roles.manage", "users.manage")]
+[RequireAnyPermission("roles.view", "roles.manage")]
 public class RolesController : Controller
 {
     private readonly AppDbContext _context;
@@ -50,6 +50,7 @@ public class RolesController : Controller
     }
 
     // ─── Index ──────────────────────────────────────────────────
+    [RequireAnyPermission("roles.view", "roles.manage")]
     public async Task<IActionResult> Index()
     {
         if (!_tenant.HasTenant) return RedirectToAction("Login", "Account");
@@ -65,6 +66,7 @@ public class RolesController : Controller
 
     // ─── Add (GET) ──────────────────────────────────────────────
     [HttpGet]
+    [RequireAnyPermission("roles.manage")]
     public IActionResult Add()
     {
         if (!_tenant.HasTenant) return Forbid();
@@ -78,7 +80,7 @@ public class RolesController : Controller
 
     // ─── Add (POST) ─────────────────────────────────────────────
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [RequireAnyPermission("roles.manage")]
     public async Task<IActionResult> Add(RoleEditViewModel vm)
     {
         if (!_tenant.HasTenant) return Forbid();
@@ -139,6 +141,7 @@ public class RolesController : Controller
 
     // ─── Edit (GET) ─────────────────────────────────────────────
     [HttpGet]
+    [RequireAnyPermission("roles.manage")]
     public async Task<IActionResult> Edit(int id)
     {
         if (!_tenant.HasTenant) return Forbid();
@@ -174,6 +177,7 @@ public class RolesController : Controller
 
     // ─── Edit (POST) ────────────────────────────────────────────
     [HttpPost]
+    [RequireAnyPermission("roles.manage")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, RoleEditViewModel vm)
     {
@@ -253,6 +257,7 @@ public class RolesController : Controller
     // ─── Delete ─────────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [RequireAnyPermission("roles.manage")]
     public async Task<IActionResult> Delete(int id)
     {
         if (!_tenant.HasTenant) return Forbid();

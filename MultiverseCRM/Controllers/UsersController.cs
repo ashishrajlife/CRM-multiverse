@@ -256,7 +256,7 @@ public async Task<IActionResult> Add(AddUserViewModel vm)
 }
     // ─── Edit (GET) ─────────────────────────────────────
     [HttpGet]
-    [RequireAnyPermission("users.view", "users.manage")]
+    [RequirePermission("users.manage")]
     public async Task<IActionResult> Edit(int id)
     {
         if (!CanViewUsers()) return Forbid();

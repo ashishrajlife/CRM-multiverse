@@ -79,10 +79,6 @@ public static class PermissionRegistry
         // ── Settings — Roles ─────────────────────────────
         new("roles.view",   "View roles list",                      "Settings"),
         new("roles.manage", "Create/edit/delete roles",             "Settings"),
-
-        // ── Settings — Settings & Reports ────────────────
-        new("settings.manage", "Manage settings",                   "Settings"),
-        new("reports.view",    "View reports",                      "Settings"),
     };
 
     /// <summary>
