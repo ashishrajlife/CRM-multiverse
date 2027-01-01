@@ -81,6 +81,7 @@ builder.Services
 //  Existing app services
 // ─────────────────────────────────────────────────────────
 builder.Services.AddScoped<ILookupService, LookupService>();
+builder.Services.AddScoped<ITeamScopeService, TeamScopeService>();
 builder.Services.AddScoped<ILeadImportExportService, LeadImportExportService>();
 builder.Services.Configure<AppOptions>(builder.Configuration.GetSection("App"));
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();

@@ -48,10 +48,17 @@
             <input type="date" name="from" id="dxFrom" value="@ViewBag.From" class="form-control form-control-sm" aria-label="From" />
             <input type="date" name="to" id="dxTo" value="@ViewBag.To" class="form-control form-control-sm" aria-label="To" />
         </span>
-        @if (ViewBag.IsAdmin == true)
+       @if (ViewBag.IsAdmin == true || ViewBag.IsManager == true)
         {
             <select name="user" class="form-select form-select-sm" aria-label="User" onchange="this.form.submit()">
-                <option value="">All users</option>
+                @if (ViewBag.IsAdmin == true)
+                {
+                    <option value="">All users</option>
+                }
+                else
+                {
+                    <option value="">All team</option>
+                }
                 @foreach (var u in (List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>)ViewBag.Users)
                 {
                     <option value="@u.Value" selected="@((string?)ViewBag.User == u.Value)">@u.Text</option>

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -16,16 +17,28 @@ public class DashboardController : Controller
     private readonly AppDbContext _context;
     private readonly ILookupService _lookups;
     private readonly INotificationService _notifications;
+    private readonly ITeamScopeService _teamScope;
 
     public DashboardController(
         AppDbContext context,
         ILookupService lookups,
-        INotificationService notifications)
+        INotificationService notifications,
+        ITeamScopeService teamScope)
     {
         _context = context;
         _lookups = lookups;
         _notifications = notifications;
+        _teamScope = teamScope;
     }
+
+    private bool IsAdminUser =>
+    User.FindFirst("IsSuperAdmin")?.Value == "true"
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Admin", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsManagerUser =>
+        !IsAdminUser
+        && string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Manager", StringComparison.OrdinalIgnoreCase);
 
     private static TimeZoneInfo GetIstTz()
     {
@@ -45,7 +58,7 @@ public class DashboardController : Controller
     public async Task<IActionResult> Index(CancellationToken ct, string range = "all", DateTime? from = null, DateTime? to = null, string? user = null)
     {
 
-        if (User.FindFirst("IsSuperAdmin")?.Value == "true")
+            if (User.FindFirst("IsSuperAdmin")?.Value == "true")
         return RedirectToAction("Index", "SuperAdmin");
 
         var userName = User.Identity?.Name ?? "unknown";
@@ -53,8 +66,30 @@ public class DashboardController : Controller
         var weekAgo = today.AddDays(-7);
 
         // ─── Filters + role scope ───
-        var isAdmin = User.IsInRole("Admin") || User.FindFirst("DataScope")?.Value == "All";
-        if (!isAdmin) user = userName;               // non-admin: sirf apna data
+        var isAdmin = IsAdminUser;
+        var isManager = IsManagerUser;
+
+        // ═══ Team scope — Manager ke liye ═══
+        HashSet<string>? visibleUsernames = null;
+        if (isManager)
+        {
+            visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+        }
+
+        if (!isAdmin)
+        {
+            // Employee: sirf apna data
+            // Manager: selected user ya apna data
+            if (string.IsNullOrWhiteSpace(user))
+                user = userName;   // default: current user
+
+            // Manager ka selected user — team mein hona chahiye
+            if (isManager && !string.IsNullOrWhiteSpace(user) && user != userName)
+            {
+                if (!visibleUsernames!.Contains(user))
+                    user = userName;   // team mein nahi — fallback to self
+            }
+        }
         if (string.IsNullOrWhiteSpace(user)) user = null;
 
         int.TryParse(User.FindFirst("TenantId")?.Value, out var tenantId);
@@ -66,6 +101,21 @@ public class DashboardController : Controller
         var uid = selected?.Id ?? 0;
         // Lead.Staff me username ya full name, dono match honge
         var names = new List<string> { user ?? "", selected?.FullName ?? user ?? "" };
+
+        // ═══ Manager ke liye — team ke saare usernames + full names ═══
+        if (isManager && user == userName && visibleUsernames != null)
+        {
+            // "All team" mode — sab team members ka data
+            names = visibleUsernames.ToList();
+            // Full names bhi add kar
+            var teamUserFullNames = await _context.Users
+                .AsNoTracking()
+                .Where(u => visibleUsernames.Contains(u.Username))
+                .Select(u => u.FullName)
+                .ToListAsync(ct);
+            names.AddRange(teamUserFullNames);
+            names = names.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().ToList();
+        }
 
         DateTime? start = null, end = null;
         if (range == "week") (start, end) = (today.AddDays(-6), today);
@@ -233,23 +283,41 @@ public class DashboardController : Controller
 
         if (isAdmin)
         {
-            var closedStatus = last?.Value;
-            var team = await leads
-                .Where(l => l.Staff != null && l.Staff != "")
-                .GroupBy(l => l.Staff!)
-                .Select(g => new { Name = g.Key, Total = g.Count(), Closed = g.Count(l => l.Status == closedStatus) })
-                .OrderByDescending(x => x.Total)
-                .Take(15)
-                .ToListAsync(ct);
-            ViewBag.TeamLabels = team.Select(x => x.Name).ToArray();
-            ViewBag.TeamTotal = team.Select(x => x.Total).ToArray();
-            ViewBag.TeamClosed = team.Select(x => x.Closed).ToArray();
-            ViewBag.Users = await _context.Users.AsNoTracking()
-                .Where(u => u.IsActive && !u.IsSuperAdmin)
-                .OrderBy(u => u.FullName)
-                .Select(u => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(u.FullName, u.Username))
-                .ToListAsync(ct);
-        }
+                var closedStatus = last?.Value;
+                var team = await leads
+                    .Where(l => l.Staff != null && l.Staff != "")
+                    .GroupBy(l => l.Staff!)
+                    .Select(g => new { Name = g.Key, Total = g.Count(), Closed = g.Count(l => l.Status == closedStatus) })
+                    .OrderByDescending(x => x.Total)
+                    .Take(15)
+                    .ToListAsync(ct);
+                ViewBag.TeamLabels = team.Select(x => x.Name).ToArray();
+                ViewBag.TeamTotal = team.Select(x => x.Total).ToArray();
+                ViewBag.TeamClosed = team.Select(x => x.Closed).ToArray();
+            }
+
+            // ═══ Dropdown users — Admin: sab; Manager: apni team ═══
+            if (isAdmin)
+            {
+                ViewBag.Users = await _context.Users.AsNoTracking()
+                    .Where(u => u.IsActive && !u.IsSuperAdmin)
+                    .OrderBy(u => u.FullName)
+                    .Select(u => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(u.FullName, u.Username))
+                    .ToListAsync(ct);
+            }
+            else if (isManager && visibleUsernames != null)
+            {
+                ViewBag.Users = await _context.Users.AsNoTracking()
+                    .Where(u => u.IsActive && !u.IsSuperAdmin && visibleUsernames.Contains(u.Username))
+                    .OrderBy(u => u.FullName)
+                    .Select(u => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(u.FullName, u.Username))
+                    .ToListAsync(ct);
+            }
+            else
+            {
+                ViewBag.Users = new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
+            }
+                    
 
         // ─── All modules ───
         DateTime? fromUtc = start.HasValue ? TimeZoneInfo.ConvertTimeToUtc(start.Value, GetIstTz()) : null;
@@ -319,6 +387,7 @@ public class DashboardController : Controller
         ViewBag.StockValues = stock.Select(x => x.C).ToArray();
 
         ViewBag.IsAdmin = isAdmin;
+        ViewBag.IsManager = isManager;
         ViewBag.Range = range;
         ViewBag.From = start?.ToString("yyyy-MM-dd");
         ViewBag.To = end?.ToString("yyyy-MM-dd");

@@ -24,23 +24,31 @@ public class InvoicesController : Controller
     private readonly INumberSequenceService _numbers;
     private readonly IPdfService _pdf;
     private readonly IActivityLogger _activity;
+    private readonly ITeamScopeService _teamScope;
 
-    public InvoicesController(
-        AppDbContext context,
-        INumberSequenceService numbers,
-        IPdfService pdf,
-        IActivityLogger activity)
-    {
-        _context = context;
-        _numbers = numbers;
-        _pdf = pdf;
-        _activity = activity;
-    }
-
+public InvoicesController(
+    AppDbContext context,
+    INumberSequenceService numbers,
+    IPdfService pdf,
+    IActivityLogger activity,
+    ITeamScopeService teamScope)
+{
+    _context = context;
+    _numbers = numbers;
+    _pdf = pdf;
+    _activity = activity;
+    _teamScope = teamScope;
+}
     private string CurrentUserDisplay =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
 
     private bool IsSuperAdmin => User.FindFirst("IsSuperAdmin")?.Value == "true";
+
+    private bool IsAdminUser =>
+    IsSuperAdmin
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Admin", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
+
     private static string? Clean(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     private bool Can(string perm) =>
@@ -71,6 +79,14 @@ public class InvoicesController : Controller
             .Include(i => i.Deal).ThenInclude(d => d.ProjectEntity)
             .Include(i => i.Items)
             .AsQueryable();
+
+            // ═══ Team scope filter — Manager sirf apni team ka data ═══
+            if (!IsAdminUser)
+            {
+                var visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+                query = query.Where(i =>
+                    i.CreatedByUserName != null && visibleUsernames.Contains(i.CreatedByUserName));
+            }    
 
         if (!string.IsNullOrWhiteSpace(search))
         {

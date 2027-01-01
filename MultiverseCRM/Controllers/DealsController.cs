@@ -17,12 +17,14 @@ public class DealsController : Controller
     private readonly AppDbContext _context;
     private readonly IActivityLogger _activity;
     private readonly INotificationService _notifications;
+    private readonly ITeamScopeService _teamScope;
 
-    public DealsController(AppDbContext context, IActivityLogger activity, INotificationService notifications)
+    public DealsController(AppDbContext context, IActivityLogger activity, INotificationService notifications,ITeamScopeService teamScope)
     {
         _context = context;
         _activity = activity;
         _notifications = notifications;
+        _teamScope = teamScope;
     }
 
     private string CurrentUserDisplay =>
@@ -135,6 +137,14 @@ public class DealsController : Controller
         pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 10;
 
         var query = FilteredQuery(stage, status, search, owner, sortBy, sortOrder);
+
+            // ═══ Team scope filter — Manager sirf apni team ka data ═══
+            if (!IsAdminUser)
+            {
+                var visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+                query = query.Where(d =>
+                    d.CreatedByUserName != null && visibleUsernames.Contains(d.CreatedByUserName));
+            }
 
         if (!string.IsNullOrWhiteSpace(approvalStatus) && approvalStatus != "All")
         {

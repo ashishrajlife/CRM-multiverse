@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,17 +20,26 @@ public class FollowUpsController : Controller
     private readonly INotificationService _notifications;
     private readonly IFollowUpImportExportService _followUpImportExport;
 
+    private readonly ITeamScopeService _teamScope;
+
     public FollowUpsController(
         AppDbContext context,
         IActivityLogger activity,
         INotificationService notifications,
-        IFollowUpImportExportService followUpImportExport)
+        IFollowUpImportExportService followUpImportExport,
+        ITeamScopeService teamScope)
     {
         _context = context;
         _activity = activity;
         _notifications = notifications;
         _followUpImportExport = followUpImportExport;
+        _teamScope = teamScope;
     }
+
+    private bool IsAdminUser =>
+    User.FindFirst("IsSuperAdmin")?.Value == "true"
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Admin", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
 
     private string CurrentUserDisplay =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
@@ -108,25 +118,34 @@ public class FollowUpsController : Controller
         var today = TodayIst();
         var now = NowIst();
 
-        var raw = await _context.FollowUps
-            .AsNoTracking()
-            .Select(f => new
-            {
-                FollowUpId = f.Id,
-                f.LeadId,
-                f.Lead.FullName,
-                f.Lead.Phone,
-                f.Lead.Email,
-                LeadStatus = f.Lead.Status,
-                f.Lead.Priority,
-                Staff = f.AssignedTo ?? f.Lead.Staff,
-                f.Lead.Project,
-                f.Lead.City,
-                f.Remark,
-                f.DueDate,
-                FuStatus = f.Status
-            })
-            .ToListAsync(ct);
+        var rawQuery = _context.FollowUps
+        .AsNoTracking()
+        .Select(f => new
+        {
+            FollowUpId = f.Id,
+            f.LeadId,
+            f.Lead.FullName,
+            f.Lead.Phone,
+            f.Lead.Email,
+            LeadStatus = f.Lead.Status,
+            f.Lead.Priority,
+            Staff = f.AssignedTo ?? f.Lead.Staff,
+            f.Lead.Project,
+            f.Lead.City,
+            f.Remark,
+            f.DueDate,
+            FuStatus = f.Status
+        });
+
+    // ═══ Team scope filter — Manager sirf apni team ka data ═══
+    if (!IsAdminUser)
+    {
+        var visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+        rawQuery = rawQuery.Where(f =>
+            f.Staff != null && visibleUsernames.Contains(f.Staff));
+    }
+
+    var raw = await rawQuery.ToListAsync(ct);
 
         var enriched = new List<LeadRow>(raw.Count);
         foreach (var l in raw)

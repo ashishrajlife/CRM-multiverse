@@ -28,17 +28,21 @@ public class QuotationsController : Controller
     private readonly IPdfService _pdf;
     private readonly IActivityLogger _activity;
 
-    public QuotationsController(
-        AppDbContext context,
-        INumberSequenceService numbers,
-        IPdfService pdf,
-        IActivityLogger activity)
-    {
-        _context = context;
-        _numbers = numbers;
-        _pdf = pdf;
-        _activity = activity;
-    }
+    private readonly ITeamScopeService _teamScope;
+
+public QuotationsController(
+    AppDbContext context,
+    INumberSequenceService numbers,
+    IPdfService pdf,
+    IActivityLogger activity,
+    ITeamScopeService teamScope)
+{
+    _context = context;
+    _numbers = numbers;
+    _pdf = pdf;
+    _activity = activity;
+    _teamScope = teamScope;
+}
 
     private string CurrentUserDisplay =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
@@ -47,6 +51,11 @@ public class QuotationsController : Controller
         int.TryParse(User.FindFirst("UserId")?.Value, out var id) ? id : null;
 
     private bool IsSuperAdmin => User.FindFirst("IsSuperAdmin")?.Value == "true";
+
+    private bool IsAdminUser =>
+    IsSuperAdmin
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Admin", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
 
    private bool Can(string perm)
 {
@@ -86,6 +95,14 @@ public class QuotationsController : Controller
         pageSize = new[] {5, 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 5;
 
         var q = _context.Quotations.AsNoTracking().Include(x => x.Lead).AsQueryable();
+
+            // ═══ Team scope filter — Manager sirf apni team ka data ═══
+            if (!IsAdminUser)
+            {
+                var visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+                q = q.Where(x =>
+                    x.CreatedByUserName != null && visibleUsernames.Contains(x.CreatedByUserName));
+            }
 
         if (!string.IsNullOrWhiteSpace(search))
         {

@@ -17,12 +17,18 @@ public class UsersController : Controller
     private readonly AppDbContext _context;
     private readonly ITenantProvider _tenant;
     private readonly IPlanLimitService _limits;
+    private readonly ITeamScopeService _teamScope;
 
-    public UsersController(AppDbContext context, ITenantProvider tenant, IPlanLimitService limits)
+    public UsersController(
+        AppDbContext context,
+        ITenantProvider tenant,
+        IPlanLimitService limits,
+        ITeamScopeService teamScope)
     {
         _context = context;
         _tenant = tenant;
         _limits = limits;
+        _teamScope = teamScope;
     }
 
     // ─── Permission helpers ─────────────────────────────
@@ -33,6 +39,11 @@ public class UsersController : Controller
     private bool CanViewUsers() =>
         CanManageUsers()
         || User.FindAll("permission").Any(c => c.Value == "users.view");
+
+    private bool IsAdminUser =>
+    User.FindFirst("IsSuperAdmin")?.Value == "true"
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Admin", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
 
     // ─── Index ──────────────────────────────────────────
     [RequireAnyPermission("users.view", "users.manage")]
@@ -48,10 +59,20 @@ public class UsersController : Controller
 
         if (tenant == null) return NotFound();
 
-        var users = await _context.Users
-            .Include(u => u.Role)
-            .OrderBy(u => u.RoleId).ThenBy(u => u.Username)
-            .ToListAsync();
+        var usersQuery = _context.Users
+        .Include(u => u.Role)
+        .AsQueryable();
+
+    // ═══ Team scope filter — Manager sirf apni team ke users ═══
+    if (!IsAdminUser)
+    {
+        var visibleIds = await _teamScope.GetVisibleUserIdsAsync();
+        usersQuery = usersQuery.Where(u => visibleIds.Contains(u.Id));
+    }
+
+    var users = await usersQuery
+        .OrderBy(u => u.RoleId).ThenBy(u => u.Username)
+        .ToListAsync();
 
         var plan = tenant.Plan;
         var currentCount = users.Count;
