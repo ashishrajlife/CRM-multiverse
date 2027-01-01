@@ -348,39 +348,22 @@
                         <button type="button" class="btn btn-sm btn-outline-secondary btn-view-fu" data-id="@row.LeadId">
                             <img src="~/logos/eye.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> View
                         </button>
-
-                        <!-- Mark done: sirf open pe -->
-                        @if (!row.IsClosed)
-                        {
-                            <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
-                                <img src="~/logos/close.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Mark done
-                            </button>
-                        }
-
                         <!-- Reschedule: sabko -->
-                        <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
+                        @* <button type="button" class="btn btn-sm btn-outline-primary action-btn" data-action="reschedule" data-id="@row.FollowUpId">
                             <img src="~/logos/reschedule.png" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;" class="me-1" /> Reschedule
-                        </button>
+                        </button> *@
                        <!------Mobile edit button------->
-                        @if (!row.IsClosed)
-                        {
-                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu"
+                          <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu"
                                     data-id="@row.FollowUpId" data-name="@row.FullName" data-status="@row.Status"
                                     data-staff="@row.Staff" data-due="@row.RemarkDate.ToString("yyyy-MM-ddTHH:mm")"
                                     data-remark="@row.LatestRemark">
                                 <i class="bi bi-pencil-square me-1"></i> Edit
                             </button>
-                        }
+                        <!-- Mark done: sirf open pe -->
                         @if (!row.IsClosed)
                         {
-                            <button type="button" class="fu-action-icon btn-edit-fu" title="Edit follow-up"
-                                    data-id="@row.FollowUpId"
-                                    data-name="@row.FullName"
-                                    data-status="@row.Status"
-                                    data-staff="@row.Staff"
-                                    data-due="@row.RemarkDate.ToString("yyyy-MM-ddTHH:mm")"
-                                    data-remark="@row.LatestRemark">
-                                <i class="bi bi-pencil-square"></i>
+                            <button type="button" class="btn btn-sm btn-success action-btn" data-action="done" data-id="@row.FollowUpId">
+                                <img src="~/logos/tick.png" style="width:25px;height:25 px;object-fit:contain;vertical-align:-3px;" class="me-1" />
                             </button>
                         }
                         <!-- Delete: sirf closed pe, sabko -->
@@ -487,18 +470,16 @@
                                         @if (!row.IsClosed)
                                         {
                                             <button type="button" class="fu-action-icon action-btn" data-action="done" data-id="@row.FollowUpId" title="Mark done">
-                                                <img src="~/logos/close.png" alt="Mark done" />
+                                                <img src="~/logos/tick.png" alt="Mark done" />
                                             </button>
                                         }
 
-                                                                                <!-- Reschedule: sabko, dono states me -->
+                                                                                @* <!-- Reschedule: sabko, dono states me -->
                                         <button type="button" class="fu-action-icon action-btn" data-action="reschedule" data-id="@row.FollowUpId" title="Reschedule">
                                             <img src="~/logos/reschedule.png" alt="Reschedule" />
-                                        </button>
+                                        </button> *@
 
-                                        @if (!row.IsClosed)
-                                        {
-                                            <button type="button" class="fu-action-icon btn-edit-fu" title="Edit follow-up"
+                                            <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-fu title="Edit follow-up"
                                                     data-id="@row.FollowUpId"
                                                     data-name="@row.FullName"
                                                     data-status="@row.Status"
@@ -507,7 +488,6 @@
                                                     data-remark="@row.LatestRemark">
                                                 <i class="bi bi-pencil-square"></i>
                                             </button>
-                                        }
 
                                         <!-- Delete: SIRF CLOSED pe, sabko -->
                                         @if (row.IsClosed)
@@ -872,7 +852,7 @@
         ? new bootstrap.Modal(modalEl)
         : null;
     let pendingReschedule = [];
-    const fpResched = initDt12(dateInput, { minDate: IST_NOW });
+    const fpResched = initDt12(dateInput, { minDate: null });
     const fpEdit = initDt12(document.getElementById('editFuDue'));
 
     function openRescheduleModal(ids) {

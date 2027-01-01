@@ -17,12 +17,14 @@ public class DealsController : Controller
     private readonly AppDbContext _context;
     private readonly IActivityLogger _activity;
     private readonly INotificationService _notifications;
+    private readonly ITeamScopeService _teamScope;
 
-    public DealsController(AppDbContext context, IActivityLogger activity, INotificationService notifications)
+    public DealsController(AppDbContext context, IActivityLogger activity, INotificationService notifications,ITeamScopeService teamScope)
     {
         _context = context;
         _activity = activity;
         _notifications = notifications;
+        _teamScope = teamScope;
     }
 
     private string CurrentUserDisplay =>
@@ -135,6 +137,14 @@ public class DealsController : Controller
         pageSize = new[] { 10, 25, 50, 100 }.Contains(pageSize) ? pageSize : 10;
 
         var query = FilteredQuery(stage, status, search, owner, sortBy, sortOrder);
+
+            // ═══ Team scope filter — Manager sirf apni team ka data ═══
+            if (!IsAdminUser)
+            {
+                var visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+                query = query.Where(d =>
+                    d.CreatedByUserName != null && visibleUsernames.Contains(d.CreatedByUserName));
+            }
 
         if (!string.IsNullOrWhiteSpace(approvalStatus) && approvalStatus != "All")
         {
@@ -897,92 +907,117 @@ public async Task<IActionResult> BulkDelete([FromForm] List<int> ids)
     return Json(new { ok = true, deletedCount = deletable.Count, message = msg });
 }
 
-  [HttpPost]
-[ValidateAntiForgeryToken]
-[RequirePermission("deals.approve")]
-public async Task<IActionResult> Approve(int id)
-{
-    var deal = await _context.Deals.FindAsync(id);
-    if (deal == null)
-        return Json(new { ok = false, message = "Deal not found." });
-
-    var currentUserFullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
-    var currentRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
-    var currentUserId = CurrentUserId;
-
-    var isAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true"
-               || string.Equals(currentRole, "Admin", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(currentRole, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
-    var isManager = string.Equals(currentRole, "Manager", StringComparison.OrdinalIgnoreCase);
-
-    var isCreator = !string.IsNullOrWhiteSpace(deal.CreatedByUserName)
-        && string.Equals(deal.CreatedByUserName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase);
-
-    // ═══ Case 1: Already final-approved ═══
-    if (deal.ApprovalStatus == "Approved")
-        return Json(new { ok = false, message = "Already approved." });
-
-    // ═══ Case 2: Manager approval (first step) ═══
-    if (deal.ApprovalStatus == "Pending" && isManager && !isAdmin)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequirePermission("deals.approve")]
+    public async Task<IActionResult> Approve(int id)
     {
-        if (isCreator)
-            return Json(new { ok = false, message = "You cannot approve your own deal." });
+        var deal = await _context.Deals.FindAsync(id);
+        if (deal == null)
+            return Json(new { ok = false, message = "Deal not found." });
 
-        // Hierarchy check (lenient)
-        var ownerUserId = await _context.Users.AsNoTracking()
-            .Where(u => u.Username == deal.CreatedByUserName)
-            .Select(u => (int?)u.Id)
-            .FirstOrDefaultAsync();
-        if (ownerUserId != null && currentUserId != null && ownerUserId.Value == currentUserId.Value)
-            return Json(new { ok = false, message = "You cannot approve your own deal." });
+        var currentUserFullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
+        var currentRole = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+        var currentUserId = CurrentUserId;
 
-        deal.ApprovalStatus = "PendingAdmin";
-        deal.ManagerApprovedBy = currentUserFullName;
-        deal.ManagerApprovedAt = DateTime.UtcNow;
-        deal.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
+        // ═══ Permission-based admin check — role name pe depend nahi ═══
+        var isSuperAdmin = User.FindFirst("IsSuperAdmin")?.Value == "true";
+        var hasApprovePerm = User.HasClaim("permission", "deals.approve");
 
-        await _activity.LogAsync("Deal", "ManagerApproved", deal.Project ?? $"Deal #{deal.Id}",
-            $"₹{deal.Value:N0} — awaiting admin approval", Url.Action("Index", "Deals"), deal.Id);
+        // Admin = SuperAdmin OR role "Admin"/"TenantAdmin" OR has approve permission
+        var isAdmin = isSuperAdmin
+                || string.Equals(currentRole, "Admin", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(currentRole, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
 
-        await PushDealNotificationAsync(NotificationType.Updated,
-            $"Deal pending admin approval: {deal.Project ?? $"Deal #{deal.Id}"}",
-            $"Manager {currentUserFullName} approved", deal.Id);
+        // Manager = role "Manager" OR (has approve permission but not admin)
+        var isManager = string.Equals(currentRole, "Manager", StringComparison.OrdinalIgnoreCase);
 
-        return Json(new { ok = true, message = "Approved by manager. Awaiting admin approval." });
+        var isCreator = !string.IsNullOrWhiteSpace(deal.CreatedByUserName)
+            && string.Equals(deal.CreatedByUserName, User.Identity?.Name, StringComparison.OrdinalIgnoreCase);
+
+        // ═══ Case 1: Already final-approved ═══
+        if (deal.ApprovalStatus == "Approved")
+            return Json(new { ok = false, message = "Already approved." });
+
+        // ═══ Case 2: Manager approval (first step) ═══
+        if (deal.ApprovalStatus == "Pending" && isManager && !isAdmin)
+        {
+            if (isCreator)
+                return Json(new { ok = false, message = "You cannot approve your own deal." });
+
+            var ownerUserId = await _context.Users.AsNoTracking()
+                .Where(u => u.Username == deal.CreatedByUserName)
+                .Select(u => (int?)u.Id)
+                .FirstOrDefaultAsync();
+            if (ownerUserId != null && currentUserId != null && ownerUserId.Value == currentUserId.Value)
+                return Json(new { ok = false, message = "You cannot approve your own deal." });
+
+            deal.ApprovalStatus = "PendingAdmin";
+            deal.ManagerApprovedBy = currentUserFullName;
+            deal.ManagerApprovedAt = DateTime.UtcNow;
+            deal.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _activity.LogAsync("Deal", "ManagerApproved", deal.Project ?? $"Deal #{deal.Id}",
+                $"₹{deal.Value:N0} — awaiting admin approval", Url.Action("Index", "Deals"), deal.Id);
+
+            await PushDealNotificationAsync(NotificationType.Updated,
+                $"Deal pending admin approval: {deal.Project ?? $"Deal #{deal.Id}"}",
+                $"Manager {currentUserFullName} approved", deal.Id);
+
+            return Json(new { ok = true, message = "Approved by manager. Awaiting admin approval." });
+        }
+
+        // ═══ Case 3: Admin final approval — Pending ya PendingAdmin dono se ═══
+        if ((deal.ApprovalStatus == "Pending" || deal.ApprovalStatus == "PendingAdmin") && isAdmin)
+        {
+            deal.ApprovalStatus = "Approved";
+            deal.ApprovedBy = currentUserFullName;
+            deal.ApprovedAt = DateTime.UtcNow;
+            deal.RejectionReason = null;
+            deal.Status = "Won";
+            deal.Stage = "Closed Won";
+            deal.ClosedAt = DateTime.UtcNow;
+            deal.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _activity.LogAsync("Deal", "Approved", deal.Project ?? $"Deal #{deal.Id}",
+                $"Approved by {currentUserFullName} · Closed Won", Url.Action("Index", "Deals"), deal.Id);
+
+            await PushDealNotificationAsync(NotificationType.Updated,
+                $"Deal approved & closed: {deal.Project ?? $"Deal #{deal.Id}"}",
+                $"By {currentUserFullName}", deal.Id);
+
+            return Json(new { ok = true, message = "Deal approved and closed (Won)." });
+        }
+
+        // ═══ Case 4: Manager already approved, dobara try ═══
+        if (deal.ApprovalStatus == "PendingAdmin" && isManager && !isAdmin)
+            return Json(new { ok = false, message = "Already approved by you. Waiting for admin." });
+
+        // ═══ Case 5: Has approve permission but not admin/manager — custom role ═══
+        if (hasApprovePerm && deal.ApprovalStatus == "Pending")
+        {
+            // Custom role with deals.approve — admin ki tarah final approve
+            deal.ApprovalStatus = "Approved";
+            deal.ApprovedBy = currentUserFullName;
+            deal.ApprovedAt = DateTime.UtcNow;
+            deal.RejectionReason = null;
+            deal.Status = "Won";
+            deal.Stage = "Closed Won";
+            deal.ClosedAt = DateTime.UtcNow;
+            deal.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            await _activity.LogAsync("Deal", "Approved", deal.Project ?? $"Deal #{deal.Id}",
+                $"Approved by {currentUserFullName} · Closed Won", Url.Action("Index", "Deals"), deal.Id);
+
+            return Json(new { ok = true, message = "Deal approved and closed (Won)." });
+        }
+
+        // ═══ Case 6: Anything else ═══
+        return Json(new { ok = false, message = $"Cannot approve in current state ({deal.ApprovalStatus})." });
     }
-
-    // ═══ Case 3: Admin final approval (from Pending or PendingAdmin) ═══
-    if ((deal.ApprovalStatus == "Pending" || deal.ApprovalStatus == "PendingAdmin") && isAdmin)
-    {
-        // Admin can approve even own deal (emergency override)
-        deal.ApprovalStatus = "Approved";
-        deal.ApprovedBy = currentUserFullName;
-        deal.ApprovedAt = DateTime.UtcNow;
-        deal.RejectionReason = null;
-        deal.Status = "Won";
-        deal.Stage = "Closed Won";
-        deal.ClosedAt = DateTime.UtcNow;
-        deal.UpdatedAt = DateTime.UtcNow;
-        await _context.SaveChangesAsync();
-
-        await _activity.LogAsync("Deal", "Approved", deal.Project ?? $"Deal #{deal.Id}",
-            $"Approved by {currentUserFullName} · Closed Won", Url.Action("Index", "Deals"), deal.Id);
-
-        await PushDealNotificationAsync(NotificationType.Updated,
-            $"Deal approved & closed: {deal.Project ?? $"Deal #{deal.Id}"}",
-            $"By {currentUserFullName}", deal.Id);
-
-        return Json(new { ok = true, message = "Deal approved and closed (Won)." });
-    }
-
-    // ═══ Case 4: Manager already approved, dobara try ═══
-    if (deal.ApprovalStatus == "PendingAdmin" && isManager && !isAdmin)
-        return Json(new { ok = false, message = "Already approved by you. Waiting for admin." });
-
-    // ═══ Case 5: Anything else ═══
-    return Json(new { ok = false, message = $"Cannot approve in current state ({deal.ApprovalStatus})." });
-}
 
 
 [HttpPost]

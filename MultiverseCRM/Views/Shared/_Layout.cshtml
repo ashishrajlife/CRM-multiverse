@@ -16,8 +16,15 @@
     var financialControllers = financialModules.Select(m => m.Controller).ToArray();
     var isFinancialPage = cc != null &&
         financialControllers.Contains(cc, StringComparer.OrdinalIgnoreCase);
+  
+    var canSeeSettings = !isSuperAdmin && (
+    access.HasPermission("settings.manage")
+    || access.HasPermission("users.manage")
+    || access.HasPermission("users.view")
+    || access.HasPermission("roles.manage")
+    || access.HasPermission("roles.view")
+);    
 
-    var canSeeSettings = !isSuperAdmin && access.HasPermission("settings.manage");
 }
 
 <!DOCTYPE html>
@@ -223,7 +230,7 @@
             }
         }
 
-        @if (canSeeSettings)
+        @* @if (canSeeSettings)
         {
             <li class="nav-item">
                 <a asp-controller="Users" asp-action="Index"
@@ -231,7 +238,7 @@
                     <i class="bi bi-gear"></i><span>Settings</span>
                 </a>
             </li>
-        }
+        } *@
 
         </ul>
         <!-- 3. Fixed Footer (Logout) -->
@@ -241,6 +248,28 @@
             </a>
         </div>
     </aside>
+    <script>
+    (function () {
+        var sidebar = document.getElementById('appSidebar');
+        if (!sidebar) return;
+        var nav = sidebar.querySelector('.sidebar-nav');
+        var boxes = [sidebar, nav].filter(Boolean);
+        var key = 'sidebarScroll';
+
+        function restore() {
+            var saved = JSON.parse(sessionStorage.getItem(key) || '[]');
+            boxes.forEach(function (box, i) { box.scrollTop = saved[i] || 0; });
+        }
+        function save() {
+            sessionStorage.setItem(key, JSON.stringify(boxes.map(function (box) { return box.scrollTop; })));
+        }
+
+        restore();
+        document.addEventListener('DOMContentLoaded', restore);
+        sidebar.addEventListener('scroll', save, true);
+        sidebar.addEventListener('click', save, true);
+    })();
+</script>
 
         <div class="main-col">
             <header class="top-header">

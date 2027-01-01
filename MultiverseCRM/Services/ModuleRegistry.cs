@@ -34,17 +34,19 @@ public static class ModuleRegistry
         // ── Financial (plan feature: Financial) ────────────────
         new("Quotations", "Quotations", "Quotations", "bi-file-earmark-text", "Financial", "quotations.view", 3, "Financial"),
         new("Invoices",   "Invoices",   "Invoices",   "bi-receipt",           "Financial", "invoices.view",   3, "Financial"),
-        new("Payments",   "Payments",   "Payments",   "bi-cash-coin",         "Financial", "financial.view",  2, "Financial"),
+        new("Payments",   "Payments",   "Payments",   "bi-cash-coin",         "Financial", "payments.view",   2, "Financial"),
 
         // ── Plan add-ons ───────────────────────────────────────
-        new("Integrations", "Integrations", "Integrations",    "bi-plug",              "Integrations", "integrations.manage", 2, "Addon"),
-        new("Marketing",    "Marketing",    "Marketing",       "bi-megaphone",         "Marketing",    "marketing.view",      2, "Addon"),
-        new("Ads",          "Ads",          "Ads & Analytics", "bi-graph-up-arrow",    "Ads",          "ads.view",            2, "Addon"),
-        new("Attendance",   "Attendance",   "HR/Attendance",   "bi-calendar-check",    "Attendance",   "attendance.view",     2, "Addon"),
-        new("SiteVisits",   "SiteVisit",    "Site Visits",     "bi-geo-alt",           "SiteVisits",   "sitevisits.view",     3, "Addon"),
-        new("CallBook",     "ContactBook",  "Contact Book",    "bi-telephone-inbound", "CallBook",     "contactbook.view",    4, "Addon"),
-    };
+        new("Integrations", "Integrations", "Integrations",    "bi-plug",              "Integrations", "integrations.view", 2, "Addon"),
+        new("Marketing",    "Marketing",    "Marketing",       "bi-megaphone",         "Marketing",    "marketing.view",    2, "Addon"),
+        new("Ads",          "Ads",          "Ads & Analytics", "bi-graph-up-arrow",    "Ads",          "ads.view",          2, "Addon"),
+        new("Attendance",   "Attendance",   "HR/Attendance",   "bi-calendar-check",    "Attendance",   "attendance.view",   2, "Addon"),
+        new("SiteVisits",   "SiteVisit",    "Site Visits",     "bi-geo-alt",           "SiteVisits",   "sitevisits.view",   3, "Addon"),
+        new("CallBook",     "ContactBook",  "Contact Book",    "bi-telephone-inbound", "CallBook",     "contactbook.view",  4, "Addon"),
 
+        // ── Settings ───────────────────────────────────────────
+        new("Settings", "Users", "Settings", "bi-gear", null, "users.view", 1, "Core"),
+    };
     private static readonly Dictionary<string, ModuleDef> ByKey =
         All.ToDictionary(m => m.Key, StringComparer.OrdinalIgnoreCase);
 

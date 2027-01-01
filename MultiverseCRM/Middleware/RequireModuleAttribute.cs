@@ -1,7 +1,7 @@
-
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.DependencyInjection;
+using MultiverseCRM.Data;
 using MultiverseCRM.Services;
 
 namespace MultiverseCRM.Middleware;
@@ -10,22 +10,15 @@ namespace MultiverseCRM.Middleware;
 public sealed class RequireModuleAttribute : Attribute, IAsyncAuthorizationFilter
 {
     private readonly string _moduleKey;
-    private readonly int? _maxLevel;
 
-    public RequireModuleAttribute(string moduleKey)
-    {
-        _moduleKey = moduleKey;
-    }
-
-    public RequireModuleAttribute(string moduleKey, int maxLevel)
-    {
-        _moduleKey = moduleKey;
-        _maxLevel = maxLevel;
-    }
+    public RequireModuleAttribute(string moduleKey) => _moduleKey = moduleKey;
 
     public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        if (context.HttpContext.User.Identity?.IsAuthenticated != true)
+        var user = context.HttpContext.User;
+        
+
+        if (user.Identity?.IsAuthenticated != true)
         {
             context.Result = new RedirectToActionResult("Login", "Account", null);
             return;
@@ -36,33 +29,24 @@ public sealed class RequireModuleAttribute : Attribute, IAsyncAuthorizationFilte
             .GetAsync();
 
         var module = ModuleRegistry.Find(_moduleKey);
-
         var allowed = module != null && access.Can(module);
 
-        // Optional attribute-level hierarchy override
-        if (allowed && _maxLevel.HasValue && !access.IsSuperAdmin)
-        {
-            allowed = access.Level <= _maxLevel.Value;
-        }
+         // TEMP DEBUG
+        Console.WriteLine($"[RequireModule] key='{_moduleKey}', found={module != null}, " +
+            $"perm='{module?.Permission}', allowed={allowed}");
 
-        if (allowed)
-            return;
+
+        if (allowed) return;
 
         if (context.HttpContext.Request.Headers["X-Requested-With"] == "XMLHttpRequest")
         {
-            context.Result = new JsonResult(new
-            {
-                success = false,
-                message = "Access denied."
-            })
+            context.Result = new JsonResult(new { success = false, message = "Access denied." })
             {
                 StatusCode = 403
             };
-
             return;
         }
 
-        context.Result = new RedirectToActionResult(
-            "AccessDenied", "Account", null);
+        context.Result = new RedirectToActionResult("AccessDenied", "Account", null);
     }
 }

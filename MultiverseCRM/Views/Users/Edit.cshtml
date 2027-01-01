@@ -68,6 +68,19 @@
                                 <input name="email" type="email" class="form-control" value="@user.Email" required />
                             </div>
                             <div class="col-md-6">
+                                <label class="form-label">Reports To (Manager)</label>
+                                <select name="reportsToUserId" class="form-select">
+                                    <option value="">— No manager (top-level) —</option>
+                                    @foreach (var m in ViewBag.AvailableManagers)
+                                    {
+                                        <option value="@m.Id" selected="@(ViewBag.User.ReportsToUserId == m.Id)">
+                                            @m.Label
+                                        </option>
+                                    }
+                                </select>
+                                <div class="form-text">Who approves this user's deals? Leave blank for Admin-level.</div>
+                            </div>
+                            <div class="col-md-6">
                                 <label class="form-label">New Password</label>
                                 <input name="newPassword" type="text" class="form-control"
                                        placeholder="Leave blank to keep current" />

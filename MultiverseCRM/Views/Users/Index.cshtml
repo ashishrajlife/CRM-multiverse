@@ -60,6 +60,7 @@
                         <th>Full Name</th>
                         <th>Email</th>
                         <th>Role</th>
+                        <th>Manager</th>
                         <th>Status</th>
                         <th>Last Login</th>
                         <th class="text-end">Actions</th>
@@ -89,6 +90,18 @@
                             <td data-label="Full Name">@u.FullName</td>
                             <td data-label="Email" class="text-muted small">@u.Email</td>
                             <td data-label="Role"><span class="usr-pill usr-pill-role">@u.Role?.Name</span></td>
+                           <td>
+                                @if (u.ReportsToUserId.HasValue)
+                                {
+                                    var allUsers = ViewBag.AllUsers as List<MultiverseCRM.Models.User> ?? new();
+                                    var manager = allUsers.FirstOrDefault(x => x.Id == u.ReportsToUserId);
+                                    <span>@(manager?.FullName ?? $"User #{u.ReportsToUserId}")</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
                             <td data-label="Status">
                                 @if (u.IsActive)
                                 { <span class="usr-pill usr-pill-on">Active</span> }

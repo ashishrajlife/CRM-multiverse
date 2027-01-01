@@ -6,6 +6,7 @@ using MultiverseCRM.Services;
 using MultiverseCRM.Models;
 using MultiverseCRM.ViewModels;
 using MultiverseCRM.Middleware;
+using System.Security.Claims;
 
 namespace MultiverseCRM.Controllers;
 
@@ -13,19 +14,23 @@ namespace MultiverseCRM.Controllers;
 [RequireModule("Leads")]
 public class LeadsController : Controller
 {
+
     private readonly AppDbContext _context;
     private readonly ILeadImportExportService _importExport;
     private readonly IActivityLogger _activity;
     private readonly INotificationService _notifications;
     private readonly IPropertyMatchService _matchService;
     private readonly IPlanLimitService _limits;
+    private readonly ITeamScopeService _teamScope;
+
     public LeadsController(
         AppDbContext context,
         ILeadImportExportService importExport,
         IActivityLogger activity,
         INotificationService notifications,
         IPropertyMatchService matchService,
-        IPlanLimitService limits) 
+        IPlanLimitService limits,
+        ITeamScopeService teamScope)
     {
         _context = context;
         _importExport = importExport;
@@ -33,6 +38,7 @@ public class LeadsController : Controller
         _notifications = notifications;
         _matchService = matchService;
         _limits = limits;
+        _teamScope = teamScope;
     }
 
     private string CurrentUserName =>
@@ -40,6 +46,11 @@ public class LeadsController : Controller
 
     private string CurrentUserDisplay =>
         User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "System";
+
+    private bool IsAdminUser =>
+    User.FindFirst("IsSuperAdmin")?.Value == "true"
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "Admin", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(User.FindFirst(ClaimTypes.Role)?.Value, "TenantAdmin", StringComparison.OrdinalIgnoreCase);
 
     private IQueryable<Lead> BuildFilteredQuery(
         string? status, string? search, string? sortBy, string? sortOrder,
@@ -88,6 +99,16 @@ public class LeadsController : Controller
 {
     // Base query
     var query = _context.Leads.AsQueryable();
+
+    // ═══ Team scope filter — Manager sirf apni team ka data ═══
+    if (!IsAdminUser)
+    {
+        var visibleUsernames = await _teamScope.GetVisibleUsernamesAsync();
+        query = query.Where(l =>
+            (l.Staff != null && visibleUsernames.Contains(l.Staff))
+            || (l.RemarkAssignedTo != null && visibleUsernames.Contains(l.RemarkAssignedTo))
+            || (l.SecondaryStaff != null && visibleUsernames.Contains(l.SecondaryStaff)));
+    }
 
     if (!string.IsNullOrWhiteSpace(search))
         query = query.Where(l =>

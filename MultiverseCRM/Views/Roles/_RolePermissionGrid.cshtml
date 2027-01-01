@@ -1,22 +1,51 @@
 @model MultiverseCRM.ViewModels.RoleEditViewModel
+@{
+    // "Others" group ki permissions ko unke key prefix se alag module banata hai (leads.view => Leads)
+    string ModuleFromKey(string key)
+    {
+        var separators = key.IndexOfAny(new[] { '.', ':' }) >= 0 ? new[] { '.', ':' } : new[] { '_', '-' };
+        var prefix = key.Split(separators, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? key;
+        var words = prefix.Replace('_', ' ').Replace('-', ' ');
+        return System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(words);
+    }
+
+    var modules = Model.PermissionGroups
+        .SelectMany(g => g.Permissions.Select(p => new
+        {
+            Name = $"{g.Label}".StartsWith("Other", StringComparison.OrdinalIgnoreCase)
+                   || $"{g.Module}".StartsWith("Other", StringComparison.OrdinalIgnoreCase)
+                ? ModuleFromKey(p.Key)
+                : $"{g.Label}",
+            Perm = p
+        }))
+        .GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+}
 
 <div class="rb-perms">
-    @foreach (var g in Model.PermissionGroups)
+    @foreach (var module in modules)
     {
-        <div class="rb-group" data-module="@g.Module">
+        <div class="rb-group" data-module="@module.Key">
             <div class="rb-group-head">
-                <span class="rb-group-title">@g.Label</span>
-                <span class="rb-group-toggle">select all</span>
+                <span class="rb-group-title">@module.Key</span>
+                <button type="button" class="rb-group-toggle">select all</button>
             </div>
             <div class="rb-perm-list">
-                @foreach (var p in g.Permissions)
+                @foreach (var item in module)
                 {
+                    var p = item.Perm;
                     var isChecked = Model.Permissions.Contains(p.Key, StringComparer.OrdinalIgnoreCase);
                     <label class="rb-perm">
                         <input type="checkbox" class="form-check-input"
                                name="Permissions" value="@p.Key"
-                               @(isChecked ? "checked" : null) />
-                        <span><code>@p.Key</code>@(string.IsNullOrWhiteSpace(p.Description) ? "" : " — " + p.Description)</span>
+                               checked="@isChecked" />
+                        <span class="rb-perm-text">
+                            <code>@p.Key</code>
+                            @if (!string.IsNullOrWhiteSpace(p.Description))
+                            {
+                                <span class="rb-perm-desc">@p.Description</span>
+                            }
+                        </span>
                     </label>
                 }
             </div>
@@ -25,13 +54,17 @@
 </div>
 
 <style>
-    .rb-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .75rem; }
-    .rb-group { border: 1px solid #e5e7eb; border-radius: .75rem; padding: .65rem .8rem; }
-    .rb-group-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .45rem; padding-bottom: .45rem; border-bottom: 1px dashed #e5e7eb; }
-    .rb-group-title { font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6b7280; }
-    .rb-group-toggle { font-size: .7rem; color: #2F5BEA; cursor: pointer; user-select: none; }
-    .rb-perm-list { display: grid; gap: .3rem; }
-    .rb-perm { display: flex; align-items: flex-start; gap: .45rem; font-size: .82rem; cursor: pointer; }
-    .rb-perm input { margin-top: .15rem; flex: none; }
-    .rb-perm code { font-size: .76rem; color: #6b7280; }
+    .rb-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; }
+    .rb-group { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--glass-border, #e5e7eb); border-radius: .75rem; overflow: hidden; }
+    .rb-group-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .7rem .9rem; background: rgba(47, 91, 234, .06); border-bottom: 1px solid var(--glass-border, #e5e7eb); }
+    .rb-group-title { font-size: .9375rem; font-weight: 700; color: var(--ink, #111827); }
+    .rb-group-toggle { flex: none; border: 0; background: none; padding: .15rem .25rem; font-size: .8125rem; font-weight: 600; color: #2F5BEA; cursor: pointer; }
+    .rb-perm-list { display: grid; gap: .25rem; padding: .5rem; }
+    .rb-perm { display: flex; align-items: flex-start; gap: .65rem; padding: .45rem .5rem; border-radius: .5rem; cursor: pointer; }
+    .rb-perm:hover { background: rgba(47, 91, 234, .06); }
+    .rb-perm input { width: 1rem; height: 1rem; margin: .15rem 0 0; flex: none; }
+    .rb-perm-text { display: grid; gap: .1rem; min-width: 0; line-height: 1.4; }
+    .rb-perm-desc { font-size: .875rem; color: var(--ink, #111827); }
+    .rb-perm code { font-size: .8125rem; color: var(--ink-soft, #6b7280); overflow-wrap: anywhere; }
+    [data-theme="dark"] .rb-group-toggle { color: #7DD3FC; }
 </style>

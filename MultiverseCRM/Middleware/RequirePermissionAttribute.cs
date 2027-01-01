@@ -16,6 +16,10 @@ public class RequirePermissionAttribute : Attribute, IAuthorizationFilter
         var permissionService = context.HttpContext.RequestServices
             .GetRequiredService<IPermissionService>();
 
+            var has = permissionService.HasPermission(context.HttpContext.User, _permission);
+            Console.WriteLine($"[RequirePermission] perm='{_permission}', has={has}, " +
+        $"userPerms={string.Join(",", context.HttpContext.User.FindAll("permission").Select(c => c.Value))}");
+
         if (!permissionService.HasPermission(context.HttpContext.User, _permission))
         {
             // AJAX request? JSON error

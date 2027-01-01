@@ -1,7 +1,8 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
@@ -12,6 +13,7 @@ using System.Text;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
+[RequireModule("Attendance")]
 public class AttendanceController : Controller
 {
     private const int DefaultPageSize = 12;
@@ -604,6 +606,9 @@ public class AttendanceController : Controller
     {
         var ctx = await BuildViewerScopeAsync();
         if (ctx == null)
+            return Forbid();
+
+        if (!ctx.CanConfigureOfficeTiming)
             return Forbid();
 
         var nowIst = IstTime.ToIst(DateTime.UtcNow);
