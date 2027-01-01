@@ -314,6 +314,21 @@
     }
 </style>
 
+<style>
+/* Small screens only */
+@@media (max-width: 767.98px) {
+    .mv-head-title { white-space: normal; overflow-wrap: anywhere; font-size: 1.15rem; }
+    form .form-control, form .form-select { min-height: 42px; font-size: 16px; }
+    form .card-body { padding: 14px; }
+    .mv-sec-title { flex-wrap: wrap; }
+    .mv-actionbar { position: sticky; bottom: 0; z-index: 30; background: #fff; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) !important; box-shadow: 0 -6px 18px rgba(15, 23, 42, .12); }
+    .mv-actionbar .btn { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+    .existing-image, #newPreviews > div { width: 33.333%; }
+    .img-remove { width: 2.1rem; height: 2.1rem; font-size: .85rem; }
+    .drop-zone { padding: 1rem .75rem; }
+}
+</style>
+
 <script>
     (function () {
         var input = document.getElementById('imageFiles');
