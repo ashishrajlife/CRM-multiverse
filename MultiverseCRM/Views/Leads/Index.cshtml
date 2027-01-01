@@ -400,13 +400,13 @@
 #matchLeadContent .table td { vertical-align: middle; }
 
 /* Leads filter bar */
-.lead-filterbar { display: grid; grid-template-columns: repeat(3, minmax(0, 150px)) repeat(2, minmax(0, 125px)) auto; gap: 8px; align-items: end; }
+.lead-filterbar { display: grid; grid-template-columns: repeat(3, minmax(0, 150px)) repeat(2, minmax(0, 250px)) minmax(max-content, 1fr); gap: 8px; align-items: end; }
 .lead-filterbar .lf-field { min-width: 0; }
 .lead-filterbar .form-label { display: block; margin: 0 0 4px; white-space: nowrap; }
 .lead-filterbar .form-select, .lead-filterbar input.form-control, .lead-filterbar .filter-actions .btn { width: 100%; min-width: 0; height: 32px; min-height: 32px; margin: 0; font-size: 13px; }
 .lead-filterbar input.lf-date { background: #fff; cursor: pointer; }
-.lead-filterbar .filter-actions { display: flex; gap: 8px; }
-.lead-filterbar .filter-actions .btn { width: auto; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; white-space: nowrap; }
+.lead-filterbar .filter-actions { display: flex; gap: 6px; justify-self: end; }
+.lead-filterbar .filter-actions .btn { width: auto; display: inline-flex; align-items: center; justify-content: center; padding: 0 10px; white-space: nowrap; }
 
 /* Compact date-only calendar */
 .flatpickr-calendar.fp-compact { width: 252px; padding: 0; font-size: 12px; }
@@ -416,14 +416,15 @@
 
 @@media (max-width: 991.98px) {
     .lead-filterbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .lead-filterbar .filter-actions .btn { flex: 1; padding: 0 6px; }
+    .lead-filterbar .filter-actions { grid-column: 1 / -1; }
 }
 
 /* Mobile / webview */
 @@media (max-width: 767.98px) {
     .lead-filterbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .lead-filterbar .form-select, .lead-filterbar input.form-control, .lead-filterbar .filter-actions .btn { height: 40px; font-size: 16px; }
-    .lead-filterbar .filter-actions .btn { font-size: 13px; }
+    .lead-filterbar .filter-actions { justify-self: stretch; }
+    .lead-filterbar .filter-actions .btn { flex: 1; font-size: 13px; }
 
     .leads-toolbar > div, .leads-toolbar .leads-search { width: 100%; max-width: 100% !important; }
     .leads-toolbar > div .btn { flex: 1; min-height: 38px; }
@@ -584,12 +585,12 @@
                 <input type="text" autocomplete="off" class="form-control form-control-sm lf-date" id="visitedTo" name="visitedTo" value="@fTo" />
             </div>
             <div class="filter-actions">
-                <button type="submit" class="btn btn-primary btn-sm flex-fill">
+                <button type="submit" class="btn btn-primary btn-sm">
             <i class="bi bi-search me-1"></i>
             Search
         </button>
 
-        <a class="btn btn-outline-secondary btn-sm flex-fill"
+        <a class="btn btn-outline-secondary btn-sm"
            href="@Url.Action("Index", "Leads")">
             <i class="bi bi-arrow-counterclockwise me-1"></i>
             Reset
