@@ -18,6 +18,7 @@ public class AddUserViewModel
 
     [Required]
     public int RoleId { get; set; }
+    public int? ReportsToUserId { get; set; }
 
     public List<RoleOption> AvailableRoles { get; set; } = new();
 }

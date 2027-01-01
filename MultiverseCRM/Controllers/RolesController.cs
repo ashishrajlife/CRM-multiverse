@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
 using MultiverseCRM.Middleware;
@@ -10,7 +11,7 @@ using MultiverseCRM.ViewModels;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
-[RequirePermission("users.manage")]
+[RequireAnyPermission("roles.manage", "users.manage")]
 public class RolesController : Controller
 {
     private readonly AppDbContext _context;
@@ -37,27 +38,6 @@ public class RolesController : Controller
                 Module = m.Key,
                 Label = m.Label,
                 Permissions = grouped[m.Key]
-                    .Select(p => new PermissionOption
-                    {
-                        Key = p.Key,
-                        Description = p.Description
-                    })
-                    .ToList()
-            });
-        }
-
-        // "Admin" module ModuleRegistry mein nahi hai — alag se add
-        var adminDefs = PermissionRegistry.All
-            .Where(p => p.Module.Equals("Admin", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        if (adminDefs.Count > 0)
-        {
-            groups.Add(new PermissionGroup
-            {
-                Module = "Admin",
-                Label = "Admin & Settings",
-                Permissions = adminDefs
                     .Select(p => new PermissionOption
                     {
                         Key = p.Key,

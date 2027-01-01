@@ -515,68 +515,89 @@ public class QuotationsController : Controller
 
     // ═══════════════════════ APPROVE / REJECT ═══════════════════════
    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [RequirePermission("quotations.approve")]
-    public async Task<IActionResult> Approve(int id)
+[ValidateAntiForgeryToken]
+[RequirePermission("quotations.approve")]
+public async Task<IActionResult> Approve(int id)
+{
+    var q = await _context.Quotations.FindAsync(id);
+    if (q == null) return Json(new { ok = false, message = "Quotation not found." });
+
+    var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+    var isAdmin = IsSuperAdmin || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+    var isManager = string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase);
+    var fullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
+    var hasApprovePerm = User.HasClaim("permission", "quotations.approve");
+
+    // ═══ Case 1: Already final-approved ═══
+    if (q.ApprovalStatus == "Approved")
+        return Json(new { ok = false, message = "Already approved." });
+
+    // ═══ Case 2: Manager approval (first step) ═══
+    if (q.ApprovalStatus == "Pending" && isManager && !isAdmin)
     {
-        var q = await _context.Quotations.FindAsync(id);
-        if (q == null) return Json(new { ok = false, message = "Quotation not found." });
+        var err = await CheckApprovalScopeAsync(q, "approve");
+        if (err != null) return Json(new { ok = false, message = err });
 
-        var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
-        var isAdmin = IsSuperAdmin || string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
-        var isManager = string.Equals(role, "Manager", StringComparison.OrdinalIgnoreCase);
-        var fullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name;
+        q.ApprovalStatus = "PendingAdmin";
+        q.ManagerApprovedBy = fullName;
+        q.ManagerApprovedAt = DateTime.UtcNow;
+        q.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
 
-        // ═══ Case 1: Already final-approved ═══
-        if (q.ApprovalStatus == "Approved")
-            return Json(new { ok = false, message = "Already approved." });
+        await _activity.LogAsync("Quotation", "ManagerApproved", q.QuotationNumber,
+            $"₹{q.GrandTotal:N0} — awaiting admin approval",
+            Url.Action("Details", "Quotations", new { id = q.Id }), q.Id);
 
-        // ═══ Case 2: Manager approval (first step) ═══
-        if (q.ApprovalStatus == "Pending" && isManager && !isAdmin)
-        {
-            var err = await CheckApprovalScopeAsync(q, "approve");
-            if (err != null) return Json(new { ok = false, message = err });
-
-            q.ApprovalStatus = "PendingAdmin";
-            q.ManagerApprovedBy = fullName;
-            q.ManagerApprovedAt = DateTime.UtcNow;
-            q.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-
-            await _activity.LogAsync("Quotation", "ManagerApproved", q.QuotationNumber,
-                $"₹{q.GrandTotal:N0} — awaiting admin approval",
-                Url.Action("Details", "Quotations", new { id = q.Id }), q.Id);
-
-            return Json(new { ok = true, message = "Approved by manager. Awaiting admin approval." });
-        }
-
-        // ═══ Case 3: Admin approval (final step) ═══
-        if ((q.ApprovalStatus == "Pending" || q.ApprovalStatus == "PendingAdmin") && isAdmin)
-        {
-            var err = await CheckApprovalScopeAsync(q, "approve");
-            if (err != null) return Json(new { ok = false, message = err });
-
-            q.ApprovalStatus = "Approved";
-            q.ApprovedBy = fullName;
-            q.ApprovedAt = DateTime.UtcNow;
-            q.RejectionReason = null;
-            q.Status = "Sent";
-            q.UpdatedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-
-            await _activity.LogAsync("Quotation", "Approved", q.QuotationNumber,
-                $"₹{q.GrandTotal:N0}", Url.Action("Details", "Quotations", new { id = q.Id }), q.Id);
-
-            return Json(new { ok = true, message = "Quotation approved." });
-        }
-
-        // ═══ Case 4: Manager ne already approve kiya, dobara manager try kar raha ═══
-        if (q.ApprovalStatus == "PendingAdmin" && isManager && !isAdmin)
-            return Json(new { ok = false, message = "Already approved by you. Waiting for admin." });
-
-        // ═══ Case 5: kuch aur ═══
-        return Json(new { ok = false, message = $"Cannot approve in current state ({q.ApprovalStatus})." });
+        return Json(new { ok = true, message = "Approved by manager. Awaiting admin approval." });
     }
+
+    // ═══ Case 3: Admin approval (final step) ═══
+    if ((q.ApprovalStatus == "Pending" || q.ApprovalStatus == "PendingAdmin") && isAdmin)
+    {
+        var err = await CheckApprovalScopeAsync(q, "approve");
+        if (err != null) return Json(new { ok = false, message = err });
+
+        q.ApprovalStatus = "Approved";
+        q.ApprovedBy = fullName;
+        q.ApprovedAt = DateTime.UtcNow;
+        q.RejectionReason = null;
+        q.Status = "Sent";
+        q.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        await _activity.LogAsync("Quotation", "Approved", q.QuotationNumber,
+            $"₹{q.GrandTotal:N0}", Url.Action("Details", "Quotations", new { id = q.Id }), q.Id);
+
+        return Json(new { ok = true, message = "Quotation approved." });
+    }
+
+    // ═══ Case 4: Manager already approved ═══
+    if (q.ApprovalStatus == "PendingAdmin" && isManager && !isAdmin)
+        return Json(new { ok = false, message = "Already approved by you. Waiting for admin." });
+
+    // ═══ Case 5: Custom role with quotations.approve — final approve ═══
+    if (hasApprovePerm && q.ApprovalStatus == "Pending")
+    {
+        var err = await CheckApprovalScopeAsync(q, "approve");
+        if (err != null) return Json(new { ok = false, message = err });
+
+        q.ApprovalStatus = "Approved";
+        q.ApprovedBy = fullName;
+        q.ApprovedAt = DateTime.UtcNow;
+        q.RejectionReason = null;
+        q.Status = "Sent";
+        q.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        await _activity.LogAsync("Quotation", "Approved", q.QuotationNumber,
+            $"₹{q.GrandTotal:N0}", Url.Action("Details", "Quotations", new { id = q.Id }), q.Id);
+
+        return Json(new { ok = true, message = "Quotation approved." });
+    }
+
+    // ═══ Case 6: Anything else ═══
+    return Json(new { ok = false, message = $"Cannot approve in current state ({q.ApprovalStatus})." });
+}
 
     [HttpPost]
     [ValidateAntiForgeryToken]

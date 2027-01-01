@@ -106,18 +106,53 @@
     <partial name="_ValidationScriptsPartial" />
     <script>
         document.querySelectorAll('.rb-group').forEach(grp => {
-            const toggle = grp.querySelector('.rb-group-toggle');
-            const cbs = [...grp.querySelectorAll('input[type=checkbox]')];
-            if (!toggle || !cbs.length) return;
-            const sync = () => toggle.textContent = cbs.every(cb => cb.checked) ? 'clear all' : 'select all';
-            toggle.addEventListener('click', () => {
-                const allChecked = cbs.every(cb => cb.checked);
-                cbs.forEach(cb => cb.checked = !allChecked);
-                sync();
-            });
-            grp.addEventListener('change', sync);
+        const toggle = grp.querySelector('.rb-group-toggle');
+        const cbs = [...grp.querySelectorAll('input[type=checkbox]')];
+        if (!toggle || !cbs.length) return;
+
+        const sync = () => {
+            toggle.textContent = cbs.every(cb => cb.checked) ? 'clear all' : 'select all';
+        };
+
+        toggle.addEventListener('click', () => {
+            const allChecked = cbs.every(cb => cb.checked);
+            cbs.forEach(cb => cb.checked = !allChecked);
             sync();
         });
+
+        grp.addEventListener('change', function (e) {
+            const target = e.target;
+            if (target.type !== 'checkbox') return;
+
+            // Manage tick → View bhi tick
+            if (target.checked && target.value.endsWith('.manage')) {
+                const viewKey = target.value.replace('.manage', '.view');
+                const viewCb = cbs.find(cb => cb.value === viewKey);
+                if (viewCb) viewCb.checked = true;
+            }
+
+            // View untick → Manage bhi untick
+            if (!target.checked && target.value.endsWith('.view')) {
+                const manageKey = target.value.replace('.view', '.manage');
+                const manageCb = cbs.find(cb => cb.value === manageKey);
+                if (manageCb) manageCb.checked = false;
+            }
+
+            // Approve tick → View + Manage bhi tick
+            if (target.checked && target.value.endsWith('.approve')) {
+                const viewKey = target.value.replace('.approve', '.view');
+                const manageKey = target.value.replace('.approve', '.manage');
+                const viewCb = cbs.find(cb => cb.value === viewKey);
+                const manageCb = cbs.find(cb => cb.value === manageKey);
+                if (viewCb) viewCb.checked = true;
+                if (manageCb) manageCb.checked = true;
+            }
+
+            sync();
+        });
+
+        sync();
+    });
     </script>
 }
 

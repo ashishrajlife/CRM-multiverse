@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Data;
+using MultiverseCRM.Middleware;
 using MultiverseCRM.Models;
 using MultiverseCRM.Services;
 using MultiverseCRM.ViewModels;
@@ -12,7 +13,7 @@ using System.Text;
 namespace MultiverseCRM.Controllers;
 
 [Authorize]
-[ApiController, Authorize(AuthenticationSchemes = "MobileJwt"), Route("api/mobile/attendance")]
+[RequireModule("Attendance")]
 public class AttendanceController : Controller
 {
     private const int DefaultPageSize = 12;

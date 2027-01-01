@@ -48,14 +48,14 @@ public class InvoicesController : Controller
 
     private void SetFlags()
     {
-        ViewBag.CanManage = Can("financial.manage");
-        ViewBag.CanApprove = Can("financial.approve");
+        ViewBag.CanManage = Can("invoices.manage");
+        ViewBag.CanApprove = Can("invoices.approve");
         ViewBag.DefaultTerms = DefaultTerms;
     }
 
     // ═══════════════════════ INDEX ═══════════════════════
     [HttpGet]
-    [RequirePermission("financial.view")]
+    [RequirePermission("invoices.view")]
     public async Task<IActionResult> Index(
         string? search,
         string status = "All",
@@ -187,7 +187,7 @@ public class InvoicesController : Controller
 
     // ═══════════════════════ DEAL AUTO-POPULATE API ═══════════════════════
     [HttpGet]
-    [RequirePermission("financial.view")]
+    [RequirePermission("invoices.view")]
     public async Task<IActionResult> DealDetails(int id)
     {
         var deal = await _context.Deals
@@ -265,7 +265,7 @@ public class InvoicesController : Controller
     // ═══════════════════════ CREATE / UPDATE INVOICE ═══════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("financial.manage")]
+    [RequirePermission("invoices.manage")]
     public async Task<IActionResult> Save([FromBody] InvoiceSaveRequest model)
     {
         if (model == null)
@@ -425,7 +425,7 @@ public class InvoicesController : Controller
 
     // ═══════════════════════ PDF VIEW / DOWNLOAD ═══════════════════════
     [HttpGet]
-    [RequirePermission("financial.view")]
+    [RequirePermission("invoices.view")]
     public async Task<IActionResult> Pdf(int id, bool download = false)
     {
         var inv = await _context.Invoices
@@ -475,7 +475,7 @@ public class InvoicesController : Controller
     // ═══════════════════════ APPROVE / STATUS / DELETE ═══════════════════════
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("financial.approve")]
+    [RequirePermission("invoices.approve")] 
     public async Task<IActionResult> Approve(int id)
     {
         var inv = await _context.Invoices.FindAsync(id);
@@ -494,7 +494,7 @@ public class InvoicesController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("financial.manage")]
+  [RequirePermission("invoices.manage")]
     public async Task<IActionResult> Delete(int id)
     {
         var inv = await _context.Invoices.FindAsync(id);
@@ -518,7 +518,7 @@ public class InvoicesController : Controller
     }
 
     [HttpGet]
-    [RequirePermission("financial.view")]
+    [RequirePermission("invoices.view")]
     public async Task<IActionResult> Export()
     {
         var rows = await _context.Invoices

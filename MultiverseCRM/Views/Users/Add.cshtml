@@ -51,6 +51,17 @@
                                 <input asp-for="Email" type="email" class="form-control" placeholder="priya@company.com" />
                                 <span asp-validation-for="Email" class="text-danger small"></span>
                             </div>
+                                                        <div class="col-md-6">
+                                <label class="form-label">Reports To (Manager)</label>
+                                <select name="reportsToUserId" class="form-select">
+                                    <option value="">— No manager (top-level) —</option>
+                                    @foreach (var m in (ViewBag.AvailableManagers ?? new List<dynamic>()))
+                                    {
+                                        <option value="@m.Id">@m.Label</option>
+                                    }
+                                </select>
+                                <div class="form-text">Who approves this user's deals? Leave blank for Admin-level.</div>
+                            </div>
                             <div class="col-md-6">
                                 <label asp-for="Password" class="form-label">Password <span class="req">*</span></label>
                                 <input asp-for="Password" type="text" class="form-control" placeholder="Min 6 characters" />
