@@ -132,12 +132,15 @@
     </div>
 </form>
 
-<!-- MOBILE DEAL CARDS -->
-<div class="mobile-deal-cards">
-    @foreach (var d in Model.Deals)
-    {
-        var balance = d.Value - (d.ReceivedAmount ?? 0);
-        var property = Model.AllProperties.FirstOrDefault(p => p.Id == d.PropertyId);
+    <!-- MOBILE DEAL CARDS -->
+    @{
+        var propertyById = Model.AllProperties.ToDictionary(p => p.Id);
+    }
+    <div class="mobile-deal-cards">
+        @foreach (var d in Model.Deals)
+        {
+            var balance = d.Value - (d.ReceivedAmount ?? 0);
+            var property = d.PropertyId.HasValue && propertyById.TryGetValue(d.PropertyId.Value, out var prop) ? prop : null;
 
         <div class="mobile-deal-card">
             <div class="mobile-card-header">
@@ -265,7 +268,7 @@
                         <th>Created By</th>
                         <th>Status</th>
                         <th class="text-center notes-column">Notes</th>
-                        <th style="min-width: 11rem;">
+                        @* <th style="min-width: 11rem;">
                             <a class="sort-header" asp-action="Index"
                                asp-route-sortBy="CreatedAt" asp-route-sortOrder="@NextOrder("CreatedAt")"
                                asp-route-stage="@Model.ActiveStage" asp-route-status="@Model.ActiveStatus"
@@ -282,7 +285,7 @@
                                asp-route-search="@Model.SearchTerm" asp-route-owner="@Model.OwnerFilter">
                                 Updated <i class="bi @SortIcon("UpdatedAt")"></i>
                             </a>
-                        </th>
+                        </th> *@
                         <th class="text-center" style="min-width: 170px;">Actions</th>
                     </tr>
                 </thead>
@@ -444,7 +447,7 @@
                                     @(string.IsNullOrWhiteSpace(d.Notes) ? "—" : d.Notes)
                                 </div>
                             </td>
-                            <td title="@Format.Ago(d.CreatedAt)">
+                            @* <td title="@Format.Ago(d.CreatedAt)">
                                 <div class="cell-datetime">
                                     <span class="dt-date">@Format.Stamp(d.CreatedAt, app.TimeZone, "dd MMM yyyy")</span>
                                     <span class="dt-time">@Format.Stamp(d.CreatedAt, app.TimeZone, "hh:mm tt")</span>
@@ -455,7 +458,7 @@
                                     <span class="dt-date">@Format.Stamp(d.UpdatedAt, app.TimeZone, "dd MMM yyyy")</span>
                                     <span class="dt-time">@Format.Stamp(d.UpdatedAt, app.TimeZone, "hh:mm tt")</span>
                                 </div>
-                            </td>
+                            </td> *@
                             <td class="text-center">
                                 <button class="btn btn-sm btn-link text-info p-1 btn-view-deal"
                                         data-deal='@DealJson(d)' data-bs-toggle="modal" data-bs-target="#viewDealModal"
@@ -1121,13 +1124,21 @@
                 setLocked(false);
             }
             FIELDS.forEach(n => field(n)?.addEventListener('input', e => { delete e.target.dataset.auto; }));
+                        let filterPending = false;
             function filterPropertiesByProject() {
-                const pid = projSel?.value || '';
-                [...picker.options].forEach(o => {
-                    if (!o.value) return;
-                    const hide = pid !== '' && o.dataset.projectId !== pid && !o.selected;
-                    o.hidden = hide;
-                    o.disabled = hide;
+                if (filterPending) return;
+                filterPending = true;
+                requestAnimationFrame(() => {
+                    const pid = projSel?.value || '';
+                    const opts = [...picker.options];
+                    for (let i = 0; i < opts.length; i++) {
+                        const o = opts[i];
+                        if (!o.value) continue;
+                        const hide = pid !== '' && o.dataset.projectId !== pid && !o.selected;
+                        o.hidden = hide;
+                        o.disabled = hide;
+                    }
+                    filterPending = false;
                 });
             }
             picker.addEventListener('change', e => {
