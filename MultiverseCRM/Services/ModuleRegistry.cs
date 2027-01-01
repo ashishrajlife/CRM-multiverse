@@ -43,6 +43,9 @@ public static class ModuleRegistry
         new("Attendance",   "Attendance",   "HR/Attendance",   "bi-calendar-check",    "Attendance",   "attendance.view",   2, "Addon"),
         new("SiteVisits",   "SiteVisit",    "Site Visits",     "bi-geo-alt",           "SiteVisits",   "sitevisits.view",   3, "Addon"),
         new("CallBook",     "ContactBook",  "Contact Book",    "bi-telephone-inbound", "CallBook",     "contactbook.view",  4, "Addon"),
+
+        // ── Settings ───────────────────────────────────────────
+        new("Settings", "Users", "Settings", "bi-gear", null, "users.view", 1, "Core"),
     };
     private static readonly Dictionary<string, ModuleDef> ByKey =
         All.ToDictionary(m => m.Key, StringComparer.OrdinalIgnoreCase);

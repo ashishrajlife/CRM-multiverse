@@ -72,17 +72,17 @@ public static class PermissionRegistry
         new("contactbook.view",   "View contact book",              "CallBook"),
         new("contactbook.manage", "Manage contact book",            "CallBook"),
 
-        // ── Admin — Users ────────────────────────────────
-        new("users.view",   "View users list",                      "Admin"),
-        new("users.manage", "Create/edit/delete users",             "Admin"),
+               // ── Settings — Users ─────────────────────────────
+        new("users.view",   "View users list",                      "Settings"),
+        new("users.manage", "Create/edit/delete users",             "Settings"),
 
-        // ── Admin — Roles ────────────────────────────────
-        new("roles.view",   "View roles list",                      "Admin"),
-        new("roles.manage", "Create/edit/delete roles",             "Admin"),
+        // ── Settings — Roles ─────────────────────────────
+        new("roles.view",   "View roles list",                      "Settings"),
+        new("roles.manage", "Create/edit/delete roles",             "Settings"),
 
-        // ── Admin — Settings & Reports ───────────────────
-        new("settings.manage", "Manage settings",                   "Admin"),
-        new("reports.view",    "View reports",                      "Admin"),
+        // ── Settings — Settings & Reports ────────────────
+        new("settings.manage", "Manage settings",                   "Settings"),
+        new("reports.view",    "View reports",                      "Settings"),
     };
 
     /// <summary>

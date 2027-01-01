@@ -29,7 +29,6 @@ public class RolesController : Controller
         var grouped = PermissionRegistry.GroupedByModule();
         var groups = new List<PermissionGroup>();
 
-        // Module order follow karo (ModuleRegistry.All ki order)
         foreach (var m in PermissionRegistry.Modules)
         {
             if (!grouped.Contains(m.Key)) continue;

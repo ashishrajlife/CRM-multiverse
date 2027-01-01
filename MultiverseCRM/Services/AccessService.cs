@@ -53,21 +53,19 @@ public sealed class AccessContext
     public bool Can(ModuleDef m)
     {
         if (IsSuperAdmin) return true;
+        if (!HasFeature(m.Feature)) return false;
 
-      // AccessContext.Can() mein
         if (!string.IsNullOrWhiteSpace(m.Permission))
         {
             // Module ke saare permissions check karo — koi bhi match kare
             var moduleKeys = PermissionRegistry.KeysForModule(m.Key);
             if (moduleKeys.Length > 0)
-                return HasFeature(m.Feature) && moduleKeys.Any(HasPermission);
+                return moduleKeys.Any(HasPermission);
             
-            // Fallback: single permission
-            return HasFeature(m.Feature) && HasPermission(m.Permission);
+            return HasPermission(m.Permission);
         }
 
-        // Legacy (permission == null) → 3-gate check
-        return HasFeature(m.Feature) && Level <= m.MaxLevel;
+        return Level <= m.MaxLevel;
     }
 
     public bool Can(string moduleKey)
