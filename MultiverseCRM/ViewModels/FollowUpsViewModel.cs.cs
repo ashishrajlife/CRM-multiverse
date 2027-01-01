@@ -25,12 +25,11 @@ public class FollowUpsViewModel
 
     public List<FollowUpRow> Rows { get; set; } = new();
 
-      public List<string> StaffOptions { get; set; } = new();
+    public List<string> StaffOptions { get; set; } = new();
     public string? StaffFilter { get; set; }
-    public string? StatusFilter { get; set; }
+    public string? StatusFilter { get; set; }   // ← wapas string?
     public int ClosedCount { get; set; }
 }
-
 public class FollowUpRow
 {
     public int FollowUpId { get; set; }

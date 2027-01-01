@@ -230,7 +230,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.create")]
+  [RequirePermission("leads.manage")] 
     public async Task<IActionResult> Create(Lead lead)
     {
         var limit = await _limits.CheckLeadsAsync();
@@ -426,7 +426,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.create")]
+  [RequirePermission("leads.manage")] 
     public async Task<IActionResult> Edit(Lead lead)
     {
         if (ModelState.IsValid)
@@ -970,7 +970,7 @@ public class LeadsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.delete")]
+    [RequirePermission("leads.manage")]
     public async Task<IActionResult> DeleteMany(string ids)
     {
         bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
@@ -1122,7 +1122,7 @@ public class LeadsController : Controller
     [HttpPost]
     [RequestSizeLimit(20_000_000)] // 20 MB
     [ValidateAntiForgeryToken]
-    [RequirePermission("leads.create")]
+    [RequirePermission("leads.manage")]
     public async Task<IActionResult> Import(IFormFile file)
     {
         if (file == null || file.Length == 0)

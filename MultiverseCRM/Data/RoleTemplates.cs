@@ -8,7 +8,6 @@ public static class RoleTemplates
             "Full access to everything",
             "All",
             new[] {
-                "leads.view", "leads.manage", "leads.approve",
                 "followups.view", "followups.manage",
                 "deals.view", "deals.manage", "deals.approve",
                 "projects.view", "projects.manage",
@@ -30,7 +29,6 @@ public static class RoleTemplates
             "Team management + approvals",
             "Team",
             new[] {
-                "leads.view", "leads.manage", "leads.approve",
                 "followups.view", "followups.manage",
                 "deals.view", "deals.manage", "deals.approve",
                 "projects.view", "projects.manage",

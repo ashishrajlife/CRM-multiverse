@@ -13,7 +13,6 @@ public static class PermissionRegistry
         // ── Leads ────────────────────────────────────────
         new("leads.view",    "View leads",                          "Leads"),
         new("leads.manage",  "Create/edit/delete/assign leads",     "Leads"),
-        new("leads.approve", "Approve/reject leads",                "Leads"),
 
         // ── FollowUps ────────────────────────────────────
         new("followups.view",   "View follow-ups",                  "FollowUps"),
