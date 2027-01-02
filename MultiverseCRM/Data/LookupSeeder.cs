@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using MultiverseCRM.Models;
 
@@ -37,18 +36,23 @@ public static class LookupSeeder
             });
         }
 
-        Add("Status", "Fresh Lead", "#4f46e5", def: true);
-        Add("Status", "Contacted", "#0ea5e9");
-        Add("Status", "Qualified Lead", "#8b5cf6");
-        Add("Status", "Visit Booked", "#f59e0b");
-        Add("Status", "Visit Completed", "#14b8a6");
-        Add("Status", "Under Negotiation", "#ec4899");
-         Add("Status", "Closed", "#ec4899");
-          Add("Status", "Converted", "#ec4899");
+        // ═══ STATUS — 100% distinct hues ═══
+        Add("Status", "Fresh Lead",        "#4f46e5", def: true); // Indigo 243°
+        Add("Status", "Contacted",         "#0284c7");             // Sky 199°
+        Add("Status", "Qualified Lead",    "#7c3aed");             // Violet 262°
+        Add("Status", "Visit Booked",      "#d97706");             // Amber 32°
+        Add("Status", "Visit Completed",   "#0d9488");             // Teal 173°
+        Add("Status", "Under Negotiation", "#e11d48");             // Rose 347°
+        Add("Status", "Closed",            "#059669");             // Emerald 160°
+        Add("Status", "Converted",         "#65a30d");             // Lime 84°
+        Add("Status", "Follow-up",   "#0891b2");
+        Add("Status", "Interested",  "#c026d3");
+        Add("Status", "Negotiation", "#ea580c");
 
-        Add("Priority", "Hot", "#64748b");
-        Add("Priority", "Warm", "#f59e0b", def: true);
-        Add("Priority", "Cold", "#ef4444");
+        // ═══ PRIORITY ═══
+        Add("Priority", "Hot",    "#dc2626");             // Red
+        Add("Priority", "Warm",   "#d97706", def: true);  // Amber
+        Add("Priority", "Cold",   "#0284c7");             // Sky
 
         foreach (var b in new[] { "1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK" })
             Add("BHK", b);
@@ -94,17 +98,32 @@ public static class LookupSeeder
             .Select(x => new { x.Category, x.Value })
             .ToHashSet();
 
-        // Insert only missing lookup options.
         var missing = defaults
             .Where(x => !existing.Any(e =>
                 e.Category == x.Category &&
                 e.Value == x.Value))
             .ToList();
 
-        if (missing.Count == 0)
-            return;
+        if (missing.Count > 0)
+        {
+            db.LookupOptions.AddRange(missing);
+            db.SaveChanges();
+        }
 
-        db.LookupOptions.AddRange(missing);
+        // ═══ Existing rows ka color bhi sync karo ═══
+        var existingRows = db.LookupOptions
+            .IgnoreQueryFilters()
+            .Where(x => x.TenantId == tenantId &&
+                        (x.Category == "Status" || x.Category == "Priority"))
+            .ToList();
+
+        foreach (var row in existingRows)
+        {
+            var match = defaults.FirstOrDefault(d =>
+                d.Category == row.Category && d.Value == row.Value && d.Color != null);
+            if (match != null && !string.IsNullOrWhiteSpace(match.Color))
+                row.Color = match.Color;
+        }
         db.SaveChanges();
     }
 }

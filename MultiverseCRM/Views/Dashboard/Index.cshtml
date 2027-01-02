@@ -146,15 +146,19 @@
     }
 </div>
 <div class="row g-3 g-lg-4 mb-4">
-    @foreach (var p in new[] { ("dxStage", "Deals by Stage", "col-lg-7"), ("dxStock", "Property Status", "col-lg-5") })
-    {
-        <div class="@p.Item3">
-            <div class="card border-0 shadow-sm h-100 dash-widget"><div class="card-body p-4">
-                <h6 class="fw-bold mb-3">@p.Item2</h6>
-                <div class="dx-chart"><canvas id="@p.Item1"></canvas></div>
-            </div></div>
-        </div>
-    }
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100 dash-widget"><div class="card-body p-4">
+            <h6 class="fw-bold mb-3">Deals by Stage</h6>
+            <div class="dx-chart"><canvas id="dxStage"></canvas></div>
+        </div></div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100 dash-widget"><div class="card-body p-4">
+            <h6 class="fw-bold mb-3">Property Status</h6>
+            <div id="dxStockLegend" class="stock-legend mb-2"></div>
+            <div class="dx-chart"><canvas id="dxStock"></canvas></div>
+        </div></div>
+    </div>
 </div>
 
 <!-- ═══ ROW 1: Tasks + Due Today + Donut ═══ -->
@@ -461,10 +465,30 @@
             justify-content: center;
         }
     }
+.stock-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem .9rem;
+    font-size: .78rem;
+}
+.stock-legend-row {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    cursor: pointer;
+    user-select: none;
+    transition: opacity .15s ease;
+}
+.stock-legend-row.is-hidden { opacity: .35; text-decoration: line-through; }
+.stock-legend-dot {
+    width: .65rem; height: .65rem; border-radius: 50%; flex-shrink: 0;
+}
+.stock-legend-val { font-weight: 700; color: var(--ink, #0f172a); }
     .dx-mods { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; }
     .dx-mods .card { transition: translate .25s, scale .25s; }
     .dx-mods .card:hover { translate: 0 -2px; scale: 1.01; }
     .dx-chart { position: relative; height: 280px; }
+    .dx-chart canvas { cursor: default; }
     .dash-widget, .kpi-card { border-radius: 16px; animation: dxIn .6s cubic-bezier(.2,.7,.2,1) backwards; }
     .dash-widget { box-shadow: 0 12px 32px -18px rgba(15,23,42,.28) !important; }
     #dxDock .kpi-card { transform-origin: center bottom; transition: scale .18s ease-out, translate .18s ease-out, box-shadow .3s; }
@@ -541,11 +565,60 @@
         data: { labels: @Json.Serialize((object)ViewBag.StageLabels), datasets: [{ label: 'Deals', data: @Json.Serialize((object)ViewBag.StageValues), backgroundColor: '#4f46e5', borderRadius: 8, maxBarThickness: 48 }] },
         options: { ...base, plugins: { legend: { display: false } }, scales: { y: axis, x: { grid: { display: false } } } }
     });
-    new Chart(document.getElementById('dxStock'), {
-        type: 'doughnut',
-        data: { labels: @Json.Serialize((object)ViewBag.StockLabels), datasets: [{ data: @Json.Serialize((object)ViewBag.StockValues), backgroundColor: ['#14b8a6', '#f59e0b', '#4f46e5', '#ef4444', '#8b5cf6'], borderWidth: 0 }] },
-        options: { responsive: true, maintainAspectRatio: false, animation: base.animation, cutout: '68%', plugins: { legend: { position: 'bottom' } } }
+    const stockLabels = @Json.Serialize((object)ViewBag.StockLabels);
+const stockValues = @Json.Serialize((object)ViewBag.StockValues);
+const stockPalette = ['#6366f1','#0ea5e9','#a855f7','#f59e0b','#10b981','#f43f5e','#64748b'];
+const stockHidden = new Set();
+
+const stockLegend = document.getElementById('dxStockLegend');
+const stockChart = new Chart(document.getElementById('dxStock'), {
+    type: 'doughnut',
+    data: {
+        labels: stockLabels,
+        datasets: [{
+            data: stockValues.slice(),
+            backgroundColor: stockLabels.map((_, i) => stockPalette[i % stockPalette.length]),
+            borderWidth: 0,
+            hoverOffset: 8
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: base.animation,
+        cutout: '68%',
+        plugins: { legend: { display: false } },
+        onHover: (e, els) => { e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
+        onClick: (e, els) => {
+            if (!els.length) return;
+            const i = els[0].index;
+            stockHidden.has(i) ? stockHidden.delete(i) : stockHidden.add(i);
+            applyStockHidden();
+        }
+    }
+});
+
+function renderStockLegend() {
+    stockLegend.innerHTML = stockLabels.map((label, i) => `
+        <span class="stock-legend-row ${stockHidden.has(i) ? 'is-hidden' : ''}" data-i="${i}">
+            <span class="stock-legend-dot" style="background:${stockPalette[i % stockPalette.length]}"></span>
+            <span>${label}</span>
+            <span class="stock-legend-val">${stockValues[i]}</span>
+        </span>`).join('');
+    stockLegend.querySelectorAll('.stock-legend-row').forEach(row => {
+        row.addEventListener('click', () => {
+            const i = +row.dataset.i;
+            stockHidden.has(i) ? stockHidden.delete(i) : stockHidden.add(i);
+            applyStockHidden();
+        });
     });
+}
+function applyStockHidden() {
+    stockChart.data.datasets[0].data = stockValues.map((v, i) => stockHidden.has(i) ? 0 : v);
+    stockChart.update();
+    renderStockLegend();
+}
+renderStockLegend();
     const team = document.getElementById('dxTeam');
     if (team) new Chart(team, {
         type: 'bar',

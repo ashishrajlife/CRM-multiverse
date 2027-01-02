@@ -47,9 +47,7 @@
     string NextOrder(string col) => Model.SortBy != col ? "asc"
         : (Model.SortOrder == "asc" ? "desc" : "asc");
 }
-<style>
-    .badge-soft-info { background: #dbeafe; color: #1e40af; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
-</style>
+
 
 
 <!-- KPI strip -->
@@ -524,7 +522,9 @@
 <partial name="_DeleteDealModal" />
 <partial name="_ViewDealModal" />
 <partial name="_RejectDealModal" />
-
+<style>
+    .badge-soft-info { background: #dbeafe; color: #1e40af; padding: 3px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+</style>
 <style>
     .mobile-deal-cards { display: none; }
     @@media (max-width: 767px) {
