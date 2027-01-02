@@ -227,10 +227,10 @@ public class DashboardController : Controller
         var unreadNotifs = await _notifications.GetUnreadCountAsync(userName, ct);
 
         // ─── Compute derived values (pure in-memory) ───────
-        var last = statuses.LastOrDefault();
+        var last = statuses.FirstOrDefault(s => s.Value == "Closed") ?? statuses.LastOrDefault();
         int closedCount = last != null ? counts.GetValueOrDefault(last.Value) : 0;
 
-        var sourceColors = new[] { "#2F5BEA", "#B08A4A", "#14b8a6", "#f59e0b", "#ef4444", "#8b5cf6" };
+        var sourceColors = new[] { "#4f46e5", "#0891b2", "#c026d3", "#d97706", "#059669", "#e11d48" };
         int sourceTotal = sourceGroups.Sum(x => x.Count);
         var sourceSlices = sourceGroups.Select((s, i) => new SourceSlice(
             s.Source, s.Count,
