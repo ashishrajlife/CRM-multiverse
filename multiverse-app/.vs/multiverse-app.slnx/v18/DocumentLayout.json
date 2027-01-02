@@ -1,0 +1,78 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "E:\\multiverse-app\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{CE8EB52A-368A-8E66-1DB6-29ED3CAA4D9D}|multiverse-app\\multiverse-app.csproj|e:\\multiverse-app\\multiverse-app\\mainpage.xaml.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{CE8EB52A-368A-8E66-1DB6-29ED3CAA4D9D}|multiverse-app\\multiverse-app.csproj|solutionrelative:multiverse-app\\mainpage.xaml.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CE8EB52A-368A-8E66-1DB6-29ED3CAA4D9D}|multiverse-app\\multiverse-app.csproj|e:\\multiverse-app\\multiverse-app\\platforms\\android\\androidmanifest.xml||{FA3CD31E-987B-443A-9B81-186104E8DAC1}",
+      "RelativeMoniker": "D:0:0:{CE8EB52A-368A-8E66-1DB6-29ED3CAA4D9D}|multiverse-app\\multiverse-app.csproj|solutionrelative:multiverse-app\\platforms\\android\\androidmanifest.xml||{FA3CD31E-987B-443A-9B81-186104E8DAC1}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{CE8EB52A-368A-8E66-1DB6-29ED3CAA4D9D}|multiverse-app\\multiverse-app.csproj|e:\\multiverse-app\\multiverse-app\\commands.txt||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{CE8EB52A-368A-8E66-1DB6-29ED3CAA4D9D}|multiverse-app\\multiverse-app.csproj|solutionrelative:multiverse-app\\commands.txt||{8B382828-6202-11D1-8870-0000F87579D2}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 1,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{6324226f-61b6-4f28-92ee-18d4b5fe1e48}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "MainPage.xaml.cs",
+              "DocumentMoniker": "E:\\multiverse-app\\multiverse-app\\MainPage.xaml.cs",
+              "RelativeDocumentMoniker": "multiverse-app\\MainPage.xaml.cs",
+              "ToolTip": "E:\\multiverse-app\\multiverse-app\\MainPage.xaml.cs",
+              "RelativeToolTip": "multiverse-app\\MainPage.xaml.cs",
+              "ViewState": "AgIAADoAAAAAAAAAAAAEwEgAAAAIAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2027-01-02T13:06:43.769Z",
+              "EditorCaption": "",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "AndroidManifest.xml",
+              "DocumentMoniker": "E:\\multiverse-app\\multiverse-app\\Platforms\\Android\\AndroidManifest.xml",
+              "RelativeDocumentMoniker": "multiverse-app\\Platforms\\Android\\AndroidManifest.xml",
+              "ToolTip": "E:\\multiverse-app\\multiverse-app\\Platforms\\Android\\AndroidManifest.xml",
+              "RelativeToolTip": "multiverse-app\\Platforms\\Android\\AndroidManifest.xml",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAcAAABoAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003576|",
+              "WhenOpened": "2027-01-02T13:06:02.874Z",
+              "EditorCaption": "",
+              "OwnerCaption": "%2"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "commands.txt",
+              "DocumentMoniker": "E:\\multiverse-app\\multiverse-app\\commands.txt",
+              "RelativeDocumentMoniker": "multiverse-app\\commands.txt",
+              "ToolTip": "E:\\multiverse-app\\multiverse-app\\commands.txt",
+              "RelativeToolTip": "multiverse-app\\commands.txt",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAIAAABqAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003109|",
+              "WhenOpened": "2027-01-02T12:40:51.051Z",
+              "EditorCaption": "",
+              "OwnerCaption": "%2"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

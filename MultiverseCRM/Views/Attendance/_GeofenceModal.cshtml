@@ -18,14 +18,22 @@
   </div>
 </div>
 <script>
-document.getElementById('geoHere').onclick = function () {
-  var msg = document.getElementById('geoMsg');
-  msg.textContent = 'Getting location…';
-  navigator.geolocation.getCurrentPosition(function (p) {
-    document.getElementById('geoLat').value = p.coords.latitude.toFixed(6);
-    document.getElementById('geoLng').value = p.coords.longitude.toFixed(6);
-    msg.textContent = 'Accurate to about ' + Math.round(p.coords.accuracy) + ' m.';
-  }, function () { msg.textContent = 'Location unavailable. Allow access or type the coordinates.'; },
-  { enableHighAccuracy: true, timeout: 15000 });
-};
+(function () {
+  var el = function (id) { return document.getElementById(id); };
+  function done(lat, lng, accuracy) {
+    el('geoLat').value = lat.toFixed(6);
+    el('geoLng').value = lng.toFixed(6);
+    el('geoMsg').textContent = 'Accurate to about ' + Math.round(accuracy) + ' m.';
+  }
+  function fail() { el('geoMsg').textContent = 'Location unavailable. Allow access or type the coordinates.'; }
+  window.geoDone = done;
+  window.geoError = function (text) { el('geoMsg').textContent = text; };
+  el('geoHere').onclick = function () {
+    el('geoMsg').textContent = 'Getting location…';
+    if (navigator.userAgent.includes('MultiverseApp')) { location.href = 'multiverse://geo'; return; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      done(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+    }, fail, { enableHighAccuracy: true, timeout: 15000 });
+  };
+})();
 </script>
