@@ -1,0 +1,50 @@
+@model MultiverseCRM.ViewModels.FollowUpsViewModel
+
+<!-- ═══ ADD FOLLOW-UP MODAL ═══ -->
+<div class="modal fade" id="addFuModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="modal-icon-aqua rounded p-2"><i class="bi bi-calendar-plus"></i></div>
+                    <div>
+                        <h6 class="mb-0 fw-bold">Add New Follow-up</h6>
+                        <small class="text-muted" style="font-size:.75rem;">Pick a lead and set the next follow-up.</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3">
+                    <div class="col-12 position-relative">
+                        <label class="form-label small fw-medium">Lead <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="addFuLead" autocomplete="off" placeholder="Search by name or phone" />
+                        <div class="list-group position-absolute start-0 end-0 mx-2 shadow" id="addFuResults" style="z-index:10; max-height:220px; overflow-y:auto;"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-medium">Follow-up date &amp; time <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="addFuDue" autocomplete="off" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-medium">Assign Staff</label>
+                        <select class="form-select" id="addFuStaff">
+                            <option value="">Lead's current staff</option>
+                            @foreach (var s in Model.StaffOptions)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-medium">Remark <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="addFuRemark" rows="3" maxlength="1000"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-top d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="addFuSave"><i class="bi bi-check2 me-1"></i>Save</button>
+            </div>
+        </div>
+    </div>
+</div>
