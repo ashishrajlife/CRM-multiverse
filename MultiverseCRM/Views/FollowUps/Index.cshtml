@@ -241,7 +241,15 @@
     .impm-file:empty { display: none; }
     .impm-note { font-size: .72rem; margin-top: .45rem; opacity: .8; }
     .impm-chip { display: inline-block; padding: 0 .35rem; font-size: .7rem; font-weight: 700; background: rgba(128,128,128,.14); border: 1px solid rgba(128,128,128,.3); }
+    .crm-overlay { position: fixed; inset: 0; z-index: 2100; display: none; align-items: center; justify-content: center; flex-direction: column; gap: .9rem; background: rgba(15, 23, 42, .55); backdrop-filter: blur(3px); color: #fff; text-align: center; padding: 1rem; }
+    .crm-overlay.show { display: flex; }
+    .crm-overlay .spinner-border { width: 3.2rem; height: 3.2rem; border-width: .32rem; }
 </style>
+<div id="exportOverlay" class="crm-overlay" role="status" aria-live="polite">
+    <div class="spinner-border text-light" aria-hidden="true"></div>
+    <div class="fw-semibold">Exporting follow-ups…</div>
+    <div class="small opacity-75">Please wait, download will start automatically</div>
+</div>
 
 <div class="leads-page">
 <!-- Toolbar -->
@@ -261,6 +269,9 @@
            tab = Model.ActiveTab, search = Model.Search, dateFrom, dateTo, staff = Model.StaffFilter, status = Model.StatusFilter,
        })">
         <span class="label"><i class="bi bi-download me-1"></i> Export</span>
+        <span class="busy d-none">
+            <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Exporting…
+        </span>
     </a>
     </div>
 
@@ -1332,6 +1343,47 @@ document.getElementById('bulkAll')?.addEventListener('click', () => {
         }
     });
 
+    const exportBtn = document.getElementById('exportBtn');
+const exportOverlay = document.getElementById('exportOverlay');
+
+function setExportBusy(on) {
+    exportOverlay?.classList.toggle('show', on);
+    exportBtn.classList.toggle('disabled', on);
+    exportBtn.setAttribute('aria-busy', on);
+    exportBtn.querySelector('.label').classList.toggle('d-none', on);
+    exportBtn.querySelector('.busy').classList.toggle('d-none', !on);
+}
+
+exportBtn?.addEventListener('click', async e => {
+    e.preventDefault();
+    if (exportBtn.classList.contains('disabled')) return;
+    setExportBusy(true);
+    try {
+        const res = await fetch(exportBtn.href, { credentials: 'same-origin' });
+        if (!res.ok) throw new Error('Server returned ' + res.status);
+        if ((res.headers.get('Content-Type') || '').includes('text/html'))
+            throw new Error('Session expired. Please sign in again.');
+
+        const blob = await res.blob();
+        const cd = res.headers.get('Content-Disposition') || '';
+        const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = m ? decodeURIComponent(m[1]) : 'followups.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        crmToast('Export downloaded successfully!');
+    } catch (err) {
+        console.error('[FollowUps] Export failed:', err);
+        crmToast(err.message || 'Export failed', 'error');
+    } finally {
+        setExportBusy(false);
+    }
+});
+
     // ─── Copy phone ───────────────────────────────────────
     document.addEventListener('click', async function (e) {
         const btn = e.target.closest('.copy-phone');
@@ -1619,35 +1671,6 @@ document.addEventListener('DOMContentLoaded', function () {
             spinner.classList.add('d-none');
         }
     });
-});
-</script>
-<script>
-document.getElementById('exportBtn')?.addEventListener('click', async function (e) {
-    e.preventDefault();
-    showPageLoader('Exporting…');
-    try {
-        const res = await fetch(this.href, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-        if (!res.ok) throw new Error('Export failed (' + res.status + ')');
-
-        const blob = await res.blob();
-        const cd = res.headers.get('Content-Disposition') || '';
-        const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
-        const name = m ? decodeURIComponent(m[1]) : 'followups.xlsx';
-
-        const objUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = objUrl;
-        a.download = name;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
-    } catch (err) {
-        console.error('[FollowUps] Export failed:', err);
-        crmToast(err.message || 'Export failed', 'error');
-    } finally {
-        hidePageLoader();
-    }
 });
 </script>
 }
