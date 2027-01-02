@@ -533,61 +533,68 @@ public class LeadsController : Controller
                     existing.PropertiesBooked.Add(prop);
             }
 
-            // Sync Lead RemarkDate with FollowUps table
-            var isConverted = string.Equals(existing.Status?.Trim(), LeadStatus.Converted, StringComparison.OrdinalIgnoreCase);
+            // Sync Lead → FollowUps
+            var status = existing.Status?.Trim();
+            var isConverted = string.Equals(status, LeadStatus.Converted, StringComparison.OrdinalIgnoreCase);
+            var isClosed = string.Equals(status, "Closed", StringComparison.OrdinalIgnoreCase);
+
+            var followUps = await _context.FollowUps
+                .Where(f => f.LeadId == existing.Id)
+                .OrderByDescending(f => f.Id)
+                .ToListAsync();
+
+            // Pending wale; agar koi pending nahi toh latest wala
+            var targets = followUps.Where(f => f.Status != FollowUpStatus.Done).ToList();
 
             if (isConverted)
             {
                 existing.Status = LeadStatus.Converted;
                 existing.RemarkDate = null;
 
-                var openFollowUps = await _context.FollowUps
-                    .Where(f => f.LeadId == existing.Id &&
-                                f.Status != FollowUpStatus.Done)
-                    .ToListAsync();
-
-                foreach (var followUp in openFollowUps)
+                foreach (var fu in targets)
                 {
-                    followUp.Status = FollowUpStatus.Done;
-                    followUp.CompletedAt = DateTime.UtcNow;
-                    followUp.UpdatedAt = DateTime.UtcNow;
+                    fu.Status = FollowUpStatus.Done;
+                    fu.CompletedAt = DateTime.UtcNow;
+                    fu.UpdatedAt = DateTime.UtcNow;
                 }
             }
-            else if (existing.RemarkDate.HasValue)
+            else
             {
-                var pendingFollowUps = await _context.FollowUps
-                    .Where(f => f.LeadId == existing.Id &&
-                                f.Status != FollowUpStatus.Done)
-                    .ToListAsync();
+                if (targets.Count == 0)
+                    targets = followUps.Take(1).ToList();
 
-                if (pendingFollowUps.Any())
+                // Closed: abhi ka time. Open: form ki date, khaali ho toh purani follow-up date
+                DateTime? due = isClosed
+                    ? NowIst()
+                    : existing.RemarkDate ?? targets.FirstOrDefault()?.DueDate;
+
+                if (due.HasValue)
                 {
-                    // Update existing pending follow-ups
-                    foreach (var followUp in pendingFollowUps)
+                    existing.RemarkDate = due;
+
+                    if (targets.Count == 0)
                     {
-                        followUp.DueDate = existing.RemarkDate.Value.Date;
-                        followUp.Remark = existing.LatestRemark;
-                        followUp.AssignedTo =
-                            existing.RemarkAssignedTo ?? existing.Staff;
-                        followUp.UpdatedAt = DateTime.UtcNow;
+                        var fresh = new FollowUp
+                        {
+                            LeadId = existing.Id,
+                            CreatedAt = DateTime.UtcNow,
+                            CreatedBy = CurrentUserDisplay
+                        };
+                        _context.FollowUps.Add(fresh);
+                        targets.Add(fresh);
+                    }
+
+                    foreach (var fu in targets)
+                    {
+                        fu.DueDate = due.Value;
+                        fu.Remark = existing.LatestRemark;
+                        fu.AssignedTo = existing.RemarkAssignedTo ?? existing.Staff;
+                        fu.Status = isClosed ? FollowUpStatus.Done : FollowUpStatus.Pending;
+                        fu.CompletedAt = isClosed ? DateTime.UtcNow : null;
+                        fu.UpdatedAt = DateTime.UtcNow;
                     }
                 }
-                else
-                {
-                    // Create a new follow-up if no pending record exists
-                    _context.FollowUps.Add(new FollowUp
-                    {
-                        LeadId = existing.Id,
-                        DueDate = existing.RemarkDate.Value.Date,
-                        Remark = existing.LatestRemark,
-                        AssignedTo = existing.RemarkAssignedTo ?? existing.Staff,
-                        Status = FollowUpStatus.Pending,
-                        CreatedAt = DateTime.UtcNow,
-                        CreatedBy = CurrentUserDisplay
-                    });
-                }
             }
-
             await _context.SaveChangesAsync();
 
             await _activity.LogAsync(
@@ -648,58 +655,6 @@ public class LeadsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-//         [HttpPost]
-//         [ValidateAntiForgeryToken]
-//         [RequirePermission("leads.delete")]
-//         public async Task<IActionResult> Delete(int id)
-//         {
-//             try
-//             {
-//                 var lead = await _context.Leads.FindAsync(id);
-
-//                 if (lead == null)
-//                 {
-//             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-//                 return NotFound(new { success = false, message = "Lead not found." });
-
-//             TempData["Error"] = "Lead not found.";
-//             return RedirectToAction(nameof(Index));
-//         }
-
-//         _context.Leads.Remove(lead);
-//         await _context.SaveChangesAsync();
-
-//         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-//         {
-//             return Json(new
-//             {
-//                 success = true,
-//                 message = "Lead deleted successfully!"
-//             });
-//         }
-
-//         TempData["Success"] = "Lead deleted successfully!";
-//         return RedirectToAction(nameof(Index));
-//     }
-//     catch (Exception ex)
-//     {
-//         // Log the exception using your existing logger.
-
-//         if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
-//         {
-//             return StatusCode(500, new
-//             {
-//                 success = false,
-//                 message = "Something went wrong."
-//             });
-//         }
-
-//         TempData["Error"] = "Unable to delete lead.";
-//         return RedirectToAction(nameof(Index));
-//     }
-// }
-
-    // AJAX endpoint to create a new tag globally
     [HttpPost]
     public IActionResult AddTag([FromBody] string tag)
     {
@@ -756,134 +711,6 @@ public class LeadsController : Controller
 
         return Json(new { success = true });
     }
-
-    // [HttpPost]
-    // [ValidateAntiForgeryToken]
-    // [RequirePermission("leads.delete")]
-    // public async Task<IActionResult> DeleteMany(string ids)
-    // {
-    //     bool isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
-
-    //     try
-    //     {
-    //         if (string.IsNullOrWhiteSpace(ids))
-    //         {
-    //             if (isAjax)
-    //                 return BadRequest(new
-    //                 {
-    //                     success = false,
-    //                     message = "No leads selected."
-    //                 });
-
-    //             TempData["Error"] = "No leads selected.";
-    //             return RedirectToAction(nameof(Index));
-    //         }
-
-    //         var idList = ids
-    //             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-    //             .Select(s => int.TryParse(s, out var n) ? n : (int?)null)
-    //             .Where(n => n.HasValue)
-    //             .Select(n => n!.Value)
-    //             .Distinct()
-    //             .ToList();
-
-    //         if (idList.Count == 0)
-    //         {
-    //             if (isAjax)
-    //                 return BadRequest(new
-    //                 {
-    //                     success = false,
-    //                     message = "Invalid lead selection."
-    //                 });
-
-    //             TempData["Error"] = "No valid leads selected.";
-    //             return RedirectToAction(nameof(Index));
-    //         }
-
-    //         var leads = await _context.Leads
-    //             .Where(l => idList.Contains(l.Id))
-    //             .ToListAsync();
-
-    //         if (leads.Count == 0)
-    //         {
-    //             if (isAjax)
-    //                 return NotFound(new
-    //                 {
-    //                     success = false,
-    //                     message = "Selected leads were not found."
-    //                 });
-
-    //             TempData["Error"] = "Selected leads not found.";
-    //             return RedirectToAction(nameof(Index));
-    //         }
-
-    //         _context.Leads.RemoveRange(leads);
-    //         await _context.SaveChangesAsync();
-
-    //         // Activity log
-    //         await _activity.LogAsync(
-    //             entity: "Lead",
-    //             action: "BulkDeleted",
-    //             title: $"{leads.Count} lead(s) deleted",
-    //             detail: leads.Count <= 3
-    //                 ? string.Join(", ", leads.Select(l => l.FullName))
-    //                 : $"{leads[0].FullName} and {leads.Count - 1} more"
-    //         );
-
-    //         // Notification
-    //         try
-    //         {
-    //             await _notifications.PushAsync(new Notification
-    //             {
-    //                 UserName = null,
-    //                 Category = NotificationCategory.Lead,
-    //                 Type = NotificationType.Deleted,
-    //                 Title = $"{leads.Count} lead(s) deleted",
-    //                 Message = leads.Count <= 3
-    //                     ? string.Join(", ", leads.Select(l => l.FullName))
-    //                     : $"{leads[0].FullName} and {leads.Count - 1} more",
-    //                 Url = Url.Action("Index", "Leads"),
-    //                 EntityType = "Lead",
-    //                 ActorName = CurrentUserDisplay
-    //             });
-    //         }
-    //         catch
-    //         {
-    //             // Notification failure should not affect deletion.
-    //         }
-
-    //         string successMessage = $"{leads.Count} lead(s) deleted successfully.";
-
-    //         if (isAjax)
-    //         {
-    //             return Json(new
-    //             {
-    //                 success = true,
-    //                 message = successMessage
-    //             });
-    //         }
-
-    //         TempData["Success"] = successMessage;
-    //         return RedirectToAction(nameof(Index));
-    //     }
-    //     catch (Exception ex)
-    //     {
-    //         // Add ILogger logging here if available.
-
-    //         if (isAjax)
-    //         {
-    //             return StatusCode(500, new
-    //             {
-    //                 success = false,
-    //                 message = "Something went wrong."
-    //             });
-    //         }
-
-    //         TempData["Error"] = "Unable to delete selected leads.";
-    //         return RedirectToAction(nameof(Index));
-    //     }
-    // }
-
 
     private async Task DeleteLeadsWithCallLogsAsync(List<Lead> leads)
     {

@@ -255,7 +255,7 @@
                 <div class="card-body d-flex align-items-center gap-3 p-3">
                     <div class="kpi-icon"><i class="bi bi-check2-circle"></i></div>
                     <div class="min-w-0">
-                        <div class="small fw-medium text-truncate">Closed</div>
+                        <div class="small fw-medium text-truncate">Dead Leads</div>
                         <div class="fs-2 fw-bold" style="color:var(--ink);">@Model.ClosedCount</div>
                     </div>
                 </div>
@@ -1152,6 +1152,37 @@ document.getElementById('bulkAll')?.addEventListener('click', () => {
         }
         return data;
     }
+
+        document.getElementById('editFuSave')?.addEventListener('click', async function () {
+        if (!editFuId) return;
+
+        const dueAt = document.getElementById('editFuDue').value;
+        if (!dueAt) { crmToast('Follow-up date & time is required.', 'error'); return; }
+
+        let status = document.getElementById('editFuStatus').value;
+        if (status === '—') status = '';
+
+        const orig = this.innerHTML;
+        this.disabled = true;
+        this.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saving…';
+
+        try {
+            await postForm('/FollowUps/Edit', {
+                id: editFuId,
+                status,
+                staff: document.getElementById('editFuStaff').value,
+                dueAt,
+                remark: document.getElementById('editFuRemark').value.trim()
+            });
+            editFuModal?.hide();
+            flashToast('Follow-up updated!');
+            window.location.reload();
+        } catch (err) {
+            crmToast('Save failed: ' + err.message, 'error');
+            this.disabled = false;
+            this.innerHTML = orig;
+        }
+    });
 
     // ─── Copy phone ───────────────────────────────────────
     document.addEventListener('click', async function (e) {
