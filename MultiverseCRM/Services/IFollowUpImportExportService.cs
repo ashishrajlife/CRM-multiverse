@@ -23,5 +23,6 @@ public sealed class FollowUpImportRow
     public string? AssignedTo { get; set; }
     public string Status { get; set; } = FollowUpStatus.Pending;
     public List<string> Errors { get; set; } = new();
+    public Dictionary<string, object> LeadValues { get; } = new();
     public bool IsValid => Errors.Count == 0;
 }

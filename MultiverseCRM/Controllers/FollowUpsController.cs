@@ -157,7 +157,7 @@ public class FollowUpsController : Controller
                 string.Equals(l.LeadStatus, "Closed", StringComparison.OrdinalIgnoreCase);
             var actualDiff = (l.DueDate.Date - today).Days;
             var displayDiff = actualDiff;
-            bool isOverdue = !isClosed && l.DueDate < now;
+            bool isOverdue = !isClosed && l.DueDate.Date < today;
 
             enriched.Add(new LeadRow
             {
@@ -183,7 +183,7 @@ public class FollowUpsController : Controller
 
         var closedRows = enriched.Where(l => l.IsClosed).ToList();
         var overdueRows = enriched.Where(l => !l.IsClosed && l.IsOverdue).ToList();
-        var todayRows = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff == 0).ToList();
+       var todayRows = enriched.Where(l => !l.IsClosed && l.ActualDiff == 0).ToList();
         var upcomingRows = enriched.Where(l => !l.IsClosed && !l.IsOverdue && l.ActualDiff > 0).ToList();
 
         var staffOptions = await _context.Users
@@ -663,6 +663,11 @@ public class FollowUpsController : Controller
             var end = dateTo.Value.Date.AddDays(1);
             query = query.Where(f => f.DueDate < end);
         }
+        if (!IsAdminUser)
+        {
+            var visible = await _teamScope.GetVisibleUsernamesAsync();
+            query = query.Where(f => visible.Contains(f.AssignedTo ?? f.Lead.Staff));
+        }
 
         var rows = await query.OrderBy(f => f.DueDate).ToListAsync(ct);
         var bytes = _followUpImportExport.Export(rows);
@@ -717,7 +722,8 @@ public class FollowUpsController : Controller
         var skipped = 0;
         var errors = 0;
         var today = TodayIst();
-
+        
+        var visible = IsAdminUser ? null : await _teamScope.GetVisibleUsernamesAsync();
         foreach (var row in parsed.Rows)
         {
             if (!row.IsValid)
@@ -744,6 +750,19 @@ public class FollowUpsController : Controller
                 rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Skipped", message = "Duplicate follow-up row in this file." });
                 continue;
             }
+
+            if (visible != null && !visible.Contains(lead.Staff!)
+                && !visible.Contains(lead.RemarkAssignedTo!)
+                && !visible.Contains(lead.SecondaryStaff!))
+            {
+                skipped++;
+                rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Skipped", message = "Lead is not in your team." });
+                continue;
+            }
+
+            foreach (var (prop, value) in row.LeadValues)
+                typeof(Lead).GetProperty(prop)!.SetValue(lead, value);
+            if (row.LeadValues.Count > 0) lead.UpdatedAt = DateTime.UtcNow;
 
             var followUp = new FollowUp
             {
@@ -794,6 +813,97 @@ public class FollowUpsController : Controller
             errorCount = errors,
             rows = rowResults
         });
+    }
+
+        [HttpGet]
+    [RequirePermission("followups.manage")]
+    public async Task<IActionResult> SearchLeads(string q, CancellationToken ct)
+    {
+        q = (q ?? "").Trim();
+        if (q.Length < 2) return Json(Array.Empty<object>());
+
+        var query = _context.Leads.AsNoTracking()
+            .Where(l => (l.FullName.Contains(q) || l.Phone.Contains(q))
+                        && l.Status != LeadStatus.Converted);
+
+        if (!IsAdminUser)
+        {
+            var visible = await _teamScope.GetVisibleUsernamesAsync();
+            query = query.Where(l => visible.Contains(l.Staff!)
+                || visible.Contains(l.RemarkAssignedTo!)
+                || visible.Contains(l.SecondaryStaff!));
+        }
+
+        return Json(await query.OrderBy(l => l.FullName).Take(10)
+            .Select(l => new { l.Id, l.FullName, l.Phone, l.Status })
+            .ToListAsync(ct));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [RequirePermission("followups.manage")]
+    public async Task<IActionResult> Create(int leadId, string? staff, DateTime? dueAt,
+        string? remark, CancellationToken ct)
+    {
+        if (!dueAt.HasValue || string.IsNullOrWhiteSpace(remark))
+            return Json(new { ok = false, error = "Date and remark are required." });
+
+        var lead = await _context.Leads.FirstOrDefaultAsync(l => l.Id == leadId, ct);
+        if (lead == null || lead.Status == LeadStatus.Converted)
+            return Json(new { ok = false, error = "Lead not available." });
+
+        if (!IsAdminUser)
+        {
+            var visible = await _teamScope.GetVisibleUsernamesAsync();
+            if (!visible.Contains(lead.Staff!) && !visible.Contains(lead.RemarkAssignedTo!)
+                && !visible.Contains(lead.SecondaryStaff!))
+                return Json(new { ok = false, error = "Lead not available." });
+        }
+
+        var text = remark.Trim();
+        if (text.Length > 1000) text = text[..1000];
+        var assignee = string.IsNullOrWhiteSpace(staff) ? lead.Staff : staff.Trim();
+
+        // Pending follow-up hai toh usi ko update karo, duplicate nahi banega
+        var targets = await _context.FollowUps
+            .Where(f => f.LeadId == leadId && f.Status != FollowUpStatus.Done)
+            .ToListAsync(ct);
+
+        if (targets.Count == 0)
+        {
+            var fresh = new FollowUp
+            {
+                LeadId = leadId,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = CurrentUserDisplay
+            };
+            _context.FollowUps.Add(fresh);
+            targets.Add(fresh);
+        }
+
+        foreach (var fu in targets)
+        {
+            fu.DueDate = dueAt.Value;
+            fu.Remark = text;
+            fu.AssignedTo = assignee;
+            fu.Status = FollowUpStatus.Pending;
+            fu.UpdatedAt = DateTime.UtcNow;
+        }
+
+        if (lead.Status == "Closed") lead.Status = "Contacted";
+        lead.RemarkDate = dueAt.Value;
+        lead.LatestRemark = text;
+        lead.RemarkAssignedTo = assignee;
+        lead.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync(ct);
+
+        await _activity.LogAsync(
+            entity: "Lead", action: "FollowUpAdded", title: lead.FullName,
+            detail: $"Due: {dueAt.Value:dd MMM yyyy, hh:mm tt}",
+            url: Url.Action("Index", "FollowUps"), entityId: lead.Id);
+
+        return Json(new { ok = true });
     }
 
   // ─── Edit — manage permission ──────────────────────────

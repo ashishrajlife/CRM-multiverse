@@ -11,12 +11,24 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
     private const int MaxDataRows = 5000;
 
     // Export header order. Import reads the same headers back.
-    private static readonly string[] Columns =
-    {
-        "Phone", "Lead Name", "Email", "City", "Project", "Lead Status", "Priority",
-        "AssignedTo", "DueDate", "Due", "Remark", "Status"
-    };
+    private static readonly string[] LeadColumns =
+{
+    "FullName", "AltPhone", "Email", "City", "Location", "Priority", "LeadStatus",
+    "Source", "PrimarySource", "Staff", "SecondaryStaff", "ChannelPartner", "Tags",
+    "AdditionalRequirements", "Project", "ListingType", "PropertyType",
+    "SpecificPropertyType", "BHK", "Furnished", "LookingFor", "AreaUnit",
+    "MinPrice", "MaxPrice", "Price", "MinArea", "MaxArea", "AreaSqft",
+    "CustomerType", "CustomerCategory", "BirthDate", "Properties", "Campaign",
+    "AdSet", "SiteVisitCompleted"
+};
 
+private static readonly string[] Columns = new[] { "Phone" }
+    .Concat(LeadColumns)
+    .Concat(new[] { "AssignedTo", "DueDate", "Remark", "FollowUpStatus" })
+    .ToArray();
+
+private static System.Reflection.PropertyInfo LeadProp(string column) =>
+    typeof(Lead).GetProperty(column == "LeadStatus" ? "Status" : column)!;
     // Normalised header (letters/digits, lower-case) -> canonical import column.
     // "Lead Status", "Due", "Lead Name" etc. are export-only and intentionally NOT mapped,
     // so "Lead Status" can never be confused with the follow-up "Status".
@@ -34,7 +46,6 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
         ["remarks"] = "Remark",
 
         ["assignedto"] = "AssignedTo",
-        ["staff"] = "AssignedTo",
 
         ["status"] = "Status",
         ["followupstatus"] = "Status"
@@ -65,32 +76,38 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
         header.Style.Font.Bold = true;
         header.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
 
-       var now = IstTime.ToIst(DateTime.UtcNow);
-        var r = 2;
-
-        foreach (var f in followUps ?? Enumerable.Empty<FollowUp>())
+       var r = 2;
+foreach (var f in followUps ?? Enumerable.Empty<FollowUp>())
+{
+    for (var c = 0; c < Columns.Length; c++)
+    {
+        var name = Columns[c];
+        object? v = name switch
         {
-            var due = f.Status == FollowUpStatus.Done ? ""
-            : f.DueDate < now ? "Overdue"
-            : f.DueDate.Date == now.Date ? "Today"
-            : $"in {(f.DueDate.Date - now.Date).Days}d";
+            "Phone" => f.Lead?.Phone,
+            "AssignedTo" => f.AssignedTo ?? f.Lead?.Staff,
+            "DueDate" => f.DueDate,
+            "Remark" => f.Remark,
+            "FollowUpStatus" => f.Status,
+            _ => f.Lead == null ? null : LeadProp(name).GetValue(f.Lead)
+        };
 
-            // SetValue(string) always stores text (never a formula), so remarks like "=1+1" stay inert.
-            ws.Cell(r, 1).SetValue(f.Lead?.Phone ?? "");                   // Phone
-            ws.Cell(r, 2).SetValue(f.Lead?.FullName ?? "");                // Lead Name
-            ws.Cell(r, 3).SetValue(f.Lead?.Email ?? "");                   // Email
-            ws.Cell(r, 4).SetValue(f.Lead?.City ?? "");                    // City
-            ws.Cell(r, 5).SetValue(f.Lead?.Project ?? "");                 // Project
-            ws.Cell(r, 6).SetValue(f.Lead?.Status ?? "");                  // Lead Status
-            ws.Cell(r, 7).SetValue(f.Lead?.Priority ?? "");                // Priority
-            ws.Cell(r, 8).SetValue(f.AssignedTo ?? f.Lead?.Staff ?? "");   // AssignedTo
-            ws.Cell(r, 9).SetValue(f.DueDate);                             // DueDate (date + time)
-            ws.Cell(r, 9).Style.DateFormat.Format = "dd-mmm-yyyy hh:mm AM/PM";
-            ws.Cell(r, 10).SetValue(due);                                  // Due
-            ws.Cell(r, 11).SetValue(f.Remark ?? "");                       // Remark
-            ws.Cell(r, 12).SetValue(f.Status ?? "");                       // Status
-            r++;
+        var cell = ws.Cell(r, c + 1);
+        switch (v)
+        {
+            case DateTime d:
+                cell.SetValue(d);
+                cell.Style.DateFormat.Format =
+                    name == "BirthDate" ? "dd-mmm-yyyy" : "dd-mmm-yyyy hh:mm AM/PM";
+                break;
+            case decimal m: cell.SetValue(m); break;
+            case int n: cell.SetValue(n); break;
+            case bool b: cell.SetValue(b ? "Yes" : "No"); break;
+            default: cell.SetValue(v?.ToString() ?? ""); break;
         }
+    }
+    r++;
+}
 
         // Size columns from the first rows only (full-sheet autosize is slow on big exports).
         ws.Columns().AdjustToContents(1, Math.Min(r, 200));
@@ -232,6 +249,30 @@ public sealed class FollowUpImportExportService : IFollowUpImportExportService
                 row.Status = status;
                 row.Errors.Add("Status must be Pending or Done.");
             }
+
+            for (var c = 1; c <= lastColumn; c++)
+{
+    var header = NormalizeHeader(sheet.Cell(1, c).GetString());
+    var name = LeadColumns.FirstOrDefault(x => NormalizeHeader(x) == header);
+    var cell = sheet.Cell(r, c);
+    var text = cell.GetString().Trim();
+    if (name == null || text.Length == 0) continue;   // blank cell kuch overwrite nahi karega
+
+    var type = LeadProp(name).PropertyType;
+    type = Nullable.GetUnderlyingType(type) ?? type;
+    object? value = null;
+
+    if (type == typeof(string)) value = text;
+    else if (type == typeof(DateTime)) { if (TryReadDate(cell, out var d)) value = d; }
+    else if (type == typeof(bool))
+        value = text.Equals("Yes", StringComparison.OrdinalIgnoreCase) ? true
+              : text.Equals("No", StringComparison.OrdinalIgnoreCase) ? false : null;
+    else if (decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var num))
+        value = type == typeof(int) ? (int)num : num;
+
+    if (value == null) row.Errors.Add($"{name} is not valid.");
+    else row.LeadValues[LeadProp(name).Name] = value;
+}
 
             result.Rows.Add(row);
         }
