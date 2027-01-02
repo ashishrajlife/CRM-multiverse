@@ -722,7 +722,8 @@ public class FollowUpsController : Controller
         var skipped = 0;
         var errors = 0;
         var today = TodayIst();
-
+        
+        var visible = IsAdminUser ? null : await _teamScope.GetVisibleUsernamesAsync();
         foreach (var row in parsed.Rows)
         {
             if (!row.IsValid)
@@ -749,6 +750,19 @@ public class FollowUpsController : Controller
                 rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Skipped", message = "Duplicate follow-up row in this file." });
                 continue;
             }
+
+            if (visible != null && !visible.Contains(lead.Staff!)
+                && !visible.Contains(lead.RemarkAssignedTo!)
+                && !visible.Contains(lead.SecondaryStaff!))
+            {
+                skipped++;
+                rowResults.Add(new { rowNumber = row.RowNumber, phone = row.Phone, status = "Skipped", message = "Lead is not in your team." });
+                continue;
+            }
+
+            foreach (var (prop, value) in row.LeadValues)
+                typeof(Lead).GetProperty(prop)!.SetValue(lead, value);
+            if (row.LeadValues.Count > 0) lead.UpdatedAt = DateTime.UtcNow;
 
             var followUp = new FollowUp
             {

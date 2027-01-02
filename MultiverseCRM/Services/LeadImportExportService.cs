@@ -22,7 +22,9 @@ public class LeadImportExportService : ILeadImportExportService
         "LatestRemark","RemarkDate","Tags","AdditionalRequirements",
         "Project","BHK","Furnished","LookingFor","AreaUnit",
         "MinPrice","MaxPrice","Price","MinArea","MaxArea","AreaSqft",
-        "CustomerType","CustomerCategory","ChannelPartner","BirthDate"
+        "CustomerType","CustomerCategory","ChannelPartner","BirthDate",
+        "SecondaryStaff","ListingType","PropertyType","SpecificPropertyType",
+        "Properties","Campaign","AdSet","SiteVisitCompleted"
     };
 
     // ─── IST helper ──────────────────────────────────────────
@@ -96,6 +98,14 @@ public class LeadImportExportService : ILeadImportExportService
                 ws.Cell(r, 31).Value = l.BirthDate.Value;
                 ws.Cell(r, 31).Style.DateFormat.Format = "yyyy-mm-dd";
             }
+            ws.Cell(r, 32).Value = l.SecondaryStaff ?? "";
+            ws.Cell(r, 33).Value = l.ListingType ?? "";
+            ws.Cell(r, 34).Value = l.PropertyType ?? "";
+            ws.Cell(r, 35).Value = l.SpecificPropertyType ?? "";
+            ws.Cell(r, 36).Value = l.Properties ?? "";
+            ws.Cell(r, 37).Value = l.Campaign ?? "";
+            ws.Cell(r, 38).Value = l.AdSet ?? "";
+            ws.Cell(r, 39).Value = l.SiteVisitCompleted ? "Yes" : "No";
             r++;
         }
 
@@ -225,6 +235,14 @@ public class LeadImportExportService : ILeadImportExportService
                     CustomerCategory       = NullIfEmpty(Get(row, "CustomerCategory")),
                     ChannelPartner         = NullIfEmpty(Get(row, "ChannelPartner")),
                     BirthDate              = Dt(Get(row, "BirthDate")),
+                    SecondaryStaff       = NullIfEmpty(Get(row, "SecondaryStaff")),
+                    ListingType          = NullIfEmpty(Get(row, "ListingType")),
+                    PropertyType         = NullIfEmpty(Get(row, "PropertyType")),
+                    SpecificPropertyType = NullIfEmpty(Get(row, "SpecificPropertyType")),
+                    Properties           = NullIfEmpty(Get(row, "Properties")),
+                    Campaign             = NullIfEmpty(Get(row, "Campaign")),
+                    AdSet                = NullIfEmpty(Get(row, "AdSet")),
+                    SiteVisitCompleted   = Get(row, "SiteVisitCompleted").Equals("Yes", StringComparison.OrdinalIgnoreCase),
                     CreatedAt              = DateTime.UtcNow,
                     UpdatedAt              = DateTime.UtcNow,
                 };
