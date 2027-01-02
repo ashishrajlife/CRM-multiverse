@@ -146,6 +146,31 @@
         .att-hero { padding: 16px; }
         .att-kpi-val { font-size: 20px; }
     }
+
+    @@media (max-width: 768px) {
+        .att-shell { display: flex; flex-direction: column; padding-inline: 10px; }
+        .att-shell > * { flex-shrink: 0; }
+        #markBox { order: -1; }
+        .att-hero > div:last-child { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; }
+        .att-hero .btn { width: 100%; min-height: 42px; }
+        .att-kpi { padding: 12px; }
+        .att-shell .form-control, .att-shell .form-select { min-height: 42px; font-size: 16px; }
+        .att-table-scroll { max-height: none; }
+        .att-table, .att-table tbody, .att-table tr, .att-table td { display: block; width: 100%; }
+        .att-table thead { display: none; }
+        .att-table tr { border: 1px solid var(--att-border); border-radius: 12px; margin: 10px 0; overflow: hidden; }
+        .att-table-scroll { padding: 0 10px; }
+        .att-table tbody td:not([colspan]) { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right; padding: 10px 12px; border-right: 0; }
+        .att-table td:not([colspan])::before { font-weight: 700; color: var(--att-muted); text-align: left; flex: 0 0 34%; }
+        .att-table td:nth-child(1)::before { content: "Employee"; }
+        .att-table td:nth-child(2)::before { content: "Punch In (IST)"; }
+        .att-table td:nth-child(3)::before { content: "Punch Out (IST)"; }
+        .att-table td:nth-child(4)::before { content: "Location & GPS"; }
+        .att-table td:nth-child(5)::before { content: "Selfie"; }
+        .att-table td:nth-child(6)::before { content: "Action"; }
+        .att-place { margin: 0; text-align: right; }
+        .att-footer { justify-content: center; text-align: center; }
+    }
 </style>
 
 <div class="container-fluid py-3 att-shell">
@@ -216,6 +241,8 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     }
+
+    <partial name="_MarkAttendance" />
 
     <!-- KPI CARDS -->
     <div class="row g-3 mb-4">

@@ -61,6 +61,7 @@ public class AppDbContext : DbContext
     public DbSet<OfficeShiftSetting> OfficeShiftSettings { get; set; } = null!;
     public DbSet<SiteVisit> SiteVisits => Set<SiteVisit>();
     public DbSet<CallLog> CallLogs { get; set; } = null!;
+    public DbSet<ShiftBreak> ShiftBreaks => Set<ShiftBreak>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

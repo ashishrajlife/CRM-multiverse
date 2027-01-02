@@ -2736,6 +2736,29 @@ namespace MultiverseCRM.Migrations
                     b.ToTable("RolePermissions");
                 });
 
+            modelBuilder.Entity("MultiverseCRM.Models.ShiftBreak", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("TenantId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ShiftBreaks");
+                });
+
             modelBuilder.Entity("MultiverseCRM.Models.SiteVisit", b =>
                 {
                     b.Property<int>("Id")

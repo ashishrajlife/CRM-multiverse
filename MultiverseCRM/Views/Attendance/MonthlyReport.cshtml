@@ -120,6 +120,26 @@
         .mr-kpi-val { font-size: 20px; }
         .mr-chart-box { height: 240px; }
     }
+
+    @@media (max-width: 768px) {
+        .mr-shell { padding-inline: 10px; }
+        .mr-hero .btn { min-height: 42px; }
+        .mr-shell .form-control, .mr-shell .form-select { min-height: 42px; font-size: 16px; }
+        .mr-chart-box { height: 240px; }
+        .mr-table, .mr-table tbody, .mr-table tr, .mr-table td { display: block; width: 100%; }
+        .mr-table thead { display: none; }
+        .mr-table tr { border-bottom: 8px solid #f1f5f9; }
+        .mr-table tbody td:not([colspan]) { display: flex; justify-content: space-between; gap: 12px; text-align: right; padding: 8px 14px; }
+        .mr-table td:not([colspan])::before { font-weight: 700; color: #64748b; text-align: left; }
+        .mr-table td:nth-child(1)::before { content: "Employee"; }
+        .mr-table td:nth-child(2)::before { content: "Role"; }
+        .mr-table td:nth-child(3)::before { content: "Present Days"; }
+        .mr-table td:nth-child(4)::before { content: "Total Hours"; }
+        .mr-table td:nth-child(5)::before { content: "Avg / Day"; }
+        .mr-table td:nth-child(6)::before { content: "Late In"; }
+        .mr-table td:nth-child(7)::before { content: "First In"; }
+        .mr-table td:nth-child(8)::before { content: "Last Out"; }
+    }
 </style>
 
 <div class="container-fluid py-3 mr-shell">

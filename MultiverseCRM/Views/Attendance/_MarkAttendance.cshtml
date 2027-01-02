@@ -1,0 +1,102 @@
+<div class="att-card mb-4 p-3" id="markBox">
+    @Html.AntiForgeryToken()
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>My attendance today</strong>
+        <span class="badge att-badge-info" id="mkStatus">Loading…</span>
+    </div>
+    <div class="small mt-2" id="mkInfo"></div>
+    <button type="button" class="btn btn-primary btn-lg w-100 mt-3 py-3 fw-bold rounded-4 d-none" id="mkBtn">Mark Attendance</button>
+    <div class="small mt-2" id="mkMsg" role="status"></div>
+    <details class="mt-3 d-none" id="mkAdmin">
+        <summary class="small fw-semibold">Breaks</summary>
+        <div id="mkBreaks" class="mt-2"></div>
+        <div class="d-flex gap-2 mt-2">
+            <input id="brName" class="form-control form-control-sm" placeholder="Break name" maxlength="50">
+            <input id="brMin" class="form-control form-control-sm" type="number" min="5" max="180" placeholder="Minutes">
+            <button type="button" class="btn btn-sm btn-outline-primary" id="brAdd">Add</button>
+        </div>
+    </details>
+</div>
+
+<script>
+(function () {
+    const el = id => document.getElementById(id);
+    const token = el('markBox').querySelector('[name=__RequestVerificationToken]').value;
+    const isPhone = /Android|iPhone|iPad|Mobile|MultiverseApp/i.test(navigator.userAgent);
+    const inApp = navigator.userAgent.includes('MultiverseApp');
+    const hm = m => Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+    const say = (text, bad) => { el('mkMsg').textContent = text; el('mkMsg').className = 'small mt-2 ' + (bad ? 'text-danger' : 'text-success'); };
+    let next = 'done';
+
+    function line(label, p) {
+        const row = document.createElement('div');
+        row.textContent = label + ': ' + p.time + ' · ' + (p.place || '') + ' ';
+        const a = document.createElement('a');
+        a.href = 'https://maps.google.com/?q=' + p.lat + ',' + p.lng;
+        a.target = '_blank';
+        a.textContent = 'Map';
+        row.append(a);
+        el('mkInfo').append(row);
+    }
+
+    async function load() {
+        const d = await (await fetch('/AttendancePunch/Today')).json();
+        next = d.next;
+        el('mkStatus').textContent = d.status;
+        el('mkInfo').textContent = '';
+        if (d.checkIn) line('Punch In', d.checkIn);
+        if (d.checkOut) line('Punch Out', d.checkOut);
+        const hours = document.createElement('div');
+        hours.textContent = 'Worked ' + hm(d.worked) + ' of ' + hm(d.required) + ' (breaks deducted)';
+        el('mkInfo').append(hours);
+        if (d.missed) say('Last punch out is missing. Ask admin to correct it.', true);
+
+        el('mkBtn').disabled = next === 'done';
+        el('mkBtn').textContent = next === 'done' ? 'Attendance marked for today'
+            : next === 'out' ? 'Mark Attendance (Punch Out)' : 'Mark Attendance (Punch In)';
+
+        el('mkAdmin').classList.toggle('d-none', !d.isAdmin);
+        el('mkBreaks').textContent = '';
+        d.breaks.forEach(b => {
+            const x = document.createElement('button');
+            x.type = 'button';
+            x.className = 'btn btn-sm btn-light me-2 mb-2';
+            x.textContent = b.name + ' ' + b.minutes + 'm ✕';
+            x.onclick = () => saveBreak({ id: b.id });
+            el('mkBreaks').append(x);
+        });
+    }
+
+    async function send(url, options) {
+        try {
+            options.headers = Object.assign({ RequestVerificationToken: token }, options.headers);
+            const r = await (await fetch(url, options)).json();
+            say(r.message, !r.ok);
+        } catch { say('Not saved. Check internet or login again.', true); }
+        await load();
+    }
+    const saveBreak = data => send('/AttendancePunch/Break', { method: 'POST', body: new URLSearchParams(data) });
+    el('brAdd').onclick = () => saveBreak({ name: el('brName').value, minutes: el('brMin').value });
+
+    el('mkBtn').onclick = () => {
+        if (!inApp) { say('Open in the Multiverse app to punch.', true); return; }
+        el('mkBtn').disabled = true;
+        say('Getting location…');
+        location.href = 'multiverse://punch?type=' + next;
+    };
+
+    // Called by the MAUI app
+    window.attDone = (type, latitude, longitude, accuracy, selfie) => send('/AttendancePunch/Punch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, latitude, longitude, accuracy, selfie })
+    });
+    window.attError = text => { say(text, true); el('mkBtn').disabled = false; };
+
+    el('mkBtn').classList.toggle('d-none', !isPhone);
+    load().catch(() => {
+        el('mkStatus').textContent = 'Not loaded';
+        say('Could not load attendance. Check that the database migration has run.', true);
+    });
+})();
+</script>
