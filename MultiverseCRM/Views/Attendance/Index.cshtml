@@ -171,6 +171,55 @@
         .att-place { margin: 0; text-align: right; }
         .att-footer { justify-content: center; text-align: center; }
     }
+
+/* ===== Responsive alignment only ===== */
+.att-filter-toggle { display: none; }
+
+/* Tablets and small laptops */
+@@media (min-width: 769px) and (max-width: 1199.98px) {
+    .att-filter-body form > div { width: 33.333%; }
+    .att-kpi-val { font-size: 22px; }
+    .att-table thead th, .att-table tbody td { padding: 10px 8px; }
+}
+
+/* Phones */
+@@media (max-width: 768px) {
+    .att-hero > div:first-child { width: 100%; min-width: 0; }
+    .att-hero h4 { font-size: 1.15rem; margin-bottom: 0; }
+    .att-hero .hero-chip { max-width: 100%; white-space: normal; }
+    .att-hero .btn { display: inline-flex; align-items: center; justify-content: center; }
+
+    .att-shell .att-kpi { height: 100%; padding: 10px 12px; }
+    .att-shell .att-kpi-val { font-size: 18px; margin-top: 4px; overflow-wrap: anywhere; }
+    .att-kpi-sub { font-size: 11px; }
+
+    .att-filter-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 36px; margin-left: auto; background: #fff; border: 1px solid var(--att-border); border-radius: 8px; color: #334155; }
+    .att-filter-toggle i { transition: transform .2s ease; }
+    .att-filter-toggle[aria-expanded="true"] i { transform: rotate(180deg); }
+    .att-filter-body:not(.open) { display: none; }
+    .att-filter-body .btn { min-height: 42px; }
+    .att-shell input[type="date"] { min-width: 0; width: 100%; }
+
+    .att-shell .att-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--att-surface); }
+    .att-shell .att-table tbody tr td { width: auto; min-width: 0; overflow-wrap: anywhere; }
+    .att-shell .att-table tbody tr td:not([colspan]) { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; text-align: left; padding: 8px 12px; }
+    .att-shell .att-table tbody tr td:not([colspan])::before { flex: none; font-size: 11px; }
+    .att-shell .att-table tbody tr td:nth-child(1), .att-shell .att-table tbody tr td:nth-child(4), .att-shell .att-table tbody tr td[colspan] { grid-column: 1 / -1; }
+    .att-shell .att-table .att-place { max-width: 100%; text-align: left; }
+    .att-shell .att-table td .btn { width: 100%; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+    .att-footer { flex-direction: column; padding: 12px; }
+    .att-footer .pagination { flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+
+    :is(#selfieModal, #editSessionModal, #officeTimingModal, #geofenceModal) .modal-dialog { left: auto !important; right: auto !important; width: calc(100% - 1rem) !important; margin-left: auto !important; margin-right: auto !important; }
+    :is(#editSessionModal, #officeTimingModal) :is(.form-control, .form-select) { min-height: 42px; font-size: 16px; }
+    #selfieModal img { max-width: 100%; height: auto; }
+}
+
+/* Very narrow phones */
+@@media (max-width: 360px) {
+    .att-shell .att-hero > div:last-child { grid-template-columns: 1fr; }
+}
 </style>
 
 <div class="container-fluid py-3 att-shell">
@@ -280,8 +329,9 @@
     <div class="att-card mb-4">
         <div class="att-card-header">
             <span><i class="bi bi-funnel-fill text-primary me-1"></i> Filters</span>
+            <button type="button" class="att-filter-toggle" id="attFilterToggle" aria-label="Filters" aria-expanded="false" aria-controls="attFilterBody"><i class="bi bi-chevron-down"></i></button>
         </div>
-        <div class="p-3">
+        <div class="p-3 att-filter-body" id="attFilterBody">
             <form method="get" asp-controller="Attendance" asp-action="Index" class="row g-2 align-items-end">
                 @if (Model.CanFilterEmployees)
                 {
@@ -647,6 +697,11 @@
 
 @section Scripts {
     <script>
+        document.getElementById('attFilterToggle')?.addEventListener('click', function () {
+            const open = document.getElementById('attFilterBody').classList.toggle('open');
+            this.setAttribute('aria-expanded', open);
+        });
+
         document.addEventListener('click', function (e) {
             const selfieBtn = e.target.closest('.js-open-selfie');
             if (selfieBtn) {
